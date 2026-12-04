@@ -77,7 +77,11 @@ struct FindMacView: View {
         Text("Na Macu otevři Screenshot Note › Nastavení › iPhone a naskenuj kód, který se tam zobrazí.")
           .foregroundStyle(Color.snMuted)
         if DataScannerViewController.isSupported && DataScannerViewController.isAvailable {
-          QRScanner { url in if let i = PairingInvite(url: url) { invite = i } }
+          QRScanner { url in
+            // Skener hlásí stejný kód opakovaně; každá pozvánka se zkusí jen jednou.
+            guard invite == nil, let i = PairingInvite(url: url), !model.usedInvites.contains(i.inviteID) else { return }
+            invite = i
+          }
             .frame(height: 300).clipShape(RoundedRectangle(cornerRadius: 20))
         } else {
           Card {
@@ -159,14 +163,23 @@ struct PairingView: View {
     .padding(24)
     .presentationDetents([.medium])
     .task {
+      // Stejná pozvánka podruhé: párování už proběhlo, nebo kód neplatí.
+      guard !model.usedInvites.contains(invite.inviteID) else {
+        if model.pairedMacs.contains(where: { $0.macID == invite.macID }) { dismiss() } else { error = message(for: .inviteUsed) }
+        return
+      }
       do {
         try await model.pair(with: invite)
         model.onboarded = true
         dismiss()
       } catch PhoneLinkError.rejected(let code) {
         error = message(for: code)
-      } catch {
+      } catch PhoneLinkError.timeout {
         self.error = "Mac se nepodařilo najít. Měj obě zařízení blízko u sebe a appku na Macu spuštěnou."
+      } catch is CancellationError {
+      } catch {
+        // TLS odmítnutí: Mac už tuhle pozvánku nezná.
+        self.error = "Kód už neplatí. Na Macu zobraz nový."
       }
     }
   }

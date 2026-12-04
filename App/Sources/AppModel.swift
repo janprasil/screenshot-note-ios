@@ -26,6 +26,8 @@ final class AppModel: ObservableObject {
   @Published private(set) var displays: [DisplayInfo] = []
   @Published private(set) var library = LibrarySnapshot(sessions: [], folders: [])
   @Published var pairingCode: String?
+  /// Pozvánky, se kterými už proběhl pokus o párování.
+  @Published private(set) var usedInvites: Set<UUID> = []
   @Published private(set) var recording: RecordingState? = FileStore.load("recording.json", as: RecordingState.self)
   @Published private(set) var queue: [QueuedBatch] = FileStore.load("queue.json", as: [QueuedBatch].self) ?? []
   @Published private(set) var sendProgress: (sent: Int64, total: Int64)?
@@ -155,6 +157,7 @@ final class AppModel: ObservableObject {
     // Kód patří jen k tomuto pokusu.
     pairingCode = nil
     defer { pairingCode = nil }
+    usedInvites.insert(invite.inviteID)
     startBrowsing()
     let deadline = Date().addingTimeInterval(15)
     while discovered.first(where: { $0.macID == invite.macID }) == nil {
