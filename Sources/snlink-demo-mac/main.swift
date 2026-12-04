@@ -25,6 +25,21 @@ struct DemoState: Codable {
   /// Výsledky hotových dávek podle "zařízení/dávka"; opakované poslání dostane stejný výsledek.
   var results: [String: BatchResult] = [:]
 
+  init() {}
+
+  // Starší stavový soubor nová pole nemá.
+  init(from decoder: Decoder) throws {
+    let c = try decoder.container(keyedBy: CodingKeys.self)
+    macID = try c.decode(UUID.self, forKey: .macID)
+    devices = try c.decode([Device].self, forKey: .devices)
+    sessions = try c.decode([Session].self, forKey: .sessions)
+    folders = try c.decode([Folder].self, forKey: .folders)
+    openSessionID = try c.decodeIfPresent(UUID.self, forKey: .openSessionID)
+    replacements = try c.decodeIfPresent([UUID: UUID].self, forKey: .replacements) ?? [:]
+    items = try c.decodeIfPresent([UUID: [Item]].self, forKey: .items) ?? [:]
+    results = try c.decodeIfPresent([String: BatchResult].self, forKey: .results) ?? [:]
+  }
+
   static func seeded() -> DemoState {
     var s = DemoState()
     let app = Folder(id: UUID(), name: "Mobilní appka", parentID: nil, trashed: false)
@@ -54,6 +69,7 @@ final class Demo: @unchecked Sendable {
     var request: PairRequest
     var inviteID: UUID
     var deviceKey: Data
+    var code: String
   }
 
   struct OpenBatch {
@@ -197,10 +213,10 @@ final class Demo: @unchecked Sendable {
       guard let deviceKey = try? LinkCrypto.deviceKey(privateKey: ephemeral, peerKey: r.phoneKey, secret: invite.secret, phoneKey: r.phoneKey, macKey: macKey) else {
         reject(c, .malformed); return
       }
-      pendingPair = PendingPair(connection: c, request: r, inviteID: invite.inviteID, deviceKey: deviceKey)
-      c.send(Frame(.pairChallenge(macNonce: macNonce, macKey: macKey)))
       let code = LinkCrypto.verificationCode(secret: invite.secret, phoneNonce: r.phoneNonce, macNonce: macNonce, phoneKey: r.phoneKey, macKey: macKey)
-      print("\nSpárovat \(r.phoneName)? Kód: \(code)  [y/n]")
+      pendingPair = PendingPair(connection: c, request: r, inviteID: invite.inviteID, deviceKey: deviceKey, code: code)
+      c.send(Frame(.pairChallenge(macNonce: macNonce, macKey: macKey)))
+      print("\nSpárovat \(r.phoneName)? Kód: \(code). Potvrď „y \(code.replacingOccurrences(of: " ", with: ""))“, odmítni „n“.")
 
     case .hello(let h):
       guard h.version == linkProtocolVersion else { reject(c, .versionMismatch); return }
@@ -242,7 +258,7 @@ final class Demo: @unchecked Sendable {
       if let fixed = seriesSessions[r.seriesID], isWritable(fixed) {
         sid = fixed
       } else {
-        guard let decided = apply(DeliveryResolver.resolve(r.target, in: library())).flatMap(sessionID) else {
+        guard let decided = apply(DeliveryResolver.resolve(r.target, in: library()), original: r.target).flatMap(sessionID) else {
           c.send(Frame(.captureResult(CaptureResult(requestID: r.requestID, failure: .targetUnavailable)))); return
         }
         sid = decided
@@ -346,7 +362,8 @@ final class Demo: @unchecked Sendable {
         dupes += 1
         continue
       }
-      let hash = item.sha256.prefix(6).map { String(format: "%02x", $0) }.joined()
+      // ID položky i otisk v názvu: různé položky nikdy nesdílí soubor.
+      let hash = LinkCrypto.sha256(Data(item.id.utf8) + item.sha256).prefix(8).map { String(format: "%02x", $0) }.joined()
       let name = "\(Int(item.createdAt.timeIntervalSince1970 * 1000))-\(item.kind.rawValue)-\(hash).\(item.fileExtension.lowercased())"
       let dest = dir.appendingPathComponent(name)
       do {
@@ -458,13 +475,22 @@ final class Demo: @unchecked Sendable {
     switch parts.first ?? "" {
     case "y", "n":
       guard let p = pendingPair else { print("nic nečeká na potvrzení"); return }
+      guard parts.first == "y" else { pendingPair = nil; reject(p.connection, .pairingDeclined); return }
+      // Potvrzení musí jmenovat zobrazený kód, ne jen „ten, co zrovna čeká“.
+      guard parts.count == 2, parts[1].replacingOccurrences(of: " ", with: "") == p.code.replacingOccurrences(of: " ", with: "") else {
+        print("napiš „y <kód>“ s kódem z iPhonu"); return
+      }
       pendingPair = nil
-      guard parts.first == "y" else { reject(p.connection, .pairingDeclined); return }
       // Pozvánka mohla mezitím vypršet nebo být nahrazená.
       guard p.inviteID == invite.inviteID, !invite.isExpired(), !inviteUsed else { reject(p.connection, .inviteExpired); print("pozvánka už neplatí"); return }
       let r = p.request
       state.devices.removeAll { $0.id == r.phoneID }
       state.devices.append(.init(id: r.phoneID, name: r.phoneName, key: p.deviceKey))
+      // Spojení se starým klíčem téhož iPhonu končí.
+      for (id, a) in authed where a.device == r.phoneID {
+        authed[id] = nil
+        a.connection.cancel()
+      }
       save()
       inviteUsed = true
       // Klíč platí dřív, než se iPhone dozví, že je spárovaný.
@@ -495,7 +521,7 @@ final class Demo: @unchecked Sendable {
       restartListener()
       print("odebráno: \(removed.count)")
     default:
-      print("příkazy: y | n | pair | list | trash <název> | restore <název> | revoke <název iPhonu>")
+      print("příkazy: y <kód> | n | pair | list | trash <název> | restore <název> | revoke <název iPhonu>")
     }
   }
 }

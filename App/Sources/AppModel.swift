@@ -42,6 +42,7 @@ final class AppModel: ObservableObject {
   private var generation = 0
   private var connecting = false
   private var flushing = false
+  private var flushAgain = false
   private var lastShot = CaptureThrottle()
 
   init() {
@@ -82,6 +83,7 @@ final class AppModel: ObservableObject {
     session = nil
     connecting = false
     displays = []
+    library = LibrarySnapshot(sessions: [], folders: [])
     connection = activeMac == nil ? .noMac : .searching
   }
 
@@ -105,8 +107,11 @@ final class AppModel: ObservableObject {
       s.onClosed { [weak self] _ in
         Task { @MainActor in self?.sessionClosed(gen) }
       }
-      displays = try await s.displays()
-      library = try await s.library()
+      let d = try await s.displays()
+      let l = try await s.library()
+      guard gen == generation else { return }
+      displays = d
+      library = l
       await flushQueue()
     } catch PhoneLinkError.rejected(.notPaired) {
       guard gen == generation else { return }
@@ -135,8 +140,13 @@ final class AppModel: ObservableObject {
   func refreshLibrary() async {
     if demo { library = DemoData.library; displays = DemoData.displays; return }
     guard let session else { return }
-    library = (try? await session.library()) ?? library
-    displays = (try? await session.displays()) ?? displays
+    let gen = generation
+    let l = try? await session.library()
+    let d = try? await session.displays()
+    // Odpověď od Macu, který už není aktivní, se zahodí.
+    guard gen == generation else { return }
+    library = l ?? library
+    displays = d ?? displays
   }
 
   // MARK: Párování
@@ -213,11 +223,18 @@ final class AppModel: ObservableObject {
 
   /// Posílá čekající dávky po jedné, jen na Mac, pro který vznikly.
   func flushQueue() async {
-    guard !demo, !flushing else { return }
+    guard !demo else { return }
+    // Běžící odesílání si nový požadavek vyřídí po skončení.
+    guard !flushing else { flushAgain = true; return }
     flushing = true
-    defer { flushing = false; sendProgress = nil }
+    defer {
+      flushing = false
+      sendProgress = nil
+      if flushAgain { flushAgain = false; Task { await flushQueue() } }
+    }
+    var skipped: Set<UUID> = []
     while let session, let macID = session.macID,
-          let batch = queue.first(where: { $0.status == .waiting && $0.macID == macID }) {
+          let batch = queue.first(where: { $0.status == .waiting && $0.macID == macID && !skipped.contains($0.id) }) {
       let gen = generation
       setStatus(batch.id, .sending)
       do {
@@ -228,6 +245,11 @@ final class AppModel: ObservableObject {
           queue[i].status = result.failure == nil ? .delivered : .failed
           saveQueue()
         }
+      } catch is ExportError {
+        // Export jedné dávky selhal; ostatní pokračují, tahle se zkusí příště.
+        setStatus(batch.id, .waiting)
+        skipped.insert(batch.id)
+        continue
       } catch {
         setStatus(batch.id, .waiting)
         return
@@ -250,13 +272,17 @@ final class AppModel: ObservableObject {
     var files: [String: URL] = [:]
     var items: [ItemHeader] = []
     var missing: [String] = []
+    // Bez plného přístupu nejde poznat smazanou položku od skryté; dávka počká.
+    guard CaptureLibrary.access == .full else { throw ExportError.noFullAccess }
     for id in batch.assetIDs {
       // Chybí jen to, co ve Fotkách už není. Chyba exportu (iCloud, místo) nechá dávku ve frontě.
       guard let asset = found[id], CaptureLibrary.kind(of: asset) != nil else {
         missing.append(id)
         continue
       }
-      let (url, header) = try await CaptureLibrary.export(asset, to: tmp)
+      let exported: (URL, ItemHeader)
+      do { exported = try await CaptureLibrary.export(asset, to: tmp) } catch { throw ExportError.failed }
+      let (url, header) = exported
       files[id] = url
       items.append(header)
     }
@@ -271,6 +297,8 @@ final class AppModel: ObservableObject {
       Task { @MainActor in self.sendProgress = (sent, total) }
     })
   }
+
+  enum ExportError: Error { case noFullAccess, failed }
 
   func clearDelivered() {
     queue.removeAll { $0.status == .delivered }

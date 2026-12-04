@@ -26,6 +26,9 @@ swift run snlink-demo-mac       # prints a pairing QR code, receives into ./rece
 ```
 Scan the QR code with the iPhone app (or the Camera app), confirm the code in the terminal with `y`. Type `help` for commands such as `trash <session>` to try the edge cases.
 
+## Known gaps in the Mac demo
+`snlink-demo-mac` is a test stand-in. The Mac app must also: keep device keys in the Keychain, treat persistence failures as delivery failures, bound the per-connection receive queue, expire abandoned staging files, and serialize listener restarts.
+
 ## Security
 - Pairing: a QR code with a one-time secret valid for 5 minutes opens a TLS connection keyed by that secret. Both devices exchange ephemeral X25519 keys; the device key is derived from that exchange and the secret and never crosses the network.
 - Both devices show a 6-digit code derived from the secret, both nonces and both ephemeral keys; the Mac user confirms it. The Mac activates the new key before it tells the phone pairing succeeded.

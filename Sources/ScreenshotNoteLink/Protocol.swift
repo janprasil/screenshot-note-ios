@@ -191,6 +191,8 @@ extension BatchHeader {
   public static let maxItems = 1000
   public static let maxItemBytes: Int64 = 4 << 30
   public static let allowedExtensions: Set<String> = ["png", "jpg", "jpeg", "heic", "mov", "mp4"]
+  /// Rozumný rozsah data pořízení; mimo něj by přetekl převod na milisekundy.
+  public static let allowedDates = Date(timeIntervalSince1970: 0)...Date(timeIntervalSince1970: 4_102_444_800)
 
   /// Kontrola hlavičky od protistrany, než se podle ní cokoli zapíše.
   public var isValid: Bool {
@@ -199,6 +201,7 @@ extension BatchHeader {
     return items.allSatisfy { item in
       !item.id.isEmpty && item.id.utf8.count <= 256 && item.byteCount >= 0 && item.byteCount <= Self.maxItemBytes
         && item.sha256.count == 32 && Self.allowedExtensions.contains(item.fileExtension.lowercased())
+        && Self.allowedDates.contains(item.createdAt)
     }
   }
 }

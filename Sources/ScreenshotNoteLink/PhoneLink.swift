@@ -108,6 +108,8 @@ public final class PhoneSession: @unchecked Sendable {
   let inbox = Inbox()
   private let lock = NSLock()
   private var openContinuation: CheckedContinuation<Void, Error>?
+  /// Výsledek otevření, který přišel dřív, než na něj někdo čekal.
+  private var openOutcome: Result<Void, Error>?
   private var closeHandlers: [(Error?) -> Void] = []
   private var closed = false
 
@@ -140,10 +142,13 @@ public final class PhoneSession: @unchecked Sendable {
 
   private func resolveOpen(_ error: Error?) {
     lock.lock()
+    guard openOutcome == nil else { lock.unlock(); return }
+    let outcome: Result<Void, Error> = error.map { .failure($0) } ?? .success(())
+    openOutcome = outcome
     let c = openContinuation
     openContinuation = nil
     lock.unlock()
-    if let error { c?.resume(throwing: error) } else { c?.resume() }
+    c?.resume(with: outcome)
   }
 
   func open() async throws {
@@ -156,6 +161,11 @@ public final class PhoneSession: @unchecked Sendable {
     try await withTaskCancellationHandler {
       try await withCheckedThrowingContinuation { (c: CheckedContinuation<Void, Error>) in
         lock.lock()
+        if let outcome = openOutcome {
+          lock.unlock()
+          c.resume(with: outcome)
+          return
+        }
         openContinuation = c
         lock.unlock()
         link.start()
