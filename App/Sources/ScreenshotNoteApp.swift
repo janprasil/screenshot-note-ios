@@ -9,7 +9,10 @@ struct ScreenshotNoteApp: App {
   var body: some Scene {
     WindowGroup {
       NavigationStack {
-        if model.onboarded {
+        if ProcessInfo.processInfo.arguments.contains("-SNPreviewStart") {
+          // Jen pro screenshoty obrazovky se minutkou.
+          StartPointView(target: .existing(id: UUID()), title: "Onboarding v2")
+        } else if model.onboarded {
           HomeView()
         } else {
           WelcomeView()

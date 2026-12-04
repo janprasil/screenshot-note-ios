@@ -80,15 +80,166 @@ struct SessionPicker: View {
 struct RecordSetupView: View {
   @EnvironmentObject var model: AppModel
   @State private var askPhotos = false
-  @State private var go = false
+  @State private var picked: (ref: SessionRef, title: String)?
+  @State private var chooseStart = false
 
   var body: some View {
     SessionPicker(dismissOnPick: false) { ref, title in
-      model.startRecording(target: ref, title: title)
-      if CaptureLibrary.access == .full { go = true } else { askPhotos = true }
+      picked = (ref, title)
+      if CaptureLibrary.access == .full { chooseStart = true } else { askPhotos = true }
     }
+    .navigationDestination(isPresented: $chooseStart) {
+      if let picked { StartPointView(target: picked.ref, title: picked.title) }
+    }
+    .sheet(isPresented: $askPhotos) { PhotosAccessView { askPhotos = false; chooseStart = true } }
+  }
+}
+
+/// Začátek nahrávání: teď, nebo až hodinu zpět, když ho někdo zapomněl zapnout.
+struct StartPointView: View {
+  @EnvironmentObject var model: AppModel
+  let target: SessionRef
+  let title: String
+  @State private var minutesBack = 0
+  @State private var found: (shots: Int, recordings: Int) = (0, 0)
+  @State private var go = false
+
+  var body: some View {
+    TimelineView(.periodic(from: .now, by: 30)) { context in
+      VStack(spacing: 20) {
+        VStack(spacing: 6) {
+          Text("Od kdy nahrávat?").font(.system(size: 28, weight: .bold))
+          Text("Zapomněl jsi nahrávání zapnout? Otoč minutku zpátky, nejvýš o hodinu.")
+            .multilineTextAlignment(.center).foregroundStyle(Color.snMuted)
+        }
+        RewindDial(minutes: $minutesBack)
+          .frame(width: 260, height: 260)
+          .padding(.vertical, 4)
+        VStack(spacing: 4) {
+          Text(minutesBack == 0 ? "Od teď" : "Od \(start(at: context.date).formatted(date: .omitted, time: .shortened))")
+            .font(.title2.bold())
+          Text(foundText).font(.subheadline).foregroundStyle(Color.snMuted)
+        }
+        HStack(spacing: 8) {
+          ForEach([0, 5, 15, 30, 60], id: \.self) { m in
+            Button(m == 0 ? "Teď" : "−\(m) min") { withAnimation(.snappy) { minutesBack = m } }
+              .font(.footnote.weight(.semibold))
+              .padding(.horizontal, 10).frame(height: 32)
+              .background(minutesBack == m ? Color.snAccent : Color.snSecondary, in: Capsule())
+              .foregroundStyle(minutesBack == m ? Color.white : Color.snText)
+          }
+        }
+        Spacer()
+        Button(minutesBack == 0 ? "Začít nahrávat" : "Pokračovat v nahrávání") {
+          model.startRecording(target: target, title: title, startedAt: start(at: Date()))
+          go = true
+        }
+        .buttonStyle(PrimaryButton())
+      }
+      .padding(.top, 8)
+    }
+    .screen()
     .navigationDestination(isPresented: $go) { RecordingView() }
-    .sheet(isPresented: $askPhotos) { PhotosAccessView { askPhotos = false; go = true } }
+    .task(id: minutesBack) { count() }
+  }
+
+  func start(at now: Date) -> Date { now.addingTimeInterval(-Double(minutesBack) * 60) }
+
+  var foundText: String {
+    guard minutesBack > 0 else { return "Započítá se všechno od teď." }
+    if found.shots + found.recordings == 0 { return "Za tu dobu ve Fotkách nic není." }
+    var parts: [String] = []
+    if found.shots > 0 { parts.append("\(found.shots) \(found.shots == 1 ? "screenshot" : found.shots < 5 ? "screenshoty" : "screenshotů")") }
+    if found.recordings > 0 { parts.append("\(found.recordings) \(found.recordings == 1 ? "záznam" : found.recordings < 5 ? "záznamy" : "záznamů")") }
+    return "Už teď zahrne " + parts.joined(separator: " a ") + "."
+  }
+
+  func count() {
+    guard minutesBack > 0, CaptureLibrary.access == .full else { found = (0, 0); return }
+    let assets = CaptureLibrary.captures(from: start(at: Date()), to: Date())
+    let recordings = assets.filter { CaptureLibrary.kind(of: $0) == .screenRecording }.count
+    found = (assets.count - recordings, recordings)
+  }
+}
+
+/// Kuchyňská minutka: tažením po kruhu se nastaví 0–60 minut zpět.
+struct RewindDial: View {
+  @Binding var minutes: Int
+  private let feedback = UISelectionFeedbackGenerator()
+
+  var body: some View {
+    GeometryReader { geo in
+      let size = min(geo.size.width, geo.size.height)
+      let radius = size / 2
+      ZStack {
+        Circle().fill(Color.snSurface).shadow(color: .black.opacity(0.08), radius: 12, y: 4)
+        Circle().stroke(Color.snBorder, lineWidth: 1)
+        // Výseč nastaveného času.
+        Circle()
+          .trim(from: 0, to: CGFloat(minutes) / 60)
+          .stroke(Color.snAccent.opacity(0.18), style: StrokeStyle(lineWidth: radius * 0.5))
+          .rotationEffect(.degrees(-90))
+          .scaleEffect(x: -1)
+          .padding(radius * 0.25)
+        ForEach(0..<60, id: \.self) { m in
+          Rectangle()
+            .fill(m % 5 == 0 ? Color.snText : Color.snMuted.opacity(0.6))
+            .frame(width: m % 5 == 0 ? 3 : 1.5, height: m % 5 == 0 ? 12 : 6)
+            .offset(y: -radius + (m % 5 == 0 ? 14 : 11))
+            .rotationEffect(.degrees(-Double(m) * 6))
+        }
+        ForEach(Array(stride(from: 0, to: 60, by: 5)), id: \.self) { m in
+          Text(m == 0 ? "0" : "\(m)")
+            .font(.system(size: 15, weight: .semibold).monospacedDigit())
+            .foregroundStyle(Color.snText)
+            .position(point(minute: m, radius: radius - 36, center: CGPoint(x: radius, y: radius)))
+        }
+        // Ručička.
+        Capsule()
+          .fill(Color.snAccent)
+          .frame(width: 6, height: radius - 54)
+          .offset(y: -(radius - 54) / 2)
+          .rotationEffect(.degrees(-Double(minutes) * 6))
+        Circle().fill(Color.snAccent).frame(width: 18, height: 18)
+        Text(minutes == 0 ? "teď" : "−\(minutes) min")
+          .font(.system(size: 17, weight: .bold).monospacedDigit())
+          .foregroundStyle(Color.snAccent)
+          .offset(y: radius * 0.32)
+      }
+      .frame(width: size, height: size)
+      .contentShape(Circle())
+      .gesture(DragGesture(minimumDistance: 0).onChanged { value in
+        let dx = value.location.x - radius, dy = value.location.y - radius
+        // Proti směru hodinek od dvanácté = čas zpátky.
+        var angle = atan2(-dx, -dy) * 180 / .pi
+        if angle < 0 { angle += 360 }
+        var m = Int((angle / 6).rounded()) % 60
+        // Přes nulu nepřeskočí z 0 na 59 ani obráceně.
+        if minutes <= 10 && m >= 50 { m = 0 }
+        if minutes >= 50 && m <= 10 { m = 60 }
+        if m != minutes {
+          feedback.selectionChanged()
+          minutes = m
+        }
+      })
+      .accessibilityElement()
+      .accessibilityLabel("Začátek nahrávání")
+      .accessibilityValue(minutes == 0 ? "teď" : "před \(minutes) minutami")
+      .accessibilityAdjustableAction { dir in
+        switch dir {
+        case .increment: minutes = min(60, minutes + 5)
+        case .decrement: minutes = max(0, minutes - 5)
+        @unknown default: break
+        }
+      }
+    }
+    .aspectRatio(1, contentMode: .fit)
+  }
+
+  // Čísla jdou proti směru hodinek, jako při otáčení minutky zpět.
+  func point(minute: Int, radius: CGFloat, center: CGPoint) -> CGPoint {
+    let a = -Double(minute) * 6 * .pi / 180
+    return CGPoint(x: center.x + radius * sin(a), y: center.y - radius * cos(a))
   }
 }
 

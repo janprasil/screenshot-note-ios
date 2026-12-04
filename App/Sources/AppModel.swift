@@ -197,9 +197,13 @@ final class AppModel: ObservableObject {
 
   // MARK: Nahrávání
 
-  func startRecording(target: SessionRef, title: String) {
+  /// Nejvýš o kolik jde začátek nahrávání posunout zpět.
+  static let maxRewind: TimeInterval = 3600
+
+  func startRecording(target: SessionRef, title: String, startedAt: Date = Date()) {
     guard let mac = activeMac ?? (demo ? DemoData.mac : nil) else { return }
-    recording = RecordingState(startedAt: Date(), macID: mac.macID, target: target, targetTitle: title)
+    let start = max(startedAt, Date().addingTimeInterval(-Self.maxRewind))
+    recording = RecordingState(startedAt: start, macID: mac.macID, target: target, targetTitle: title)
     FileStore.save(recording, as: "recording.json")
   }
 
