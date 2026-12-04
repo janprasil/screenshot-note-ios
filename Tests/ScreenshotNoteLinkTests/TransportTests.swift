@@ -27,8 +27,8 @@ final class TransportTests: XCTestCase {
       "pair.x": SymmetricKey(size: .bits256),
     ]
     let (listener, port) = try startListener(keys: keys) { c, frame in
-      if case .listDisplays = frame.message {
-        c.send(Frame(.displays([DisplayInfo(id: 1, name: "Vestavěný", width: 3024, height: 1964)]), body: frame.body))
+      if case .chunk = frame.message {
+        c.send(Frame(.chunk(ChunkHeader(batchID: UUID(), itemID: "Vestavěný", offset: 1)), body: frame.body))
       }
     }
     defer { listener.cancel() }
@@ -36,9 +36,14 @@ final class TransportTests: XCTestCase {
     let client = connect(port: port, identity: "dev.phone", key: phoneKey)
     let got = expectation(description: "reply")
     let payload = LinkCrypto.randomBytes(300_000)
-    client.onReady = { client.send(Frame(.listDisplays, body: payload)) }
+    client.onReady = {
+      // Jen šifra s efemérní výměnou klíčů.
+      let tls = client.connection.metadata(definition: NWProtocolTLS.definition) as? NWProtocolTLS.Metadata
+      XCTAssertEqual(tls.map { sec_protocol_metadata_get_negotiated_tls_ciphersuite($0.securityProtocolMetadata) }, LinkTransport.cipherSuite)
+      client.send(Frame(.chunk(ChunkHeader(batchID: UUID(), itemID: "x", offset: 0)), body: payload))
+    }
     client.onFrame = { frame in
-      if case .displays(let d) = frame.message, d.first?.name == "Vestavěný", frame.body == payload { got.fulfill() }
+      if case .chunk(let h) = frame.message, h.itemID == "Vestavěný", frame.body == payload { got.fulfill() }
     }
     client.start()
     wait(for: [got], timeout: 10)

@@ -1,3 +1,4 @@
+import CryptoKit
 import Photos
 import ScreenshotNoteLink
 import UIKit
@@ -64,12 +65,21 @@ enum CaptureLibrary {
       throw CocoaError(.fileNoSuchFile)
     }
     let ext = (resource.originalFilename as NSString).pathExtension.lowercased()
-    let url = directory.appendingPathComponent(UUID().uuidString).appendingPathExtension(ext.isEmpty ? (kind == .screenshot ? "png" : "mov") : ext)
+    let safeExt = BatchHeader.allowedExtensions.contains(ext) ? ext : (kind == .screenshot ? "png" : "mov")
+    let url = directory.appendingPathComponent(UUID().uuidString).appendingPathExtension(safeExt)
     let options = PHAssetResourceRequestOptions()
     options.isNetworkAccessAllowed = true
     try await PHAssetResourceManager.default().writeData(for: resource, toFile: url, options: options)
-    let data = try Data(contentsOf: url, options: .mappedIfSafe)
-    let header = ItemHeader(id: asset.localIdentifier, kind: kind, createdAt: asset.creationDate ?? Date(), byteCount: Int64(data.count), sha256: LinkCrypto.sha256(data), fileExtension: url.pathExtension)
+    // Otisk po kouscích, záznamy obrazovky bývají velké.
+    let fh = try FileHandle(forReadingFrom: url)
+    defer { try? fh.close() }
+    var hasher = SHA256()
+    var size: Int64 = 0
+    while let chunk = try fh.read(upToCount: 1 << 20), !chunk.isEmpty {
+      hasher.update(data: chunk)
+      size += Int64(chunk.count)
+    }
+    let header = ItemHeader(id: asset.localIdentifier, kind: kind, createdAt: asset.creationDate ?? Date(), byteCount: size, sha256: Data(hasher.finalize()), fileExtension: url.pathExtension.lowercased())
     return (url, header)
   }
 }

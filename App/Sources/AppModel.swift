@@ -15,7 +15,11 @@ final class AppModel: ObservableObject {
   @Published var demo = false
   @Published private(set) var pairedMacs: [PairedMac] = PairedMacStore.load()
   @Published var activeMacID: UUID? = UserDefaults.standard.string(forKey: "activeMac").flatMap(UUID.init(uuidString:)) {
-    didSet { UserDefaults.standard.set(activeMacID?.uuidString, forKey: "activeMac") }
+    didSet {
+      UserDefaults.standard.set(activeMacID?.uuidString, forKey: "activeMac")
+      // Jiný Mac: staré spojení se zahodí, aby nic neodešlo na předchozí Mac.
+      if activeMacID != oldValue { dropSession(); Task { await connectIfPossible() } }
+    }
   }
   @Published private(set) var discovered: [DiscoveredMac] = []
   @Published private(set) var connection: Connection = .noMac
@@ -34,6 +38,10 @@ final class AppModel: ObservableObject {
   let phone: PhoneLink
   private var browser: LinkBrowser?
   private var session: PhoneSession?
+  /// Zvyšuje se s každým novým nebo zahozeným spojením; starší výsledky po await se zahodí.
+  private var generation = 0
+  private var connecting = false
+  private var flushing = false
   private var lastShot = CaptureThrottle()
 
   init() {
@@ -45,6 +53,8 @@ final class AppModel: ObservableObject {
     }
     phone = PhoneLink(deviceID: deviceID, deviceName: UIDevice.current.name)
     if activeMacID == nil { activeMacID = pairedMacs.first?.macID }
+    // Odesílání přerušené ukončením appky se zkusí znovu.
+    for i in queue.indices where queue[i].status == .sending { queue[i].status = .waiting }
   }
 
   var activeMac: PairedMac? { pairedMacs.first { $0.macID == activeMacID } }
@@ -66,25 +76,59 @@ final class AppModel: ObservableObject {
     if session == nil { Task { await connectIfPossible() } }
   }
 
+  private func dropSession() {
+    generation += 1
+    session?.close()
+    session = nil
+    connecting = false
+    displays = []
+    connection = activeMac == nil ? .noMac : .searching
+  }
+
   func connectIfPossible() async {
-    guard !demo, session == nil, let mac = activeMac else { return }
+    guard !demo, session == nil, !connecting, let mac = activeMac else { return }
     guard let found = discovered.first(where: { $0.macID == mac.macID }) else {
       connection = .unavailable("Mimo dosah")
       return
     }
+    connecting = true
+    generation += 1
+    let gen = generation
     connection = .connecting
     do {
       let s = try await phone.connect(to: mac, endpoint: found.endpoint)
+      // Mezitím se změnil Mac nebo se spojení zahodilo.
+      guard gen == generation, s.macID == activeMacID else { s.close(); return }
+      connecting = false
       session = s
       connection = .connected
+      s.onClosed { [weak self] _ in
+        Task { @MainActor in self?.sessionClosed(gen) }
+      }
       displays = try await s.displays()
       library = try await s.library()
       await flushQueue()
     } catch PhoneLinkError.rejected(.notPaired) {
+      guard gen == generation else { return }
+      connecting = false
       connection = .unavailable("Mac tento iPhone odebral")
     } catch {
+      guard gen == generation else { return }
+      connecting = false
+      session?.close()
       session = nil
       connection = .unavailable("Screenshot Note na Macu neběží")
+    }
+  }
+
+  private func sessionClosed(_ gen: Int) {
+    guard gen == generation else { return }
+    session = nil
+    connection = .unavailable("Spojení s Macem se přerušilo")
+    // Krátce počká a zkusí se připojit znovu.
+    Task {
+      try? await Task.sleep(nanoseconds: 2_000_000_000)
+      if gen == generation { await connectIfPossible() }
     }
   }
 
@@ -98,6 +142,9 @@ final class AppModel: ObservableObject {
   // MARK: Párování
 
   func pair(with invite: PairingInvite) async throws {
+    // Kód patří jen k tomuto pokusu.
+    pairingCode = nil
+    defer { pairingCode = nil }
     startBrowsing()
     let deadline = Date().addingTimeInterval(15)
     while discovered.first(where: { $0.macID == invite.macID }) == nil {
@@ -108,25 +155,17 @@ final class AppModel: ObservableObject {
     let mac = try await phone.pair(invite: invite, endpoint: endpoint) { code in
       Task { @MainActor in self.pairingCode = code }
     }
-    pairingCode = nil
     pairedMacs.removeAll { $0.macID == mac.macID }
     pairedMacs.append(mac)
     PairedMacStore.save(pairedMacs)
-    activeMacID = mac.macID
-    session?.close()
-    session = nil
+    if activeMacID == mac.macID { dropSession() } else { activeMacID = mac.macID }
     await connectIfPossible()
   }
 
   func forget(_ mac: PairedMac) {
     pairedMacs.removeAll { $0.macID == mac.macID }
     PairedMacStore.save(pairedMacs)
-    if activeMacID == mac.macID {
-      activeMacID = pairedMacs.first?.macID
-      session?.close()
-      session = nil
-      connection = activeMacID == nil ? .noMac : .searching
-    }
+    if activeMacID == mac.macID { activeMacID = pairedMacs.first?.macID }
   }
 
   // MARK: Vzdálená spoušť
@@ -172,26 +211,35 @@ final class AppModel: ObservableObject {
     Task { await flushQueue() }
   }
 
+  /// Posílá čekající dávky po jedné, jen na Mac, pro který vznikly.
   func flushQueue() async {
-    guard !demo, let session, let mac = activeMac else { return }
-    for index in queue.indices where queue[index].status == .waiting && queue[index].macID == mac.macID {
-      queue[index].status = .sending
-      let batch = queue[index]
+    guard !demo, !flushing else { return }
+    flushing = true
+    defer { flushing = false; sendProgress = nil }
+    while let session, let macID = session.macID,
+          let batch = queue.first(where: { $0.status == .waiting && $0.macID == macID }) {
+      let gen = generation
+      setStatus(batch.id, .sending)
       do {
         let result = try await send(batch, over: session)
         if let i = queue.firstIndex(where: { $0.id == batch.id }) {
           queue[i].result = result
           // Neznámá relace: uživatel vybere jinou, dávka zůstane.
           queue[i].status = result.failure == nil ? .delivered : .failed
+          saveQueue()
         }
       } catch {
-        if let i = queue.firstIndex(where: { $0.id == batch.id }) { queue[i].status = .waiting }
-        saveQueue()
+        setStatus(batch.id, .waiting)
         return
       }
-      saveQueue()
+      guard gen == generation else { return }
     }
-    sendProgress = nil
+  }
+
+  private func setStatus(_ id: UUID, _ status: QueuedBatch.Status) {
+    guard let i = queue.firstIndex(where: { $0.id == id }) else { return }
+    queue[i].status = status
+    saveQueue()
   }
 
   private func send(_ batch: QueuedBatch, over session: PhoneSession) async throws -> BatchResult {
@@ -203,16 +251,19 @@ final class AppModel: ObservableObject {
     var items: [ItemHeader] = []
     var missing: [String] = []
     for id in batch.assetIDs {
-      guard let asset = found[id], let (url, header) = try? await CaptureLibrary.export(asset, to: tmp) else {
+      // Chybí jen to, co ve Fotkách už není. Chyba exportu (iCloud, místo) nechá dávku ve frontě.
+      guard let asset = found[id], CaptureLibrary.kind(of: asset) != nil else {
         missing.append(id)
         continue
       }
+      let (url, header) = try await CaptureLibrary.export(asset, to: tmp)
       files[id] = url
       items.append(header)
     }
     let header = BatchHeader(batchID: batch.id, target: batch.target, items: items, missingItemIDs: missing)
     return try await session.send(batch: header, read: { item, offset, size in
-      let h = try FileHandle(forReadingFrom: files[item.id]!)
+      guard let file = files[item.id], offset >= 0 else { throw PhoneLinkError.unexpected("bad read") }
+      let h = try FileHandle(forReadingFrom: file)
       defer { try? h.close() }
       try h.seek(toOffset: UInt64(offset))
       return try h.read(upToCount: size) ?? Data()

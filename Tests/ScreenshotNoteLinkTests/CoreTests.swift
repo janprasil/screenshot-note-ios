@@ -1,3 +1,4 @@
+import CryptoKit
 import XCTest
 @testable import ScreenshotNoteLink
 
@@ -20,6 +21,16 @@ final class FramingTests: XCTestCase {
       }
       XCTAssertEqual(out, frames, "step \(step)")
     }
+  }
+
+  func testBodyOnlyOnChunks() throws {
+    XCTAssertThrowsError(try FrameCodec.encode(Frame(.listDisplays, body: Data([1])))) { XCTAssertEqual($0 as? FramingError, .unexpectedBody) }
+    let header = try JSONEncoder().encode(LinkMessage.listDisplays)
+    var wire = Data([0, 0, 0, UInt8(header.count), 0, 0, 0, 1])
+    wire.append(header)
+    wire.append(1)
+    var decoder = FrameDecoder()
+    XCTAssertThrowsError(try decoder.feed(wire)) { XCTAssertEqual($0 as? FramingError, .unexpectedBody) }
   }
 
   func testRejectsOversizedBody() {
@@ -57,15 +68,42 @@ final class PairingTests: XCTestCase {
     XCTAssertTrue(invite.isExpired(at: Date(timeIntervalSince1970: 100)))
   }
 
-  func testVerificationCodeMatchesOnBothSidesAndDiffersPerPhone() {
+  func testVerificationCodeMatchesOnBothSidesAndDiffersPerPhoneOrKey() {
     let secret = LinkCrypto.randomBytes(32)
     let mac = LinkCrypto.randomBytes(16)
     let phone = LinkCrypto.randomBytes(16)
     let other = LinkCrypto.randomBytes(16)
-    let a = LinkCrypto.verificationCode(secret: secret, phoneNonce: phone, macNonce: mac)
-    XCTAssertEqual(a, LinkCrypto.verificationCode(secret: secret, phoneNonce: phone, macNonce: mac))
-    XCTAssertNotEqual(a, LinkCrypto.verificationCode(secret: secret, phoneNonce: other, macNonce: mac))
+    let pk = LinkCrypto.randomBytes(32), mk = LinkCrypto.randomBytes(32)
+    let a = LinkCrypto.verificationCode(secret: secret, phoneNonce: phone, macNonce: mac, phoneKey: pk, macKey: mk)
+    XCTAssertEqual(a, LinkCrypto.verificationCode(secret: secret, phoneNonce: phone, macNonce: mac, phoneKey: pk, macKey: mk))
+    XCTAssertNotEqual(a, LinkCrypto.verificationCode(secret: secret, phoneNonce: other, macNonce: mac, phoneKey: pk, macKey: mk))
+    XCTAssertNotEqual(a, LinkCrypto.verificationCode(secret: secret, phoneNonce: phone, macNonce: mac, phoneKey: LinkCrypto.randomBytes(32), macKey: mk))
     XCTAssertEqual(a.count, 7)
+  }
+
+  func testDeviceKeyAgreesOnBothSidesAndDependsOnSecret() throws {
+    let secret = LinkCrypto.randomBytes(32)
+    let phone = Curve25519.KeyAgreement.PrivateKey(), mac = Curve25519.KeyAgreement.PrivateKey()
+    let pk = phone.publicKey.rawRepresentation, mk = mac.publicKey.rawRepresentation
+    let onPhone = try LinkCrypto.deviceKey(privateKey: phone, peerKey: mk, secret: secret, phoneKey: pk, macKey: mk)
+    let onMac = try LinkCrypto.deviceKey(privateKey: mac, peerKey: pk, secret: secret, phoneKey: pk, macKey: mk)
+    XCTAssertEqual(onPhone, onMac)
+    XCTAssertEqual(onPhone.count, 32)
+    XCTAssertNotEqual(onPhone, try LinkCrypto.deviceKey(privateKey: phone, peerKey: mk, secret: LinkCrypto.randomBytes(32), phoneKey: pk, macKey: mk))
+  }
+
+  func testBatchHeaderValidation() {
+    let ok = ItemHeader(id: "A/L0/001", kind: .screenshot, createdAt: Date(), byteCount: 10, sha256: Data(count: 32), fileExtension: "PNG")
+    XCTAssertTrue(BatchHeader(batchID: UUID(), target: .existing(id: UUID()), items: [ok]).isValid)
+    var ext = ok, size = ok, hash = ok, id = ok
+    ext.fileExtension = "../x"
+    size.byteCount = -1
+    hash.sha256 = Data(count: 3)
+    id.id = ""
+    for broken in [ext, size, hash, id] {
+      XCTAssertFalse(BatchHeader(batchID: UUID(), target: .existing(id: UUID()), items: [broken]).isValid)
+    }
+    XCTAssertFalse(BatchHeader(batchID: UUID(), target: .existing(id: UUID()), items: [ok, ok]).isValid)
   }
 
   func testProof() {
@@ -112,6 +150,14 @@ final class DeliveryTests: XCTestCase {
     let id = UUID()
     let lib = library([.init(id: id, title: "Košík", folderID: folder, trashed: true)], folders: [])
     XCTAssertEqual(resolve(.existing(id: id), lib), .create(sessionID: fixed, title: "Košík", folderID: nil, subfolderID: nil, notices: [.sessionWasTrashed, .folderMissing]))
+  }
+
+  func testSecondBatchToTrashedSessionReusesReplacement() {
+    let id = UUID(), replacement = UUID()
+    let lib = DeliveryLibrary(
+      sessions: [.init(id: id, title: "Košík", trashed: true), .init(id: replacement, title: "Košík")],
+      liveFolders: [], liveSubfolders: [:], replacements: [id: replacement])
+    XCTAssertEqual(resolve(.existing(id: id), lib), .append(sessionID: replacement, notices: [.sessionWasTrashed]))
   }
 
   func testReadOnlySessionIsRejected() {

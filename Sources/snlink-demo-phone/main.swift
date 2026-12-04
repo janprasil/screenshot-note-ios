@@ -30,6 +30,17 @@ func run() async throws {
   }
   guard let mac = store.mac else { print("nejdřív spáruj"); exit(2) }
   let session = try await phone.connect(to: mac, endpoint: endpoint)
+  if ProcessInfo.processInfo.environment["SNLINK_WAIT"] == "1" {
+    // Pro test odebrání: čeká, až Mac spojení zavře.
+    print("připojeno, čekám na odebrání")
+    do {
+      for _ in 0..<20 { _ = try await session.displays(); try await Task.sleep(nanoseconds: 500_000_000) }
+      print("STÁLE PŘIPOJENO")
+    } catch {
+      print("spojení ukončeno: \(error)")
+    }
+    return
+  }
   print("připojeno k \(session.macName)")
   let displays = try await session.displays()
   print("displeje: \(displays.map { "\($0.name) \($0.width)×\($0.height)" })")
@@ -61,6 +72,22 @@ func run() async throws {
   print("dávka 2: doručeno \(r2.delivered), duplicit \(r2.skippedDuplicates), upozornění \(r2.notices.map(\.rawValue))")
   let r3 = try await session.send(batch: BatchHeader(batchID: UUID(), target: .existing(id: UUID()), items: items), read: read)
   print("dávka 3 do neznámé relace: chyba \(r3.failure?.rawValue ?? "-")")
+
+  // Stejná dávka podruhé dostane uložený výsledek, nic nového se nezapíše.
+  let again = BatchHeader(batchID: UUID(), target: .existing(id: target.id), items: [items[1]])
+  let r4 = try await session.send(batch: again, read: read)
+  let r5 = try await session.send(batch: again, read: read)
+  print("opakovaná dávka: první \(r4.delivered)/\(r4.skippedDuplicates), znovu \(r5.delivered)/\(r5.skippedDuplicates), stejný výsledek \(r4 == r5)")
+
+  // Hlavička s cestou v příponě Mac odmítne a spojení zavře.
+  var bad = items[1]
+  bad.fileExtension = "../../x"
+  do {
+    let r = try await session.send(batch: BatchHeader(batchID: UUID(), target: .existing(id: target.id), items: [bad]), read: read)
+    print("špatná přípona: PŘIJATO \(r)")
+  } catch {
+    print("špatná přípona: odmítnuto (\(error))")
+  }
   session.close()
 }
 

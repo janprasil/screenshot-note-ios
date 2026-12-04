@@ -25,11 +25,14 @@ public struct DeliveryLibrary: Sendable {
   public var liveFolders: Set<UUID>
   /// Podsložka → složka, jen živé.
   public var liveSubfolders: [UUID: UUID]
+  /// Relace v koši → náhradní relace, kterou pro ni Mac už založil.
+  public var replacements: [UUID: UUID]
 
-  public init(sessions: [Session], liveFolders: Set<UUID>, liveSubfolders: [UUID: UUID]) {
+  public init(sessions: [Session], liveFolders: Set<UUID>, liveSubfolders: [UUID: UUID], replacements: [UUID: UUID] = [:]) {
     self.sessions = Dictionary(uniqueKeysWithValues: sessions.map { ($0.id, $0) })
     self.liveFolders = liveFolders
     self.liveSubfolders = liveSubfolders
+    self.replacements = replacements
   }
 }
 
@@ -58,6 +61,10 @@ public enum DeliveryResolver {
   private static func decide(for session: DeliveryLibrary.Session, library: DeliveryLibrary, newID: () -> UUID) -> DeliveryDecision {
     guard session.writable else { return .reject(.noAccess) }
     guard session.trashed else { return .append(sessionID: session.id, notices: []) }
+    // Další dávky do stejné relace v koši jdou do už založené náhrady.
+    if let replacementID = library.replacements[session.id], let replacement = library.sessions[replacementID], !replacement.trashed, replacement.writable {
+      return .append(sessionID: replacementID, notices: [.sessionWasTrashed])
+    }
     // Relace v koši zůstane, kde je; položky dostane nová relace se stejným názvem.
     let place = placement(folderID: session.folderID, subfolderID: session.subfolderID, library: library)
     return .create(sessionID: newID(), title: session.title, folderID: place.folder, subfolderID: place.subfolder, notices: [.sessionWasTrashed] + place.notices)

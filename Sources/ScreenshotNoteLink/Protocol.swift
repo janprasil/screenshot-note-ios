@@ -38,24 +38,25 @@ public struct PairRequest: Codable, Equatable, Sendable {
   public var phoneID: UUID
   public var phoneName: String
   public var phoneNonce: Data
+  /// Efemérní X25519 klíč; klíč zařízení se odvodí z výměny, nikdy nejde po síti.
+  public var phoneKey: Data
 
-  public init(inviteID: UUID, phoneID: UUID, phoneName: String, phoneNonce: Data) {
+  public init(inviteID: UUID, phoneID: UUID, phoneName: String, phoneNonce: Data, phoneKey: Data) {
     self.inviteID = inviteID
     self.phoneID = phoneID
     self.phoneName = phoneName
     self.phoneNonce = phoneNonce
+    self.phoneKey = phoneKey
   }
 }
 
 public struct PairAccepted: Codable, Equatable, Sendable {
   public var macID: UUID
   public var macName: String
-  public var deviceKey: Data
 
-  public init(macID: UUID, macName: String, deviceKey: Data) {
+  public init(macID: UUID, macName: String) {
     self.macID = macID
     self.macName = macName
-    self.deviceKey = deviceKey
   }
 }
 
@@ -186,6 +187,22 @@ public struct BatchHeader: Codable, Equatable, Sendable {
   }
 }
 
+extension BatchHeader {
+  public static let maxItems = 1000
+  public static let maxItemBytes: Int64 = 4 << 30
+  public static let allowedExtensions: Set<String> = ["png", "jpg", "jpeg", "heic", "mov", "mp4"]
+
+  /// Kontrola hlavičky od protistrany, než se podle ní cokoli zapíše.
+  public var isValid: Bool {
+    guard items.count <= Self.maxItems, missingItemIDs.count <= Self.maxItems else { return false }
+    guard Set(items.map(\.id)).count == items.count else { return false }
+    return items.allSatisfy { item in
+      !item.id.isEmpty && item.id.utf8.count <= 256 && item.byteCount >= 0 && item.byteCount <= Self.maxItemBytes
+        && item.sha256.count == 32 && Self.allowedExtensions.contains(item.fileExtension.lowercased())
+    }
+  }
+}
+
 public struct ChunkHeader: Codable, Equatable, Sendable {
   public var batchID: UUID
   public var itemID: String
@@ -245,7 +262,7 @@ public enum LinkMessage: Codable, Equatable, Sendable {
   case challenge(nonce: Data)
   case ready(macID: UUID, macName: String)
   case pairRequest(PairRequest)
-  case pairChallenge(macNonce: Data)
+  case pairChallenge(macNonce: Data, macKey: Data)
   case pairAccepted(PairAccepted)
   case listDisplays
   case displays([DisplayInfo])

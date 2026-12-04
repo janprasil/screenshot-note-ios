@@ -27,9 +27,11 @@ swift run snlink-demo-mac       # prints a pairing QR code, receives into ./rece
 Scan the QR code with the iPhone app (or the Camera app), confirm the code in the terminal with `y`. Type `help` for commands such as `trash <session>` to try the edge cases.
 
 ## Security
-- Pairing: a QR code with a one-time secret valid for 5 minutes. Both devices show a 6-digit code derived from the secret and per-device nonces; the Mac user confirms.
-- After pairing each phone has its own 256-bit key. Connections use TLS 1.2 with a pre-shared key and the phone proves its identity with an HMAC over a fresh challenge.
-- Removing a phone on the Mac deletes its key; the phone can no longer connect.
+- Pairing: a QR code with a one-time secret valid for 5 minutes opens a TLS connection keyed by that secret. Both devices exchange ephemeral X25519 keys; the device key is derived from that exchange and the secret and never crosses the network.
+- Both devices show a 6-digit code derived from the secret, both nonces and both ephemeral keys; the Mac user confirms it. The Mac activates the new key before it tells the phone pairing succeeded.
+- Connections use TLS 1.2 `ECDHE-PSK-CHACHA20-POLY1305` (forward secrecy; Network.framework has no TLS 1.3 PSK). The phone also proves its identity with an HMAC over a fresh challenge.
+- Removing a phone on the Mac deletes its key and closes its open connections at once.
+- The Mac validates every batch header (extension allowlist, sizes, digests), accepts only contiguous chunks within the declared size, verifies digests before publishing anything and replays the stored result when a delivered batch is sent again. File paths come from session IDs, never from names sent by the phone.
 
 ## License
 MIT

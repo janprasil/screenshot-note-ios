@@ -11,12 +11,19 @@ struct DemoState: Codable {
   struct Device: Codable { var id: UUID; var name: String; var key: Data }
   struct Session: Codable { var id: UUID; var title: String; var folderID: UUID?; var subfolderID: UUID?; var trashed: Bool; var updatedAt: Date }
   struct Folder: Codable { var id: UUID; var name: String; var parentID: UUID?; var trashed: Bool }
+  struct Item: Codable, Hashable { var itemID: String; var sha256: Data }
 
   var macID = UUID()
   var devices: [Device] = []
   var sessions: [Session] = []
   var folders: [Folder] = []
   var openSessionID: UUID?
+  /// Relace v koši → náhrada, kterou pro ni demo založilo.
+  var replacements: [UUID: UUID] = [:]
+  /// Co která relace už má, kvůli duplicitám.
+  var items: [UUID: [Item]] = [:]
+  /// Výsledky hotových dávek podle "zařízení/dávka"; opakované poslání dostane stejný výsledek.
+  var results: [String: BatchResult] = [:]
 
   static func seeded() -> DemoState {
     var s = DemoState()
@@ -42,6 +49,18 @@ setvbuf(stdout, nil, _IOLBF, 0)
 let headless = ProcessInfo.processInfo.environment["SNLINK_HEADLESS"] == "1"
 
 final class Demo: @unchecked Sendable {
+  struct PendingPair {
+    var connection: LinkConnection
+    var request: PairRequest
+    var inviteID: UUID
+    var deviceKey: Data
+  }
+
+  struct OpenBatch {
+    var device: UUID
+    var header: BatchHeader
+  }
+
   let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent("received")
   let stateURL = URL(fileURLWithPath: ProcessInfo.processInfo.environment["SNLINK_DIR"] ?? NSHomeDirectory()).appendingPathComponent(".snlink-demo.json")
   let q = DispatchQueue(label: "demo.state")
@@ -51,14 +70,15 @@ final class Demo: @unchecked Sendable {
   var invite: PairingInvite
   var inviteUsed = false
   var listener: LinkListener?
+  var port: NWEndpoint.Port = .any
   var throttle = CaptureThrottle()
   var seriesCounts: [UUID: Int] = [:]
   var seriesSessions: [UUID: UUID] = [:]
-  var pendingPair: (LinkConnection, PairRequest, Data)?
-  var authed: Set<ObjectIdentifier> = []
+  var pendingPair: PendingPair?
+  /// Ověřená spojení → zařízení. Odebrání zařízení je hned zavře.
+  var authed: [ObjectIdentifier: (device: UUID, connection: LinkConnection)] = [:]
   var nonces: [ObjectIdentifier: Data] = [:]
-  var batches: [UUID: (header: BatchHeader, decision: DeliveryDecision)] = [:]
-  var dedupe: [UUID: ItemDeduplicator] = [:]
+  var batches: [ObjectIdentifier: OpenBatch] = [:]
 
   init() {
     if let data = try? Data(contentsOf: stateURL), let s = try? JSONDecoder().decode(DemoState.self, from: data) {
@@ -70,10 +90,13 @@ final class Demo: @unchecked Sendable {
     save()
   }
 
+  // Klíče zařízení jsou tu v souboru jen pro demo; Mac appka je bude mít v Klíčence.
   func save() {
     let e = JSONEncoder()
     e.outputFormatting = [.prettyPrinted, .sortedKeys]
-    try? e.encode(state).write(to: stateURL, options: .atomic)
+    guard let data = try? e.encode(state) else { return }
+    try? data.write(to: stateURL, options: .atomic)
+    try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: stateURL.path)
   }
 
   func keys() -> [String: SymmetricKey] {
@@ -83,12 +106,39 @@ final class Demo: @unchecked Sendable {
     return k
   }
 
-  func restartListener() {
-    listener?.cancel()
+  /// Nový listener se změněnými klíči na stejném portu. `ready` se zavolá, až přijímá.
+  func restartListener(ready: (() -> Void)? = nil) {
+    // Port se uvolní až po zrušení starého listeneru.
+    if let old = listener {
+      listener = nil
+      // Starý listener drží zavření sám na sebe, dokud nedoběhne zrušení.
+      old.onState = { [weak self] st in
+        if case .cancelled = st {
+          old.onState = nil
+          self?.q.async { self?.startListener(ready: ready) }
+        }
+      }
+      old.cancel()
+    } else {
+      startListener(ready: ready)
+    }
+  }
+
+  private func startListener(ready: (() -> Void)?) {
     do {
-      let l = try LinkListener(macID: state.macID, macName: macName, keys: keys(), advertise: !headless)
-      l.onState = { [weak l] state in
-        if case .ready = state, let port = l?.port { print("listener: port \(port)") } else { print("listener: \(state)") }
+      let l = try LinkListener(macID: state.macID, macName: macName, keys: keys(), port: port, advertise: !headless)
+      var announced = false
+      l.onState = { [weak self, weak l] st in
+        self?.q.async {
+          guard let self else { return }
+          if case .ready = st, let p = l?.port {
+            if self.port == .any { self.port = p }
+            print("listener: port \(p)")
+            if !announced { announced = true; ready?() }
+          } else {
+            print("listener: \(st)")
+          }
+        }
       }
       l.onConnection = { [weak self] c in self?.attach(c) }
       l.start()
@@ -99,6 +149,8 @@ final class Demo: @unchecked Sendable {
   }
 
   func newInvite() {
+    if let p = pendingPair { p.connection.send(Frame(.error(.inviteExpired))); p.connection.cancel() }
+    pendingPair = nil
     invite = PairingInvite(macID: state.macID, macName: macName)
     inviteUsed = false
     printInvite()
@@ -114,27 +166,48 @@ final class Demo: @unchecked Sendable {
   func attach(_ c: LinkConnection) {
     let id = ObjectIdentifier(c)
     c.onFrame = { [weak self] f in self?.q.async { self?.handle(f, from: c, id: id) } }
-    c.onClose = { [weak self] err in self?.q.async { self?.authed.remove(id); print("spojení zavřeno \(err.map { "\($0)" } ?? "")") } }
+    c.onClose = { [weak self] err in
+      self?.q.async {
+        guard let self else { return }
+        self.authed[id] = nil
+        self.nonces[id] = nil
+        self.batches[id] = nil
+        if let p = self.pendingPair, p.connection === c {
+          self.pendingPair = nil
+          print("párování zrušeno, iPhone se odpojil")
+        }
+        print("spojení zavřeno \(err.map { "\($0)" } ?? "")")
+      }
+    }
+  }
+
+  func reject(_ c: LinkConnection, _ code: LinkErrorCode) {
+    c.send(Frame(.error(code))) { _ in c.cancel() }
   }
 
   func handle(_ frame: Frame, from c: LinkConnection, id: ObjectIdentifier) {
     switch frame.message {
     case .pairRequest(let r):
-      guard r.inviteID == invite.inviteID else { c.send(Frame(.error(.inviteUsed))); return }
-      guard !invite.isExpired() else { c.send(Frame(.error(.inviteExpired))); return }
-      guard !inviteUsed, pendingPair == nil else { c.send(Frame(.error(.inviteUsed))); return }
+      guard r.inviteID == invite.inviteID else { reject(c, .inviteUsed); return }
+      guard !invite.isExpired() else { reject(c, .inviteExpired); return }
+      guard !inviteUsed, pendingPair == nil else { reject(c, .inviteUsed); return }
       let macNonce = LinkCrypto.randomBytes(16)
-      pendingPair = (c, r, macNonce)
-      c.send(Frame(.pairChallenge(macNonce: macNonce)))
-      let code = LinkCrypto.verificationCode(secret: invite.secret, phoneNonce: r.phoneNonce, macNonce: macNonce)
+      let ephemeral = Curve25519.KeyAgreement.PrivateKey()
+      let macKey = ephemeral.publicKey.rawRepresentation
+      guard let deviceKey = try? LinkCrypto.deviceKey(privateKey: ephemeral, peerKey: r.phoneKey, secret: invite.secret, phoneKey: r.phoneKey, macKey: macKey) else {
+        reject(c, .malformed); return
+      }
+      pendingPair = PendingPair(connection: c, request: r, inviteID: invite.inviteID, deviceKey: deviceKey)
+      c.send(Frame(.pairChallenge(macNonce: macNonce, macKey: macKey)))
+      let code = LinkCrypto.verificationCode(secret: invite.secret, phoneNonce: r.phoneNonce, macNonce: macNonce, phoneKey: r.phoneKey, macKey: macKey)
       print("\nSpárovat \(r.phoneName)? Kód: \(code)  [y/n]")
 
     case .hello(let h):
-      guard h.version == linkProtocolVersion else { c.send(Frame(.error(.versionMismatch))); return }
-      guard let device = state.devices.first(where: { $0.id == h.deviceID }) else { c.send(Frame(.error(.notPaired))); return }
-      if let proof = h.proof, let nonce = nonces[id] {
-        guard LinkCrypto.verify(proof: proof, deviceKey: device.key, nonce: nonce, deviceID: device.id) else { c.send(Frame(.error(.badProof))); c.cancel(); return }
-        authed.insert(id)
+      guard h.version == linkProtocolVersion else { reject(c, .versionMismatch); return }
+      guard let device = state.devices.first(where: { $0.id == h.deviceID }) else { reject(c, .notPaired); return }
+      if let proof = h.proof, let nonce = nonces.removeValue(forKey: id) {
+        guard LinkCrypto.verify(proof: proof, deviceKey: device.key, nonce: nonce, deviceID: device.id) else { reject(c, .badProof); return }
+        authed[id] = (device.id, c)
         c.send(Frame(.ready(macID: state.macID, macName: macName)))
         print("připojeno: \(device.name)")
       } else {
@@ -144,12 +217,13 @@ final class Demo: @unchecked Sendable {
       }
 
     default:
-      guard authed.contains(id) else { c.send(Frame(.error(.notPaired))); c.cancel(); return }
-      handleAuthed(frame, from: c)
+      // Zařízení mohlo být mezitím odebrané.
+      guard let device = authed[id]?.device, state.devices.contains(where: { $0.id == device }) else { reject(c, .notPaired); return }
+      handleAuthed(frame, from: c, id: id, device: device)
     }
   }
 
-  func handleAuthed(_ frame: Frame, from c: LinkConnection) {
+  func handleAuthed(_ frame: Frame, from c: LinkConnection, id: ObjectIdentifier, device: UUID) {
     switch frame.message {
     case .listDisplays:
       c.send(Frame(.displays(displays())))
@@ -165,7 +239,7 @@ final class Demo: @unchecked Sendable {
       guard throttle.allow() else { c.send(Frame(.captureResult(CaptureResult(requestID: r.requestID, failure: .tooSoon)))); return }
       // Cíl série se zafixuje prvním snímkem.
       let sid: UUID
-      if let fixed = seriesSessions[r.seriesID] {
+      if let fixed = seriesSessions[r.seriesID], isWritable(fixed) {
         sid = fixed
       } else {
         guard let decided = apply(DeliveryResolver.resolve(r.target, in: library())).flatMap(sessionID) else {
@@ -176,7 +250,7 @@ final class Demo: @unchecked Sendable {
       }
       let n = (seriesCounts[r.seriesID] ?? 0) + 1
       seriesCounts[r.seriesID] = n
-      let file = folder(for: sid).appendingPathComponent("remote-\(Int(Date().timeIntervalSince1970 * 1000)).png")
+      let file = folder(for: sid).appendingPathComponent("remote-\(Int(Date().timeIntervalSince1970 * 1000))-\(n).png")
       let index = displayIndex(r.displayID)
       let p = Process()
       p.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
@@ -195,72 +269,123 @@ final class Demo: @unchecked Sendable {
       if let sid = seriesSessions[seriesID] { reveal(folder(for: sid)) }
 
     case .batchBegin(let h):
-      guard let decision = apply(DeliveryResolver.resolve(h.target, in: library())) else {
-        c.send(Frame(.batchResult(BatchResult(batchID: h.batchID, sessionID: nil, delivered: 0, failure: .unknownSession)))); return
+      guard h.isValid else { reject(c, .malformed); return }
+      // Už doručená dávka dostane uložený výsledek.
+      if let done = state.results[resultKey(device, h.batchID)] { c.send(Frame(.batchResult(done))); return }
+      if case .reject(let f) = DeliveryResolver.resolve(h.target, in: library()) {
+        c.send(Frame(.batchResult(BatchResult(batchID: h.batchID, sessionID: nil, delivered: 0, failure: f)))); return
       }
-      batches[h.batchID] = (h, decision)
+      batches[id] = OpenBatch(device: device, header: h)
       var received: [String: Int64] = [:]
-      for item in h.items { received[item.id] = partSize(h.batchID, item) }
+      for item in h.items { received[item.id] = min(partSize(device, h.batchID, item), item.byteCount) }
       c.send(Frame(.resume(ResumeState(batchID: h.batchID, received: received))))
-      print("dávka \(h.batchID.uuidString.prefix(8)): \(h.items.count) položek → \(decision)")
+      print("dávka \(h.batchID.uuidString.prefix(8)): \(h.items.count) položek")
 
     case .chunk(let ch):
-      guard let b = batches[ch.batchID], let item = b.header.items.first(where: { $0.id == ch.itemID }) else { return }
-      let url = partURL(ch.batchID, item)
+      guard let b = batches[id], b.header.batchID == ch.batchID, let item = b.header.items.first(where: { $0.id == ch.itemID }) else {
+        reject(c, .malformed); return
+      }
+      // Jen souvislý zápis v rámci ohlášené velikosti.
+      let current = partSize(device, ch.batchID, item)
+      guard ch.offset == current, ch.offset + Int64(frame.body.count) <= item.byteCount else { reject(c, .malformed); return }
+      let url = partURL(device, ch.batchID, item)
       if !FileManager.default.fileExists(atPath: url.path) { FileManager.default.createFile(atPath: url.path, contents: nil) }
-      guard let fh = try? FileHandle(forWritingTo: url) else { return }
-      try? fh.truncate(atOffset: UInt64(ch.offset))
-      try? fh.seek(toOffset: UInt64(ch.offset))
-      try? fh.write(contentsOf: frame.body)
-      try? fh.close()
+      do {
+        let fh = try FileHandle(forWritingTo: url)
+        defer { try? fh.close() }
+        try fh.seekToEnd()
+        try fh.write(contentsOf: frame.body)
+      } catch {
+        c.send(Frame(.batchResult(BatchResult(batchID: ch.batchID, sessionID: nil, delivered: 0, failure: .diskFull))))
+        batches[id] = nil
+      }
 
     case .batchEnd(let batchID):
-      guard let b = batches.removeValue(forKey: batchID) else { return }
-      let sid: UUID
-      var notices: [DeliveryNotice]
-      switch b.decision {
-      case .append(let s, let n): sid = s; notices = n
-      case .create(let s, _, _, _, let n): sid = s; notices = n
-      case .reject(let f): c.send(Frame(.batchResult(BatchResult(batchID: batchID, sessionID: nil, delivered: 0, failure: f)))); return
-      }
-      var d = dedupe[sid] ?? ItemDeduplicator()
-      var delivered = 0, dupes = 0
-      for item in b.header.items.sorted(by: { $0.createdAt < $1.createdAt }) {
-        let part = partURL(batchID, item)
-        guard let data = try? Data(contentsOf: part), LinkCrypto.sha256(data) == item.sha256 else {
-          c.send(Frame(.batchResult(BatchResult(batchID: batchID, sessionID: sid, delivered: delivered, failure: .checksumMismatch)))); return
-        }
-        if d.admit(item) {
-          let name = "\(Int(item.createdAt.timeIntervalSince1970 * 1000))-\(item.kind.rawValue).\(item.fileExtension)"
-          try? FileManager.default.moveItem(at: part, to: folder(for: sid).appendingPathComponent(name))
-          delivered += 1
-        } else {
-          try? FileManager.default.removeItem(at: part)
-          dupes += 1
-        }
-      }
-      dedupe[sid] = d
-      if dupes > 0 { notices.append(.duplicatesSkipped) }
-      if !b.header.missingItemIDs.isEmpty { notices.append(.itemsMissingOnPhone) }
-      c.send(Frame(.batchResult(BatchResult(batchID: batchID, sessionID: sid, delivered: delivered, skippedDuplicates: dupes, notices: notices))))
-      print("dávka hotová: \(delivered) nových, \(dupes) duplicit, upozornění \(notices.map(\.rawValue))")
-      reveal(folder(for: sid))
+      guard let b = batches.removeValue(forKey: id), b.header.batchID == batchID else { reject(c, .malformed); return }
+      let result = commit(b)
+      c.send(Frame(.batchResult(result)))
+      print("dávka hotová: \(result.delivered) nových, \(result.skippedDuplicates) duplicit, upozornění \(result.notices.map(\.rawValue)), chyba \(result.failure?.rawValue ?? "-")")
+      if result.failure == nil, let sid = result.sessionID { reveal(folder(for: sid)) }
 
     default:
       break
     }
   }
 
-  // Provede rozhodnutí o vytvoření relace v ukázkovém stavu.
-  func apply(_ decision: DeliveryDecision) -> DeliveryDecision? {
+  /// Ověří všechny části, teprve pak rozhodne o cíli a přesune soubory.
+  func commit(_ b: OpenBatch) -> BatchResult {
+    let h = b.header
+    for item in h.items {
+      let part = partURL(b.device, h.batchID, item)
+      guard partSize(b.device, h.batchID, item) == item.byteCount, fileSHA256(part) == item.sha256 else {
+        try? FileManager.default.removeItem(at: part)
+        return BatchResult(batchID: h.batchID, sessionID: nil, delivered: 0, failure: .checksumMismatch)
+      }
+    }
+    // Cíl se rozhoduje až teď; relace mohla během přenosu skončit v koši.
+    let decision = DeliveryResolver.resolve(h.target, in: library())
+    guard let applied = apply(decision, original: h.target), let sid = sessionID(applied) else {
+      if case .reject(let f) = decision { return BatchResult(batchID: h.batchID, sessionID: nil, delivered: 0, failure: f) }
+      return BatchResult(batchID: h.batchID, sessionID: nil, delivered: 0, failure: .internalError)
+    }
+    var notices: [DeliveryNotice]
+    switch applied {
+    case .append(_, let n), .create(_, _, _, _, let n): notices = n
+    case .reject: notices = []
+    }
+    var seen = Set(state.items[sid] ?? [])
+    var added: [DemoState.Item] = []
+    var moved: [URL] = []
+    var dupes = 0
+    let dir = folder(for: sid)
+    for item in h.items.sorted(by: { $0.createdAt < $1.createdAt }) {
+      let part = partURL(b.device, h.batchID, item)
+      let key = DemoState.Item(itemID: item.id, sha256: item.sha256)
+      guard seen.insert(key).inserted else {
+        try? FileManager.default.removeItem(at: part)
+        dupes += 1
+        continue
+      }
+      let hash = item.sha256.prefix(6).map { String(format: "%02x", $0) }.joined()
+      let name = "\(Int(item.createdAt.timeIntervalSince1970 * 1000))-\(item.kind.rawValue)-\(hash).\(item.fileExtension.lowercased())"
+      let dest = dir.appendingPathComponent(name)
+      do {
+        if FileManager.default.fileExists(atPath: dest.path) { try FileManager.default.removeItem(at: dest) }
+        try FileManager.default.moveItem(at: part, to: dest)
+        moved.append(dest)
+        added.append(key)
+      } catch {
+        // Nic se nezapíše jako doručené; iPhone dávku zkusí znovu.
+        for url in moved { try? FileManager.default.removeItem(at: url) }
+        return BatchResult(batchID: h.batchID, sessionID: nil, delivered: 0, failure: .diskFull)
+      }
+    }
+    if dupes > 0 { notices.append(.duplicatesSkipped) }
+    if !h.missingItemIDs.isEmpty { notices.append(.itemsMissingOnPhone) }
+    let result = BatchResult(batchID: h.batchID, sessionID: sid, delivered: added.count, skippedDuplicates: dupes, notices: notices)
+    state.items[sid, default: []].append(contentsOf: added)
+    state.results[resultKey(b.device, h.batchID)] = result
+    save()
+    return result
+  }
+
+  func resultKey(_ device: UUID, _ batchID: UUID) -> String { "\(device.uuidString)/\(batchID.uuidString)" }
+
+  func isWritable(_ sessionID: UUID) -> Bool {
+    state.sessions.contains { $0.id == sessionID && !$0.trashed }
+  }
+
+  // Provede rozhodnutí o vytvoření relace v ukázkovém stavu a zapamatuje si náhradu za relaci v koši.
+  func apply(_ decision: DeliveryDecision, original: SessionRef? = nil) -> DeliveryDecision? {
     switch decision {
     case .reject: return nil
     case .append: return decision
     case .create(let id, let title, let folderID, let subfolderID, _):
       if !state.sessions.contains(where: { $0.id == id }) {
         state.sessions.append(.init(id: id, title: title, folderID: folderID, subfolderID: subfolderID, trashed: false, updatedAt: Date()))
-        save()
       }
+      if let original, original.id != id { state.replacements[original.id] = id }
+      save()
       return decision
     }
   }
@@ -281,24 +406,37 @@ final class Demo: @unchecked Sendable {
     return DeliveryLibrary(
       sessions: state.sessions.map { .init(id: $0.id, title: $0.title, folderID: $0.folderID, subfolderID: $0.subfolderID, trashed: $0.trashed) },
       liveFolders: Set(live.filter { $0.parentID == nil }.map(\.id)),
-      liveSubfolders: Dictionary(uniqueKeysWithValues: live.compactMap { f in f.parentID.map { (f.id, $0) } }))
+      liveSubfolders: Dictionary(uniqueKeysWithValues: live.compactMap { f in f.parentID.map { (f.id, $0) } }),
+      replacements: state.replacements)
   }
 
+  /// Název složky jen z bezpečných znaků; o cestě rozhoduje ID relace, ne název od iPhonu.
   func folder(for sessionID: UUID) -> URL {
     let title = state.sessions.first { $0.id == sessionID }?.title ?? "relace"
-    let url = root.appendingPathComponent("\(title) (\(sessionID.uuidString.prefix(8)))")
+    let safe = String(title.unicodeScalars.map { CharacterSet.alphanumerics.contains($0) || $0 == " " || $0 == "-" ? Character($0) : "_" }.prefix(60))
+    let url = root.appendingPathComponent("\(safe) (\(sessionID.uuidString))", isDirectory: true)
     try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
     return url
   }
 
-  func partURL(_ batchID: UUID, _ item: ItemHeader) -> URL {
-    let dir = root.appendingPathComponent(".parts")
+  /// Rozpracovaná část: podle zařízení, dávky, položky a otisku. Jiný obsah začne od nuly.
+  func partURL(_ device: UUID, _ batchID: UUID, _ item: ItemHeader) -> URL {
+    let dir = root.appendingPathComponent(".parts", isDirectory: true)
     try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-    return dir.appendingPathComponent(LinkCrypto.sha256(Data((batchID.uuidString + item.id).utf8)).map { String(format: "%02x", $0) }.joined())
+    let key = Data((device.uuidString + batchID.uuidString + item.id).utf8) + item.sha256 + withUnsafeBytes(of: item.byteCount.bigEndian) { Data($0) }
+    return dir.appendingPathComponent(LinkCrypto.sha256(key).map { String(format: "%02x", $0) }.joined())
   }
 
-  func partSize(_ batchID: UUID, _ item: ItemHeader) -> Int64 {
-    ((try? FileManager.default.attributesOfItem(atPath: partURL(batchID, item).path))?[.size] as? NSNumber)?.int64Value ?? 0
+  func partSize(_ device: UUID, _ batchID: UUID, _ item: ItemHeader) -> Int64 {
+    ((try? FileManager.default.attributesOfItem(atPath: partURL(device, batchID, item).path))?[.size] as? NSNumber)?.int64Value ?? 0
+  }
+
+  func fileSHA256(_ url: URL) -> Data? {
+    guard let fh = try? FileHandle(forReadingFrom: url) else { return nil }
+    defer { try? fh.close() }
+    var hasher = SHA256()
+    while let chunk = try? fh.read(upToCount: 1 << 20), !chunk.isEmpty { hasher.update(data: chunk) }
+    return Data(hasher.finalize())
   }
 
   func displays() -> [DisplayInfo] {
@@ -319,18 +457,21 @@ final class Demo: @unchecked Sendable {
     let parts = line.split(separator: " ", maxSplits: 1).map(String.init)
     switch parts.first ?? "" {
     case "y", "n":
-      guard let (c, r, _) = pendingPair else { print("nic nečeká na potvrzení"); return }
+      guard let p = pendingPair else { print("nic nečeká na potvrzení"); return }
       pendingPair = nil
-      guard parts.first == "y" else { c.send(Frame(.error(.pairingDeclined))); return }
-      let key = LinkCrypto.randomBytes(32)
+      guard parts.first == "y" else { reject(p.connection, .pairingDeclined); return }
+      // Pozvánka mohla mezitím vypršet nebo být nahrazená.
+      guard p.inviteID == invite.inviteID, !invite.isExpired(), !inviteUsed else { reject(p.connection, .inviteExpired); print("pozvánka už neplatí"); return }
+      let r = p.request
       state.devices.removeAll { $0.id == r.phoneID }
-      state.devices.append(.init(id: r.phoneID, name: r.phoneName, key: key))
+      state.devices.append(.init(id: r.phoneID, name: r.phoneName, key: p.deviceKey))
       save()
       inviteUsed = true
-      c.send(Frame(.pairAccepted(PairAccepted(macID: state.macID, macName: macName, deviceKey: key)))) { _ in
-        self.q.asyncAfter(deadline: .now() + 0.5) { self.restartListener() }
+      // Klíč platí dřív, než se iPhone dozví, že je spárovaný.
+      restartListener { [macID = state.macID, macName] in
+        p.connection.send(Frame(.pairAccepted(PairAccepted(macID: macID, macName: macName))))
+        print("spárováno: \(r.phoneName)")
       }
-      print("spárováno: \(r.phoneName)")
     case "pair":
       newInvite()
     case "list":
@@ -343,10 +484,16 @@ final class Demo: @unchecked Sendable {
       print("\(parts[1]): \(state.sessions[i].trashed ? "v koši" : "obnoveno")")
     case "revoke":
       guard parts.count == 2 else { return }
-      state.devices.removeAll { $0.name == parts[1] }
+      let removed = Set(state.devices.filter { $0.name == parts[1] }.map(\.id))
+      state.devices.removeAll { removed.contains($0.id) }
       save()
+      // Otevřená spojení odebraného iPhonu končí hned.
+      for (id, a) in authed where removed.contains(a.device) {
+        authed[id] = nil
+        a.connection.cancel()
+      }
       restartListener()
-      print("odebráno")
+      print("odebráno: \(removed.count)")
     default:
       print("příkazy: y | n | pair | list | trash <název> | restore <název> | revoke <název iPhonu>")
     }

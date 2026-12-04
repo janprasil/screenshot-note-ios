@@ -3,7 +3,8 @@ import Foundation
 import Network
 import Security
 
-/// Šifrované spojení iPhone ↔ Mac: TCP + TLS s předsdíleným klíčem, Bonjour i bez společné Wi‑Fi.
+/// Šifrované spojení iPhone ↔ Mac: TCP + TLS 1.2 ECDHE-PSK (forward secrecy), Bonjour i bez společné Wi‑Fi.
+/// TLS 1.3 s PSK Network.framework neumí, proto 1.2 s efemérní výměnou klíčů.
 public enum LinkTransport {
   public static let serviceType = "_snlink._tcp"
 
@@ -14,7 +15,10 @@ public enum LinkTransport {
 
   /// Parametry pro Mac: všechny spárované klíče a aktivní pozvánka. Po změně klíčů se listener restartuje.
   public static func serverParameters(keys: [String: SymmetricKey]) -> NWParameters {
-    parameters(tls: tls(keys: keys.sorted { $0.key < $1.key }.map { ($0.key, $0.value) }))
+    let p = parameters(tls: tls(keys: keys.sorted { $0.key < $1.key }.map { ($0.key, $0.value) }))
+    // Restart listeneru po změně klíčů zůstane na stejném portu.
+    p.allowLocalEndpointReuse = true
+    return p
   }
 
   /// Parametry pro hledání Maců v okolí.
@@ -23,6 +27,8 @@ public enum LinkTransport {
     p.includePeerToPeer = true
     return p
   }
+
+  public static let cipherSuite = tls_ciphersuite_t(rawValue: UInt16(TLS_ECDHE_PSK_WITH_CHACHA20_POLY1305_SHA256))!
 
   static func parameters(tls: NWProtocolTLS.Options) -> NWParameters {
     let tcp = NWProtocolTCP.Options()
@@ -41,7 +47,7 @@ public enum LinkTransport {
       let idData = Data(identity.utf8).withUnsafeBytes { DispatchData(bytes: $0) }
       sec_protocol_options_add_pre_shared_key(sec, keyData as __DispatchData, idData as __DispatchData)
     }
-    sec_protocol_options_append_tls_ciphersuite(sec, tls_ciphersuite_t(rawValue: UInt16(TLS_PSK_WITH_AES_128_GCM_SHA256))!)
+    sec_protocol_options_append_tls_ciphersuite(sec, cipherSuite)
     sec_protocol_options_set_min_tls_protocol_version(sec, .TLSv12)
     sec_protocol_options_set_max_tls_protocol_version(sec, .TLSv12)
     return tls

@@ -15,6 +15,15 @@ public enum FramingError: Error, Equatable {
   case headerTooLarge(Int)
   case bodyTooLarge(Int)
   case malformedMessage
+  case unexpectedBody
+}
+
+extension LinkMessage {
+  /// Tělo mají jen kousky souborů.
+  var allowsBody: Bool {
+    if case .chunk = self { return true }
+    return false
+  }
 }
 
 public enum FrameCodec {
@@ -39,6 +48,7 @@ public enum FrameCodec {
     let header = try encoder.encode(frame.message)
     guard header.count <= maxHeader else { throw FramingError.headerTooLarge(header.count) }
     guard frame.body.count <= maxBody else { throw FramingError.bodyTooLarge(frame.body.count) }
+    guard frame.body.isEmpty || frame.message.allowsBody else { throw FramingError.unexpectedBody }
     var out = Data(capacity: 8 + header.count + frame.body.count)
     out.append(contentsOf: bigEndian(UInt32(header.count)))
     out.append(contentsOf: bigEndian(UInt32(frame.body.count)))
@@ -76,6 +86,7 @@ public struct FrameDecoder {
       } catch {
         throw FramingError.malformedMessage
       }
+      guard bodyLen == 0 || message.allowsBody else { throw FramingError.unexpectedBody }
       frames.append(Frame(message, body: buffer.subdata(in: bodyRange)))
       buffer = buffer.subdata(in: bodyRange.upperBound..<buffer.endIndex)
     }

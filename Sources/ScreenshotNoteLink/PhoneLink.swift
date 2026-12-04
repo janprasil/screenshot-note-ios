@@ -23,65 +23,146 @@ public enum PhoneLinkError: Error, Equatable {
   case timeout
 }
 
-/// Doručené rámce a čekatelé na ně.
-actor Inbox {
+/// Doručené rámce a čekatelé na ně. Zámek místo actoru, aby se zachovalo pořadí rámců.
+final class Inbox: @unchecked Sendable {
+  /// Kolik nevyzvednutých rámců se drží; starší se zahodí.
+  static let maxPending = 64
+
+  private struct Waiter {
+    var id: UUID
+    var match: (Frame) -> Bool
+    var c: CheckedContinuation<Frame, Error>
+  }
+
+  private let lock = NSLock()
   private var frames: [Frame] = []
-  private var waiters: [(id: UUID, match: (Frame) -> Bool, c: CheckedContinuation<Frame, Error>)] = []
+  private var waiters: [Waiter] = []
   private var closedError: Error?
 
   func push(_ frame: Frame) {
+    lock.lock()
     if let i = waiters.firstIndex(where: { $0.match(frame) }) {
-      waiters.remove(at: i).c.resume(returning: frame)
-    } else {
-      frames.append(frame)
+      let w = waiters.remove(at: i)
+      lock.unlock()
+      w.c.resume(returning: frame)
+      return
     }
+    frames.append(frame)
+    if frames.count > Self.maxPending { frames.removeFirst(frames.count - Self.maxPending) }
+    lock.unlock()
   }
 
   func close(_ error: Error) {
-    closedError = error
-    for w in waiters { w.c.resume(throwing: error) }
+    lock.lock()
+    closedError = closedError ?? error
+    let pending = waiters
     waiters.removeAll()
+    lock.unlock()
+    for w in pending { w.c.resume(throwing: error) }
   }
 
   func next(timeout: TimeInterval, where match: @escaping (Frame) -> Bool) async throws -> Frame {
-    if let i = frames.firstIndex(where: match) { return frames.remove(at: i) }
-    if let closedError { throw closedError }
     let id = UUID()
-    Task { [weak self] in
-      try? await Task.sleep(nanoseconds: UInt64(timeout * 1_000_000_000))
-      await self?.expire(id)
+    let timer = Task { [weak self] in
+      try await Task.sleep(nanoseconds: UInt64(timeout * 1_000_000_000))
+      self?.fail(id, PhoneLinkError.timeout)
     }
-    return try await withCheckedThrowingContinuation { c in waiters.append((id, match, c)) }
+    defer { timer.cancel() }
+    return try await withTaskCancellationHandler {
+      try await withCheckedThrowingContinuation { (c: CheckedContinuation<Frame, Error>) in
+        lock.lock()
+        if let i = frames.firstIndex(where: match) {
+          let f = frames.remove(at: i)
+          lock.unlock()
+          c.resume(returning: f)
+        } else if let closedError {
+          lock.unlock()
+          c.resume(throwing: closedError)
+        } else if Task.isCancelled {
+          lock.unlock()
+          c.resume(throwing: CancellationError())
+        } else {
+          waiters.append(Waiter(id: id, match: match, c: c))
+          lock.unlock()
+        }
+      }
+    } onCancel: {
+      fail(id, CancellationError())
+    }
   }
 
-  private func expire(_ id: UUID) {
-    guard let i = waiters.firstIndex(where: { $0.id == id }) else { return }
-    waiters.remove(at: i).c.resume(throwing: PhoneLinkError.timeout)
+  private func fail(_ id: UUID, _ error: Error) {
+    lock.lock()
+    guard let i = waiters.firstIndex(where: { $0.id == id }) else { lock.unlock(); return }
+    let w = waiters.remove(at: i)
+    lock.unlock()
+    w.c.resume(throwing: error)
   }
 }
 
 /// Jedno otevřené spojení z iPhonu na Mac.
 public final class PhoneSession: @unchecked Sendable {
+  static let openTimeout: TimeInterval = 15
+
   let link: LinkConnection
   let inbox = Inbox()
+  private let lock = NSLock()
+  private var openContinuation: CheckedContinuation<Void, Error>?
+  private var closeHandlers: [(Error?) -> Void] = []
+  private var closed = false
+
+  public internal(set) var macID: UUID?
   public internal(set) var macName = ""
 
   init(link: LinkConnection) {
     self.link = link
-    link.onFrame = { [inbox] f in Task { await inbox.push(f) } }
-    link.onClose = { [inbox] e in Task { await inbox.close(e ?? PhoneLinkError.closed) } }
+    link.onFrame = { [inbox] f in inbox.push(f) }
+    link.onReady = { [weak self] in self?.resolveOpen(nil) }
+    link.onClose = { [weak self] e in
+      guard let self else { return }
+      self.inbox.close(e ?? PhoneLinkError.closed)
+      self.resolveOpen(e ?? PhoneLinkError.closed)
+      self.lock.lock()
+      self.closed = true
+      let handlers = self.closeHandlers
+      self.lock.unlock()
+      handlers.forEach { $0(e) }
+    }
+  }
+
+  /// Zavolá se jednou, když spojení skončí.
+  public func onClosed(_ handler: @escaping (Error?) -> Void) {
+    lock.lock()
+    if closed { lock.unlock(); handler(nil); return }
+    closeHandlers.append(handler)
+    lock.unlock()
+  }
+
+  private func resolveOpen(_ error: Error?) {
+    lock.lock()
+    let c = openContinuation
+    openContinuation = nil
+    lock.unlock()
+    if let error { c?.resume(throwing: error) } else { c?.resume() }
   }
 
   func open() async throws {
-    try await withCheckedThrowingContinuation { (c: CheckedContinuation<Void, Error>) in
-      var done = false
-      link.onReady = { if !done { done = true; c.resume() } }
-      let previous = link.onClose
-      link.onClose = { e in
-        previous?(e)
-        if !done { done = true; c.resume(throwing: e ?? PhoneLinkError.closed) }
+    let timer = Task { [weak self] in
+      try await Task.sleep(nanoseconds: UInt64(Self.openTimeout * 1_000_000_000))
+      self?.resolveOpen(PhoneLinkError.timeout)
+      self?.close()
+    }
+    defer { timer.cancel() }
+    try await withTaskCancellationHandler {
+      try await withCheckedThrowingContinuation { (c: CheckedContinuation<Void, Error>) in
+        lock.lock()
+        openContinuation = c
+        lock.unlock()
+        link.start()
       }
-      link.start()
+    } onCancel: {
+      resolveOpen(CancellationError())
+      close()
     }
   }
 
@@ -125,17 +206,20 @@ public final class PhoneSession: @unchecked Sendable {
       if case .batchResult(let r) = m, r.batchID == batch.batchID { return .result(r) }
       return nil
     }.0
-    // Mac může dávku odmítnout hned, třeba když relaci nezná.
+    // Mac může dávku odmítnout hned, nebo vrátit výsledek už doručené dávky.
     guard case .resume(let resume) = reply else {
       if case .result(let r) = reply { return r }
       throw PhoneLinkError.unexpected("no resume")
     }
+    // Offset od Macu se ořízne do platného rozsahu.
+    func resumeOffset(_ item: ItemHeader) -> Int64 { max(0, min(resume.received[item.id] ?? 0, item.byteCount)) }
     let total = batch.items.reduce(Int64(0)) { $0 + $1.byteCount }
-    var sent = batch.items.reduce(Int64(0)) { $0 + min(resume.received[$1.id] ?? 0, $1.byteCount) }
+    var sent = batch.items.reduce(Int64(0)) { $0 + resumeOffset($1) }
     for item in batch.items {
-      var offset = min(resume.received[item.id] ?? 0, item.byteCount)
+      var offset = resumeOffset(item)
       while offset < item.byteCount {
-        let data = try await read(item, offset, FrameCodec.chunkSize)
+        try Task.checkCancellation()
+        let data = try await read(item, offset, Int(min(Int64(FrameCodec.chunkSize), item.byteCount - offset)))
         guard !data.isEmpty else { throw PhoneLinkError.unexpected("short read") }
         try await send(Frame(.chunk(ChunkHeader(batchID: batch.batchID, itemID: item.id, offset: offset)), body: data))
         offset += Int64(data.count)
@@ -144,7 +228,7 @@ public final class PhoneSession: @unchecked Sendable {
       }
     }
     try await send(Frame(.batchEnd(batchID: batch.batchID)))
-    return try await expect(timeout: 60) { if case .batchResult(let r) = $0, r.batchID == batch.batchID { return r }; return nil }.0
+    return try await expect(timeout: 120) { if case .batchResult(let r) = $0, r.batchID == batch.batchID { return r }; return nil }.0
   }
 
   public func close() { link.cancel() }
@@ -167,13 +251,19 @@ public struct PhoneLink: Sendable {
     defer { session.close() }
     try await session.open()
     let nonce = LinkCrypto.randomBytes(16)
-    try await session.send(Frame(.pairRequest(PairRequest(inviteID: invite.inviteID, phoneID: deviceID, phoneName: deviceName, phoneNonce: nonce))))
-    let macNonce = try await session.expect { if case .pairChallenge(let n) = $0 { return n }; return nil }.0
-    onCode(LinkCrypto.verificationCode(secret: invite.secret, phoneNonce: nonce, macNonce: macNonce))
+    let ephemeral = Curve25519.KeyAgreement.PrivateKey()
+    let phoneKey = ephemeral.publicKey.rawRepresentation
+    try await session.send(Frame(.pairRequest(PairRequest(inviteID: invite.inviteID, phoneID: deviceID, phoneName: deviceName, phoneNonce: nonce, phoneKey: phoneKey))))
+    let (macNonce, macKey) = try await session.expect { m -> (Data, Data)? in
+      if case .pairChallenge(let n, let k) = m { return (n, k) }
+      return nil
+    }.0
+    let deviceKey = try LinkCrypto.deviceKey(privateKey: ephemeral, peerKey: macKey, secret: invite.secret, phoneKey: phoneKey, macKey: macKey)
+    onCode(LinkCrypto.verificationCode(secret: invite.secret, phoneNonce: nonce, macNonce: macNonce, phoneKey: phoneKey, macKey: macKey))
     // Mac čeká na potvrzení uživatelem.
-    let accepted = try await session.expect(timeout: 120) { if case .pairAccepted(let a) = $0 { return a }; return nil }.0
-    guard accepted.macID == invite.macID, accepted.deviceKey.count == 32 else { throw PhoneLinkError.unexpected("mac mismatch") }
-    return PairedMac(macID: accepted.macID, macName: accepted.macName, deviceKey: accepted.deviceKey)
+    let accepted = try await session.expect(timeout: PairingInvite.lifetime) { if case .pairAccepted(let a) = $0 { return a }; return nil }.0
+    guard accepted.macID == invite.macID else { throw PhoneLinkError.unexpected("mac mismatch") }
+    return PairedMac(macID: accepted.macID, macName: accepted.macName, deviceKey: deviceKey)
   }
 
   public func connect(to mac: PairedMac, endpoint: NWEndpoint) async throws -> PhoneSession {
@@ -189,6 +279,7 @@ public struct PhoneLink: Sendable {
         return nil
       }
       guard ready.0 == mac.macID else { throw PhoneLinkError.unexpected("mac mismatch") }
+      session.macID = ready.0
       session.macName = ready.1
       return session
     } catch {

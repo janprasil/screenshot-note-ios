@@ -69,12 +69,20 @@ public enum LinkCrypto {
     HKDF<SHA256>.deriveKey(inputKeyMaterial: SymmetricKey(data: secret), salt: salt, info: Data(info.utf8), outputByteCount: 32)
   }
 
-  /// Šestimístný ověřovací kód. Liší se pro každé zařízení, které se s pozvánkou připojí.
-  public static func verificationCode(secret: Data, phoneNonce: Data, macNonce: Data) -> String {
-    let key = derive(secret, salt: phoneNonce + macNonce, info: "sn-link-sas")
+  /// Šestimístný ověřovací kód. Zahrnuje nonce i efemérní klíče obou stran, takže odhalí cizí zařízení i podvržené klíče.
+  public static func verificationCode(secret: Data, phoneNonce: Data, macNonce: Data, phoneKey: Data, macKey: Data) -> String {
+    let key = derive(secret, salt: phoneNonce + macNonce + phoneKey + macKey, info: "sn-link-sas")
     let n = key.withUnsafeBytes { raw in raw.prefix(4).reduce(UInt32(0)) { $0 << 8 | UInt32($1) } } % 1_000_000
     let digits = String(format: "%06u", n)
     return digits.prefix(3) + " " + digits.suffix(3)
+  }
+
+  /// Klíč zařízení z X25519 výměny při párování, svázaný s tajemstvím z QR kódu.
+  public static func deviceKey(privateKey: Curve25519.KeyAgreement.PrivateKey, peerKey: Data, secret: Data, phoneKey: Data, macKey: Data) throws -> Data {
+    let peer = try Curve25519.KeyAgreement.PublicKey(rawRepresentation: peerKey)
+    let shared = try privateKey.sharedSecretFromKeyAgreement(with: peer)
+    let key = shared.hkdfDerivedSymmetricKey(using: SHA256.self, salt: secret, sharedInfo: Data("sn-link-device-key".utf8) + phoneKey + macKey, outputByteCount: 32)
+    return key.withUnsafeBytes { Data($0) }
   }
 
   /// Důkaz, že zařízení zná svůj klíč, nad výzvou od Macu.
