@@ -331,15 +331,15 @@ enum DemoData {
     DisplayInfo(id: 1, name: "Vestavěný displej", width: 3024, height: 1964),
     DisplayInfo(id: 2, name: "Externí monitor", width: 3840, height: 2160),
   ]
-  static let folderApp = UUID()
+  static let folderApp = UUID().uuidString
   static let library = LibrarySnapshot(
     sessions: [
-      SessionInfo(id: UUID(), title: "Onboarding v2", folderID: folderApp, updatedAt: Date(), isOpenOnMac: true),
-      SessionInfo(id: UUID(), title: "Košík a platba", folderID: folderApp, updatedAt: Date().addingTimeInterval(-86400)),
+      SessionInfo(id: UUID().uuidString, title: "Onboarding v2", folderID: folderApp, updatedAt: Date(), isOpenOnMac: true),
+      SessionInfo(id: UUID().uuidString, title: "Košík a platba", folderID: folderApp, updatedAt: Date().addingTimeInterval(-86400)),
     ],
     folders: [
       FolderInfo(id: folderApp, name: "Mobilní appka", kind: .cloud),
-      FolderInfo(id: UUID(), name: "Chyby", kind: .team, ownerName: "Tým QA"),
-      FolderInfo(id: UUID(), name: "Poznámky", kind: .local),
+      FolderInfo(id: UUID().uuidString, name: "Chyby", kind: .team, ownerName: "Tým QA"),
+      FolderInfo(id: UUID().uuidString, name: "Poznámky", kind: .local),
     ])
 }

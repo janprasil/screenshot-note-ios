@@ -61,7 +61,7 @@ func run() async throws {
   let items = files.enumerated().map { i, d in
     ItemHeader(id: "demo/\(i)", kind: i == 0 ? .screenRecording : .screenshot, createdAt: Date().addingTimeInterval(Double(i)), byteCount: Int64(d.count), sha256: LinkCrypto.sha256(d), fileExtension: i == 0 ? "mov" : "png")
   }
-  let newSession = SessionRef.new(id: UUID(), title: "Z iPhonu \(Date().formatted(date: .omitted, time: .shortened))", folderID: library.folders.first?.id, subfolderID: nil)
+  let newSession = SessionRef.new(id: UUID().uuidString, title: "Z iPhonu \(Date().formatted(date: .omitted, time: .shortened))", folderID: library.folders.first?.id, subfolderID: nil)
   let read: (ItemHeader, Int64, Int) async throws -> Data = { item, offset, size in
     let d = files[Int(item.id.split(separator: "/")[1])!]
     return d.subdata(in: Int(offset)..<min(Int(offset) + size, d.count))
@@ -70,7 +70,7 @@ func run() async throws {
   print("dávka 1: doručeno \(r1.delivered), duplicit \(r1.skippedDuplicates), upozornění \(r1.notices.map(\.rawValue)), chyba \(r1.failure?.rawValue ?? "-")")
   let r2 = try await session.send(batch: BatchHeader(batchID: UUID(), target: newSession, items: items, missingItemIDs: ["smazany/0"]), read: read)
   print("dávka 2: doručeno \(r2.delivered), duplicit \(r2.skippedDuplicates), upozornění \(r2.notices.map(\.rawValue))")
-  let r3 = try await session.send(batch: BatchHeader(batchID: UUID(), target: .existing(id: UUID()), items: items), read: read)
+  let r3 = try await session.send(batch: BatchHeader(batchID: UUID(), target: .existing(id: UUID().uuidString), items: items), read: read)
   print("dávka 3 do neznámé relace: chyba \(r3.failure?.rawValue ?? "-")")
 
   // Stejná dávka podruhé dostane uložený výsledek, nic nového se nezapíše.

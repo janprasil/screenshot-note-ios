@@ -6,14 +6,27 @@ public let linkProtocolVersion = 1
 /// Nejmenší odstup mezi vzdálenými snímky. Hlídá ho Mac i iPhone.
 public let minimumCaptureInterval: TimeInterval = 0.25
 
+/// ID relace, složky nebo podsložky tak, jak ho vede Mac (UUID, „default“, u místní podsložky relativní cesta).
+public typealias LibraryID = String
+
 /// Cíl snímků: existující relace, nebo nová relace s ID vygenerovaným na iPhonu.
 public enum SessionRef: Codable, Equatable, Sendable {
-  case existing(id: UUID)
-  case new(id: UUID, title: String, folderID: UUID?, subfolderID: UUID?)
+  case existing(id: LibraryID)
+  case new(id: LibraryID, title: String, folderID: LibraryID?, subfolderID: LibraryID?)
 
-  public var id: UUID {
+  public var id: LibraryID {
     switch self {
     case .existing(let id), .new(let id, _, _, _): return id
+    }
+  }
+
+  /// Nová relace má ID z iPhonu, a to vždy UUID; ostatní ID Mac jen vyhledá, nikdy z nich nestaví cestu.
+  public var isWellFormed: Bool {
+    func ok(_ id: LibraryID?) -> Bool { id.map { !$0.isEmpty && $0.utf8.count <= 512 } ?? true }
+    switch self {
+    case .existing(let id): return ok(id)
+    case .new(let id, let title, let folderID, let subfolderID):
+      return UUID(uuidString: id) != nil && title.utf8.count <= 500 && ok(folderID) && ok(subfolderID)
     }
   }
 }
@@ -82,10 +95,10 @@ public enum FolderKind: String, Codable, Sendable {
 }
 
 public struct FolderInfo: Codable, Equatable, Sendable, Identifiable {
-  public var id: UUID
+  public var id: LibraryID
   public var name: String
   /// Nil pro složku, ID složky pro podsložku.
-  public var parentFolderID: UUID?
+  public var parentFolderID: LibraryID?
   public var kind: FolderKind
   /// Název týmu u týmové složky.
   public var ownerName: String?
@@ -94,7 +107,7 @@ public struct FolderInfo: Codable, Equatable, Sendable, Identifiable {
   /// Smí se sem přidávat relace.
   public var writable: Bool
 
-  public init(id: UUID, name: String, parentFolderID: UUID? = nil, kind: FolderKind = .local, ownerName: String? = nil, accountName: String? = nil, writable: Bool = true) {
+  public init(id: LibraryID, name: String, parentFolderID: LibraryID? = nil, kind: FolderKind = .local, ownerName: String? = nil, accountName: String? = nil, writable: Bool = true) {
     self.id = id
     self.name = name
     self.parentFolderID = parentFolderID
@@ -106,14 +119,14 @@ public struct FolderInfo: Codable, Equatable, Sendable, Identifiable {
 }
 
 public struct SessionInfo: Codable, Equatable, Sendable, Identifiable {
-  public var id: UUID
+  public var id: LibraryID
   public var title: String
-  public var folderID: UUID?
-  public var subfolderID: UUID?
+  public var folderID: LibraryID?
+  public var subfolderID: LibraryID?
   public var updatedAt: Date
   public var isOpenOnMac: Bool
 
-  public init(id: UUID, title: String, folderID: UUID? = nil, subfolderID: UUID? = nil, updatedAt: Date, isOpenOnMac: Bool = false) {
+  public init(id: LibraryID, title: String, folderID: LibraryID? = nil, subfolderID: LibraryID? = nil, updatedAt: Date, isOpenOnMac: Bool = false) {
     self.id = id
     self.title = title
     self.folderID = folderID
@@ -212,7 +225,7 @@ extension BatchHeader {
 
   /// Kontrola hlavičky od protistrany, než se podle ní cokoli zapíše.
   public var isValid: Bool {
-    guard items.count <= Self.maxItems, missingItemIDs.count <= Self.maxItems else { return false }
+    guard target.isWellFormed, items.count <= Self.maxItems, missingItemIDs.count <= Self.maxItems else { return false }
     guard Set(items.map(\.id)).count == items.count else { return false }
     return items.allSatisfy { item in
       !item.id.isEmpty && item.id.utf8.count <= 256 && item.byteCount >= 0 && item.byteCount <= Self.maxItemBytes
@@ -255,13 +268,13 @@ public enum DeliveryFailure: String, Codable, Sendable {
 
 public struct BatchResult: Codable, Equatable, Sendable {
   public var batchID: UUID
-  public var sessionID: UUID?
+  public var sessionID: LibraryID?
   public var delivered: Int
   public var skippedDuplicates: Int
   public var notices: [DeliveryNotice]
   public var failure: DeliveryFailure?
 
-  public init(batchID: UUID, sessionID: UUID?, delivered: Int, skippedDuplicates: Int = 0, notices: [DeliveryNotice] = [], failure: DeliveryFailure? = nil) {
+  public init(batchID: UUID, sessionID: LibraryID?, delivered: Int, skippedDuplicates: Int = 0, notices: [DeliveryNotice] = [], failure: DeliveryFailure? = nil) {
     self.batchID = batchID
     self.sessionID = sessionID
     self.delivered = delivered

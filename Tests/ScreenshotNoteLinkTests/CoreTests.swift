@@ -94,16 +94,19 @@ final class PairingTests: XCTestCase {
 
   func testBatchHeaderValidation() {
     let ok = ItemHeader(id: "A/L0/001", kind: .screenshot, createdAt: Date(), byteCount: 10, sha256: Data(count: 32), fileExtension: "PNG")
-    XCTAssertTrue(BatchHeader(batchID: UUID(), target: .existing(id: UUID()), items: [ok]).isValid)
+    XCTAssertTrue(BatchHeader(batchID: UUID(), target: .existing(id: UUID().uuidString), items: [ok]).isValid)
     var ext = ok, size = ok, hash = ok, id = ok
     ext.fileExtension = "../x"
     size.byteCount = -1
     hash.sha256 = Data(count: 3)
     id.id = ""
     for broken in [ext, size, hash, id] {
-      XCTAssertFalse(BatchHeader(batchID: UUID(), target: .existing(id: UUID()), items: [broken]).isValid)
+      XCTAssertFalse(BatchHeader(batchID: UUID(), target: .existing(id: UUID().uuidString), items: [broken]).isValid)
     }
-    XCTAssertFalse(BatchHeader(batchID: UUID(), target: .existing(id: UUID()), items: [ok, ok]).isValid)
+    XCTAssertFalse(BatchHeader(batchID: UUID(), target: .existing(id: UUID().uuidString), items: [ok, ok]).isValid)
+    // Nová relace musí mít UUID, ne cestu.
+    XCTAssertFalse(BatchHeader(batchID: UUID(), target: .new(id: "../x", title: "T", folderID: nil, subfolderID: nil), items: [ok]).isValid)
+    XCTAssertTrue(BatchHeader(batchID: UUID(), target: .existing(id: "default"), items: [ok]).isValid)
   }
 
   func testProof() {
@@ -118,11 +121,11 @@ final class PairingTests: XCTestCase {
 }
 
 final class DeliveryTests: XCTestCase {
-  let folder = UUID()
-  let sub = UUID()
-  let fixed = UUID()
+  let folder = UUID().uuidString
+  let sub = UUID().uuidString
+  let fixed = UUID().uuidString
 
-  func library(_ sessions: [DeliveryLibrary.Session], folders: Set<UUID>? = nil, subs: [UUID: UUID]? = nil) -> DeliveryLibrary {
+  func library(_ sessions: [DeliveryLibrary.Session], folders: Set<LibraryID>? = nil, subs: [LibraryID: LibraryID]? = nil) -> DeliveryLibrary {
     DeliveryLibrary(sessions: sessions, liveFolders: folders ?? [folder], liveSubfolders: subs ?? [sub: folder])
   }
 
@@ -131,29 +134,29 @@ final class DeliveryTests: XCTestCase {
   }
 
   func testExistingSessionAppendsEvenIfMovedOrRenamed() {
-    let id = UUID()
+    let id = UUID().uuidString
     let lib = library([.init(id: id, title: "Přejmenovaná", folderID: folder)])
     XCTAssertEqual(resolve(.existing(id: id), lib), .append(sessionID: id, notices: []))
   }
 
   func testUnknownSessionIsRejected() {
-    XCTAssertEqual(resolve(.existing(id: UUID()), library([])), .reject(.unknownSession))
+    XCTAssertEqual(resolve(.existing(id: UUID().uuidString), library([])), .reject(.unknownSession))
   }
 
   func testTrashedSessionGetsNewSessionWithSameTitle() {
-    let id = UUID()
+    let id = UUID().uuidString
     let lib = library([.init(id: id, title: "Košík", folderID: folder, subfolderID: sub, trashed: true)])
     XCTAssertEqual(resolve(.existing(id: id), lib), .create(sessionID: fixed, title: "Košík", folderID: folder, subfolderID: sub, notices: [.sessionWasTrashed]))
   }
 
   func testTrashedSessionInDeletedFolderGoesToRoot() {
-    let id = UUID()
+    let id = UUID().uuidString
     let lib = library([.init(id: id, title: "Košík", folderID: folder, trashed: true)], folders: [])
     XCTAssertEqual(resolve(.existing(id: id), lib), .create(sessionID: fixed, title: "Košík", folderID: nil, subfolderID: nil, notices: [.sessionWasTrashed, .folderMissing]))
   }
 
   func testSecondBatchToTrashedSessionReusesReplacement() {
-    let id = UUID(), replacement = UUID()
+    let id = UUID().uuidString, replacement = UUID().uuidString
     let lib = DeliveryLibrary(
       sessions: [.init(id: id, title: "Košík", trashed: true), .init(id: replacement, title: "Košík")],
       liveFolders: [], liveSubfolders: [:], replacements: [id: replacement])
@@ -162,47 +165,47 @@ final class DeliveryTests: XCTestCase {
 
   func testNewSessionInReadOnlyFolderIsRejected() {
     let lib = DeliveryLibrary(sessions: [], liveFolders: [folder], liveSubfolders: [:], readOnlyFolders: [folder])
-    XCTAssertEqual(resolve(.new(id: UUID(), title: "T", folderID: folder, subfolderID: nil), lib), .reject(.noAccess))
+    XCTAssertEqual(resolve(.new(id: UUID().uuidString, title: "T", folderID: folder, subfolderID: nil), lib), .reject(.noAccess))
   }
 
   func testFolderInfoDecodesKind() throws {
-    let f = FolderInfo(id: UUID(), name: "QA", kind: .team, ownerName: "Tým QA", writable: false)
+    let f = FolderInfo(id: UUID().uuidString, name: "QA", kind: .team, ownerName: "Tým QA", writable: false)
     XCTAssertEqual(try JSONDecoder().decode(FolderInfo.self, from: JSONEncoder().encode(f)), f)
   }
 
   func testReadOnlySessionIsRejected() {
-    let id = UUID()
+    let id = UUID().uuidString
     XCTAssertEqual(resolve(.existing(id: id), library([.init(id: id, title: "T", writable: false)])), .reject(.noAccess))
   }
 
   func testNewSessionIsCreatedWithPhoneID() {
-    let id = UUID()
+    let id = UUID().uuidString
     XCTAssertEqual(resolve(.new(id: id, title: "Test", folderID: folder, subfolderID: sub), library([])),
                    .create(sessionID: id, title: "Test", folderID: folder, subfolderID: sub, notices: []))
   }
 
   func testNewSessionWithSameTitleAsExistingIsNotMerged() {
-    let id = UUID()
-    let lib = library([.init(id: UUID(), title: "Test", folderID: folder)])
+    let id = UUID().uuidString
+    let lib = library([.init(id: UUID().uuidString, title: "Test", folderID: folder)])
     XCTAssertEqual(resolve(.new(id: id, title: "Test", folderID: folder, subfolderID: nil), lib),
                    .create(sessionID: id, title: "Test", folderID: folder, subfolderID: nil, notices: []))
   }
 
   func testRetriedNewSessionAppends() {
-    let id = UUID()
+    let id = UUID().uuidString
     let lib = library([.init(id: id, title: "Test", folderID: folder)])
     XCTAssertEqual(resolve(.new(id: id, title: "Test", folderID: folder, subfolderID: nil), lib), .append(sessionID: id, notices: []))
   }
 
   func testNewSessionInMissingSubfolderFallsBackToFolder() {
-    let id = UUID()
-    XCTAssertEqual(resolve(.new(id: id, title: "T", folderID: folder, subfolderID: UUID()), library([])),
+    let id = UUID().uuidString
+    XCTAssertEqual(resolve(.new(id: id, title: "T", folderID: folder, subfolderID: UUID().uuidString), library([])),
                    .create(sessionID: id, title: "T", folderID: folder, subfolderID: nil, notices: [.subfolderMissing]))
   }
 
   func testNewSessionInMissingFolderGoesToRoot() {
-    let id = UUID()
-    XCTAssertEqual(resolve(.new(id: id, title: "T", folderID: UUID(), subfolderID: nil), library([])),
+    let id = UUID().uuidString
+    XCTAssertEqual(resolve(.new(id: id, title: "T", folderID: UUID().uuidString, subfolderID: nil), library([])),
                    .create(sessionID: id, title: "T", folderID: nil, subfolderID: nil, notices: [.folderMissing]))
   }
 

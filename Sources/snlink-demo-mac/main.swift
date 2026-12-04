@@ -9,19 +9,19 @@ import ScreenshotNoteLink
 
 struct DemoState: Codable {
   struct Device: Codable { var id: UUID; var name: String; var key: Data }
-  struct Session: Codable { var id: UUID; var title: String; var folderID: UUID?; var subfolderID: UUID?; var trashed: Bool; var updatedAt: Date }
-  struct Folder: Codable { var id: UUID; var name: String; var parentID: UUID?; var trashed: Bool; var kind: String? = nil; var ownerName: String? = nil; var readOnly: Bool? = nil }
+  struct Session: Codable { var id: String; var title: String; var folderID: String?; var subfolderID: String?; var trashed: Bool; var updatedAt: Date }
+  struct Folder: Codable { var id: String; var name: String; var parentID: String?; var trashed: Bool; var kind: String? = nil; var ownerName: String? = nil; var readOnly: Bool? = nil }
   struct Item: Codable, Hashable { var itemID: String; var sha256: Data }
 
   var macID = UUID()
   var devices: [Device] = []
   var sessions: [Session] = []
   var folders: [Folder] = []
-  var openSessionID: UUID?
+  var openSessionID: String?
   /// Relace v koši → náhrada, kterou pro ni demo založilo.
-  var replacements: [UUID: UUID] = [:]
+  var replacements: [String: String] = [:]
   /// Co která relace už má, kvůli duplicitám.
-  var items: [UUID: [Item]] = [:]
+  var items: [String: [Item]] = [:]
   /// Výsledky hotových dávek podle "zařízení/dávka"; opakované poslání dostane stejný výsledek.
   var results: [String: BatchResult] = [:]
 
@@ -34,25 +34,25 @@ struct DemoState: Codable {
     devices = try c.decode([Device].self, forKey: .devices)
     sessions = try c.decode([Session].self, forKey: .sessions)
     folders = try c.decode([Folder].self, forKey: .folders)
-    openSessionID = try c.decodeIfPresent(UUID.self, forKey: .openSessionID)
-    replacements = try c.decodeIfPresent([UUID: UUID].self, forKey: .replacements) ?? [:]
-    items = try c.decodeIfPresent([UUID: [Item]].self, forKey: .items) ?? [:]
+    openSessionID = try c.decodeIfPresent(String.self, forKey: .openSessionID)
+    replacements = try c.decodeIfPresent([String: String].self, forKey: .replacements) ?? [:]
+    items = try c.decodeIfPresent([String: [Item]].self, forKey: .items) ?? [:]
     results = try c.decodeIfPresent([String: BatchResult].self, forKey: .results) ?? [:]
   }
 
   static func seeded() -> DemoState {
     var s = DemoState()
-    let app = Folder(id: UUID(), name: "Mobilní appka", parentID: nil, trashed: false, kind: "cloud")
-    let release = Folder(id: UUID(), name: "Release 3.2", parentID: app.id, trashed: false, kind: "cloud")
-    let qa = Folder(id: UUID(), name: "Chyby", parentID: nil, trashed: false, kind: "team", ownerName: "Tým QA")
-    let archive = Folder(id: UUID(), name: "Archiv", parentID: nil, trashed: false, kind: "team", ownerName: "Tým QA", readOnly: true)
-    let local = Folder(id: UUID(), name: "Poznámky", parentID: nil, trashed: false, kind: "local")
+    let app = Folder(id: UUID().uuidString, name: "Mobilní appka", parentID: nil, trashed: false, kind: "cloud")
+    let release = Folder(id: UUID().uuidString, name: "Release 3.2", parentID: app.id, trashed: false, kind: "cloud")
+    let qa = Folder(id: UUID().uuidString, name: "Chyby", parentID: nil, trashed: false, kind: "team", ownerName: "Tým QA")
+    let archive = Folder(id: UUID().uuidString, name: "Archiv", parentID: nil, trashed: false, kind: "team", ownerName: "Tým QA", readOnly: true)
+    let local = Folder(id: UUID().uuidString, name: "Poznámky", parentID: nil, trashed: false, kind: "local")
     s.folders = [app, release, qa, archive, local]
-    let onboarding = Session(id: UUID(), title: "Onboarding v2", folderID: app.id, subfolderID: release.id, trashed: false, updatedAt: Date())
+    let onboarding = Session(id: UUID().uuidString, title: "Onboarding v2", folderID: app.id, subfolderID: release.id, trashed: false, updatedAt: Date())
     s.sessions = [
       onboarding,
-      Session(id: UUID(), title: "Košík a platba", folderID: app.id, subfolderID: release.id, trashed: false, updatedAt: Date().addingTimeInterval(-86400)),
-      Session(id: UUID(), title: "Chyby z testování", folderID: qa.id, trashed: false, updatedAt: Date().addingTimeInterval(-172800)),
+      Session(id: UUID().uuidString, title: "Košík a platba", folderID: app.id, subfolderID: release.id, trashed: false, updatedAt: Date().addingTimeInterval(-86400)),
+      Session(id: UUID().uuidString, title: "Chyby z testování", folderID: qa.id, trashed: false, updatedAt: Date().addingTimeInterval(-172800)),
     ]
     s.openSessionID = onboarding.id
     return s
@@ -91,7 +91,7 @@ final class Demo: @unchecked Sendable {
   var port: NWEndpoint.Port = .any
   var throttle = CaptureThrottle()
   var seriesCounts: [UUID: Int] = [:]
-  var seriesSessions: [UUID: UUID] = [:]
+  var seriesSessions: [UUID: String] = [:]
   var pendingPair: PendingPair?
   /// Ověřená spojení → zařízení. Odebrání zařízení je hned zavře.
   var authed: [ObjectIdentifier: (device: UUID, connection: LinkConnection)] = [:]
@@ -256,9 +256,10 @@ final class Demo: @unchecked Sendable {
       c.send(Frame(.library(LibrarySnapshot(sessions: sessions, folders: folders))))
 
     case .capture(let r):
+      guard r.target.isWellFormed else { reject(c, .malformed); return }
       guard throttle.allow() else { c.send(Frame(.captureResult(CaptureResult(requestID: r.requestID, failure: .tooSoon)))); return }
       // Cíl série se zafixuje prvním snímkem.
-      let sid: UUID
+      let sid: String
       if let fixed = seriesSessions[r.seriesID], isWritable(fixed) {
         sid = fixed
       } else {
@@ -392,7 +393,7 @@ final class Demo: @unchecked Sendable {
 
   func resultKey(_ device: UUID, _ batchID: UUID) -> String { "\(device.uuidString)/\(batchID.uuidString)" }
 
-  func isWritable(_ sessionID: UUID) -> Bool {
+  func isWritable(_ sessionID: String) -> Bool {
     state.sessions.contains { $0.id == sessionID && !$0.trashed }
   }
 
@@ -415,7 +416,7 @@ final class Demo: @unchecked Sendable {
     if !headless { NSWorkspace.shared.open(url) }
   }
 
-  func sessionID(_ decision: DeliveryDecision) -> UUID? {
+  func sessionID(_ decision: DeliveryDecision) -> String? {
     switch decision {
     case .append(let id, _), .create(let id, _, _, _, _): return id
     case .reject: return nil
@@ -433,10 +434,11 @@ final class Demo: @unchecked Sendable {
   }
 
   /// Název složky jen z bezpečných znaků; o cestě rozhoduje ID relace, ne název od iPhonu.
-  func folder(for sessionID: UUID) -> URL {
+  func folder(for sessionID: String) -> URL {
     let title = state.sessions.first { $0.id == sessionID }?.title ?? "relace"
     let safe = String(title.unicodeScalars.map { CharacterSet.alphanumerics.contains($0) || $0 == " " || $0 == "-" ? Character($0) : "_" }.prefix(60))
-    let url = root.appendingPathComponent("\(safe) (\(sessionID.uuidString))", isDirectory: true)
+    let safeID = String(sessionID.unicodeScalars.map { CharacterSet.alphanumerics.contains($0) || $0 == "-" ? Character($0) : "_" }.prefix(64))
+    let url = root.appendingPathComponent("\(safe) (\(safeID))", isDirectory: true)
     try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
     return url
   }

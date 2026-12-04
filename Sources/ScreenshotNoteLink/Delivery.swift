@@ -3,14 +3,14 @@ import Foundation
 /// Stav knihovny na Macu, jak ho potřebuje rozhodnutí o doručení.
 public struct DeliveryLibrary: Sendable {
   public struct Session: Sendable {
-    public var id: UUID
+    public var id: LibraryID
     public var title: String
-    public var folderID: UUID?
-    public var subfolderID: UUID?
+    public var folderID: LibraryID?
+    public var subfolderID: LibraryID?
     public var trashed: Bool
     public var writable: Bool
 
-    public init(id: UUID, title: String, folderID: UUID? = nil, subfolderID: UUID? = nil, trashed: Bool = false, writable: Bool = true) {
+    public init(id: LibraryID, title: String, folderID: LibraryID? = nil, subfolderID: LibraryID? = nil, trashed: Bool = false, writable: Bool = true) {
       self.id = id
       self.title = title
       self.folderID = folderID
@@ -20,17 +20,17 @@ public struct DeliveryLibrary: Sendable {
     }
   }
 
-  public var sessions: [UUID: Session]
+  public var sessions: [LibraryID: Session]
   /// Živé složky a podsložky; smazané nebo v koši tu nejsou.
-  public var liveFolders: Set<UUID>
+  public var liveFolders: Set<LibraryID>
   /// Podsložka → složka, jen živé.
-  public var liveSubfolders: [UUID: UUID]
+  public var liveSubfolders: [LibraryID: LibraryID]
   /// Relace v koši → náhradní relace, kterou pro ni Mac už založil.
-  public var replacements: [UUID: UUID]
+  public var replacements: [LibraryID: LibraryID]
   /// Složky, kam uživatel nesmí přidávat (třeba bez práva v týmu).
-  public var readOnlyFolders: Set<UUID>
+  public var readOnlyFolders: Set<LibraryID>
 
-  public init(sessions: [Session], liveFolders: Set<UUID>, liveSubfolders: [UUID: UUID], replacements: [UUID: UUID] = [:], readOnlyFolders: Set<UUID> = []) {
+  public init(sessions: [Session], liveFolders: Set<LibraryID>, liveSubfolders: [LibraryID: LibraryID], replacements: [LibraryID: LibraryID] = [:], readOnlyFolders: Set<LibraryID> = []) {
     self.sessions = Dictionary(uniqueKeysWithValues: sessions.map { ($0.id, $0) })
     self.liveFolders = liveFolders
     self.liveSubfolders = liveSubfolders
@@ -40,14 +40,14 @@ public struct DeliveryLibrary: Sendable {
 }
 
 public enum DeliveryDecision: Equatable, Sendable {
-  case append(sessionID: UUID, notices: [DeliveryNotice])
-  case create(sessionID: UUID, title: String, folderID: UUID?, subfolderID: UUID?, notices: [DeliveryNotice])
+  case append(sessionID: LibraryID, notices: [DeliveryNotice])
+  case create(sessionID: LibraryID, title: String, folderID: LibraryID?, subfolderID: LibraryID?, notices: [DeliveryNotice])
   case reject(DeliveryFailure)
 }
 
 /// Kam uložit odloženou dávku. Relace a složky se hledají jen podle ID, nikdy podle názvu.
 public enum DeliveryResolver {
-  public static func resolve(_ target: SessionRef, in library: DeliveryLibrary, newID: () -> UUID = UUID.init) -> DeliveryDecision {
+  public static func resolve(_ target: SessionRef, in library: DeliveryLibrary, newID: () -> LibraryID = { UUID().uuidString }) -> DeliveryDecision {
     switch target {
     case .existing(let id):
       guard let session = library.sessions[id] else { return .reject(.unknownSession) }
@@ -62,7 +62,7 @@ public enum DeliveryResolver {
     }
   }
 
-  private static func decide(for session: DeliveryLibrary.Session, library: DeliveryLibrary, newID: () -> UUID) -> DeliveryDecision {
+  private static func decide(for session: DeliveryLibrary.Session, library: DeliveryLibrary, newID: () -> LibraryID) -> DeliveryDecision {
     guard session.writable else { return .reject(.noAccess) }
     guard session.trashed else { return .append(sessionID: session.id, notices: []) }
     // Další dávky do stejné relace v koši jdou do už založené náhrady.
@@ -75,7 +75,7 @@ public enum DeliveryResolver {
     return .create(sessionID: newID(), title: session.title, folderID: place.folder, subfolderID: place.subfolder, notices: [.sessionWasTrashed] + place.notices)
   }
 
-  private static func placement(folderID: UUID?, subfolderID: UUID?, library: DeliveryLibrary) -> (folder: UUID?, subfolder: UUID?, notices: [DeliveryNotice]) {
+  private static func placement(folderID: LibraryID?, subfolderID: LibraryID?, library: DeliveryLibrary) -> (folder: LibraryID?, subfolder: LibraryID?, notices: [DeliveryNotice]) {
     guard let folderID else { return (nil, nil, []) }
     guard library.liveFolders.contains(folderID) else { return (nil, nil, [.folderMissing]) }
     guard let subfolderID else { return (folderID, nil, []) }

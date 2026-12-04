@@ -52,7 +52,7 @@ struct SessionPicker: View {
         Button("Použít") {
           let top = folder.map { $0.parentFolderID ?? $0.id }
           let sub = folder?.parentFolderID == nil ? nil : folder?.id
-          onPick(.new(id: UUID(), title: title, folderID: top, subfolderID: sub), title)
+          onPick(.new(id: UUID().uuidString, title: title, folderID: top, subfolderID: sub), title)
           if dismissOnPick { dismiss() }
         }
         .disabled(title.trimmingCharacters(in: .whitespaces).isEmpty)
@@ -65,7 +65,7 @@ struct SessionPicker: View {
 
   // MARK: Data
 
-  var folders: [UUID: FolderInfo] { Dictionary(uniqueKeysWithValues: model.library.folders.map { ($0.id, $0) }) }
+  var folders: [LibraryID: FolderInfo] { Dictionary(uniqueKeysWithValues: model.library.folders.map { ($0.id, $0) }) }
 
   func folderOf(_ s: SessionInfo) -> FolderInfo? { (s.subfolderID ?? s.folderID).flatMap { folders[$0] } }
 
