@@ -10,7 +10,7 @@ import ScreenshotNoteLink
 struct DemoState: Codable {
   struct Device: Codable { var id: UUID; var name: String; var key: Data }
   struct Session: Codable { var id: UUID; var title: String; var folderID: UUID?; var subfolderID: UUID?; var trashed: Bool; var updatedAt: Date }
-  struct Folder: Codable { var id: UUID; var name: String; var parentID: UUID?; var trashed: Bool }
+  struct Folder: Codable { var id: UUID; var name: String; var parentID: UUID?; var trashed: Bool; var kind: String? = nil; var ownerName: String? = nil; var readOnly: Bool? = nil }
   struct Item: Codable, Hashable { var itemID: String; var sha256: Data }
 
   var macID = UUID()
@@ -42,10 +42,12 @@ struct DemoState: Codable {
 
   static func seeded() -> DemoState {
     var s = DemoState()
-    let app = Folder(id: UUID(), name: "Mobilní appka", parentID: nil, trashed: false)
-    let release = Folder(id: UUID(), name: "Release 3.2", parentID: app.id, trashed: false)
-    let qa = Folder(id: UUID(), name: "Tým QA", parentID: nil, trashed: false)
-    s.folders = [app, release, qa]
+    let app = Folder(id: UUID(), name: "Mobilní appka", parentID: nil, trashed: false, kind: "cloud")
+    let release = Folder(id: UUID(), name: "Release 3.2", parentID: app.id, trashed: false, kind: "cloud")
+    let qa = Folder(id: UUID(), name: "Chyby", parentID: nil, trashed: false, kind: "team", ownerName: "Tým QA")
+    let archive = Folder(id: UUID(), name: "Archiv", parentID: nil, trashed: false, kind: "team", ownerName: "Tým QA", readOnly: true)
+    let local = Folder(id: UUID(), name: "Poznámky", parentID: nil, trashed: false, kind: "local")
+    s.folders = [app, release, qa, archive, local]
     let onboarding = Session(id: UUID(), title: "Onboarding v2", folderID: app.id, subfolderID: release.id, trashed: false, updatedAt: Date())
     s.sessions = [
       onboarding,
@@ -248,7 +250,9 @@ final class Demo: @unchecked Sendable {
       let sessions = state.sessions.filter { !$0.trashed }.map {
         SessionInfo(id: $0.id, title: $0.title, folderID: $0.folderID, subfolderID: $0.subfolderID, updatedAt: $0.updatedAt, isOpenOnMac: $0.id == state.openSessionID)
       }
-      let folders = state.folders.filter { !$0.trashed }.map { FolderInfo(id: $0.id, name: $0.name, parentFolderID: $0.parentID) }
+      let folders = state.folders.filter { !$0.trashed }.map {
+        FolderInfo(id: $0.id, name: $0.name, parentFolderID: $0.parentID, kind: $0.kind.flatMap(FolderKind.init(rawValue:)) ?? .local, ownerName: $0.ownerName, writable: $0.readOnly != true)
+      }
       c.send(Frame(.library(LibrarySnapshot(sessions: sessions, folders: folders))))
 
     case .capture(let r):
@@ -424,7 +428,8 @@ final class Demo: @unchecked Sendable {
       sessions: state.sessions.map { .init(id: $0.id, title: $0.title, folderID: $0.folderID, subfolderID: $0.subfolderID, trashed: $0.trashed) },
       liveFolders: Set(live.filter { $0.parentID == nil }.map(\.id)),
       liveSubfolders: Dictionary(uniqueKeysWithValues: live.compactMap { f in f.parentID.map { (f.id, $0) } }),
-      replacements: state.replacements)
+      replacements: state.replacements,
+      readOnlyFolders: Set(state.folders.filter { $0.readOnly == true }.map(\.id)))
   }
 
   /// Název složky jen z bezpečných znaků; o cestě rozhoduje ID relace, ne název od iPhonu.

@@ -11,6 +11,7 @@ struct SessionPicker: View {
   @State private var mode = 0
   @State private var title = "Test \(Date().formatted(date: .abbreviated, time: .omitted))"
   @State private var folder: FolderInfo?
+  @State private var query = ""
 
   var body: some View {
     List {
@@ -22,23 +23,30 @@ struct SessionPicker: View {
       .listRowBackground(Color.clear)
 
       if mode == 0 {
-        ForEach(model.library.sessions.sorted { $0.updatedAt > $1.updatedAt }) { s in
+        let sessions = filteredSessions()
+        if sessions.isEmpty { Text(query.isEmpty ? "Na Macu zatím nejsou žádné relace." : "Nic nenalezeno.").foregroundStyle(Color.snMuted) }
+        ForEach(sessions) { s in
           Button {
             onPick(.existing(id: s.id), s.title)
             if dismissOnPick { dismiss() }
           } label: {
-            VStack(alignment: .leading) {
-              Text(s.title).font(.headline)
-              Text(path(s) + (s.isOpenOnMac ? " · otevřená na Macu" : "")).font(.footnote).foregroundStyle(Color.snMuted)
+            VStack(alignment: .leading, spacing: 4) {
+              Text(s.title).font(.headline).foregroundStyle(Color.snText)
+              HStack(spacing: 6) {
+                badge(for: folderOf(s))
+                Text(path(s) + (s.isOpenOnMac ? " · otevřená na Macu" : "")).font(.footnote).foregroundStyle(Color.snMuted).lineLimit(1)
+              }
             }
           }
         }
       } else {
         Section("Název relace") { TextField("Název", text: $title) }
         Section("Složka") {
-          Button { folder = nil } label: { row("Bez složky", depth: 0, selected: folder == nil) }
+          if query.isEmpty {
+            Button { folder = nil } label: { row(nil, depth: 0, selected: folder == nil) }
+          }
           ForEach(orderedFolders(), id: \.0.id) { f, depth in
-            Button { folder = f } label: { row(f.name, depth: depth, selected: folder?.id == f.id) }
+            Button { folder = f } label: { row(f, depth: depth, selected: folder?.id == f.id) }
           }
         }
         Button("Použít") {
@@ -50,31 +58,84 @@ struct SessionPicker: View {
         .disabled(title.trimmingCharacters(in: .whitespaces).isEmpty)
       }
     }
+    .searchable(text: $query, prompt: mode == 0 ? "Hledat relaci, složku, tým" : "Hledat složku, tým")
     .navigationTitle("Kam nahrávat?")
     .task { await model.refreshLibrary() }
   }
 
-  func row(_ name: String, depth: Int, selected: Bool) -> some View {
+  // MARK: Data
+
+  var folders: [UUID: FolderInfo] { Dictionary(uniqueKeysWithValues: model.library.folders.map { ($0.id, $0) }) }
+
+  func folderOf(_ s: SessionInfo) -> FolderInfo? { (s.subfolderID ?? s.folderID).flatMap { folders[$0] } }
+
+  /// Relace ze všech knihoven v jednom seznamu, jen tam, kam se smí přidávat.
+  func filteredSessions() -> [SessionInfo] {
+    model.library.sessions
+      .filter { folderOf($0)?.writable ?? true }
+      .filter { matches([$0.title, path($0), label(for: folderOf($0))]) }
+      .sorted { $0.updatedAt > $1.updatedAt }
+  }
+
+  func orderedFolders() -> [(FolderInfo, Int)] {
+    let writable = model.library.folders.filter(\.writable)
+    let tops = writable.filter { $0.parentFolderID == nil }.sorted { ($0.kind.order, $0.ownerName ?? "", $0.name) < ($1.kind.order, $1.ownerName ?? "", $1.name) }
+    let tree = tops.flatMap { top in
+      [(top, 0)] + writable.filter { $0.parentFolderID == top.id }.sorted { $0.name < $1.name }.map { ($0, 1) }
+    }
+    guard !query.isEmpty else { return tree }
+    // Při hledání ploše; podsložka nese název nadřazené složky v cestě.
+    return tree.filter { f, _ in matches([f.name, f.parentFolderID.flatMap { folders[$0]?.name } ?? "", label(for: f)]) }.map { ($0.0, 0) }
+  }
+
+  func matches(_ fields: [String]) -> Bool {
+    let q = query.trimmingCharacters(in: .whitespaces)
+    guard !q.isEmpty else { return true }
+    return fields.contains { $0.range(of: q, options: [.caseInsensitive, .diacriticInsensitive]) != nil }
+  }
+
+  func path(_ s: SessionInfo) -> String {
+    let names = [s.folderID, s.subfolderID].compactMap { id in id.flatMap { folders[$0]?.name } }
+    return names.isEmpty ? "Bez složky" : names.joined(separator: " › ")
+  }
+
+  // MARK: Vzhled
+
+  func label(for f: FolderInfo?) -> String {
+    let base: String
+    switch f?.kind ?? .local {
+    case .local: base = "Lokální"
+    case .cloud: base = "Cloud"
+    case .team: base = f?.ownerName ?? "Tým"
+    }
+    return [base, f?.accountName].compactMap { $0 }.joined(separator: " · ")
+  }
+
+  func badge(for f: FolderInfo?) -> some View {
+    let kind = f?.kind ?? .local
+    return Label(label(for: f), systemImage: kind.symbol)
+      .labelStyle(.titleAndIcon)
+      .font(.caption2.weight(.semibold))
+      .padding(.horizontal, 6).padding(.vertical, 2)
+      .background(kind == .team ? Color.snAccent.opacity(0.14) : Color.snSecondary, in: Capsule())
+      .foregroundStyle(kind == .team ? Color.snAccent : Color.snMuted)
+  }
+
+  func row(_ f: FolderInfo?, depth: Int, selected: Bool) -> some View {
     HStack {
       Image(systemName: "folder").foregroundStyle(Color.snAccent)
-      Text(name).foregroundStyle(Color.snText)
+      Text(f?.name ?? "Bez složky").foregroundStyle(Color.snText)
       Spacer()
+      if depth == 0 { badge(for: f) }
       if selected { Image(systemName: "checkmark").foregroundStyle(Color.snAccent) }
     }
     .padding(.leading, CGFloat(depth) * 24)
   }
+}
 
-  func orderedFolders() -> [(FolderInfo, Int)] {
-    let tops = model.library.folders.filter { $0.parentFolderID == nil }.sorted { $0.name < $1.name }
-    return tops.flatMap { top in
-      [(top, 0)] + model.library.folders.filter { $0.parentFolderID == top.id }.sorted { $0.name < $1.name }.map { ($0, 1) }
-    }
-  }
-
-  func path(_ s: SessionInfo) -> String {
-    let names = [s.folderID, s.subfolderID].compactMap { id in model.library.folders.first { $0.id == id }?.name }
-    return names.isEmpty ? "Bez složky" : names.joined(separator: " › ")
-  }
+extension FolderKind {
+  var order: Int { switch self { case .cloud: 0; case .team: 1; case .local: 2 } }
+  var symbol: String { switch self { case .local: "internaldrive"; case .cloud: "icloud"; case .team: "person.2" } }
 }
 
 struct RecordSetupView: View {

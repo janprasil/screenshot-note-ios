@@ -76,16 +76,32 @@ public struct DisplayInfo: Codable, Equatable, Sendable, Identifiable {
   }
 }
 
+/// Kde složka žije. Mac posílá složky všech knihoven, iPhone je ukazuje v jednom výběru.
+public enum FolderKind: String, Codable, Sendable {
+  case local, cloud, team
+}
+
 public struct FolderInfo: Codable, Equatable, Sendable, Identifiable {
   public var id: UUID
   public var name: String
   /// Nil pro složku, ID složky pro podsložku.
   public var parentFolderID: UUID?
+  public var kind: FolderKind
+  /// Název týmu u týmové složky.
+  public var ownerName: String?
+  /// Účet na Macu, když jich je víc.
+  public var accountName: String?
+  /// Smí se sem přidávat relace.
+  public var writable: Bool
 
-  public init(id: UUID, name: String, parentFolderID: UUID? = nil) {
+  public init(id: UUID, name: String, parentFolderID: UUID? = nil, kind: FolderKind = .local, ownerName: String? = nil, accountName: String? = nil, writable: Bool = true) {
     self.id = id
     self.name = name
     self.parentFolderID = parentFolderID
+    self.kind = kind
+    self.ownerName = ownerName
+    self.accountName = accountName
+    self.writable = writable
   }
 }
 

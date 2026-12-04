@@ -160,6 +160,16 @@ final class DeliveryTests: XCTestCase {
     XCTAssertEqual(resolve(.existing(id: id), lib), .append(sessionID: replacement, notices: [.sessionWasTrashed]))
   }
 
+  func testNewSessionInReadOnlyFolderIsRejected() {
+    let lib = DeliveryLibrary(sessions: [], liveFolders: [folder], liveSubfolders: [:], readOnlyFolders: [folder])
+    XCTAssertEqual(resolve(.new(id: UUID(), title: "T", folderID: folder, subfolderID: nil), lib), .reject(.noAccess))
+  }
+
+  func testFolderInfoDecodesKind() throws {
+    let f = FolderInfo(id: UUID(), name: "QA", kind: .team, ownerName: "Tým QA", writable: false)
+    XCTAssertEqual(try JSONDecoder().decode(FolderInfo.self, from: JSONEncoder().encode(f)), f)
+  }
+
   func testReadOnlySessionIsRejected() {
     let id = UUID()
     XCTAssertEqual(resolve(.existing(id: id), library([.init(id: id, title: "T", writable: false)])), .reject(.noAccess))

@@ -27,12 +27,15 @@ public struct DeliveryLibrary: Sendable {
   public var liveSubfolders: [UUID: UUID]
   /// Relace v koši → náhradní relace, kterou pro ni Mac už založil.
   public var replacements: [UUID: UUID]
+  /// Složky, kam uživatel nesmí přidávat (třeba bez práva v týmu).
+  public var readOnlyFolders: Set<UUID>
 
-  public init(sessions: [Session], liveFolders: Set<UUID>, liveSubfolders: [UUID: UUID], replacements: [UUID: UUID] = [:]) {
+  public init(sessions: [Session], liveFolders: Set<UUID>, liveSubfolders: [UUID: UUID], replacements: [UUID: UUID] = [:], readOnlyFolders: Set<UUID> = []) {
     self.sessions = Dictionary(uniqueKeysWithValues: sessions.map { ($0.id, $0) })
     self.liveFolders = liveFolders
     self.liveSubfolders = liveSubfolders
     self.replacements = replacements
+    self.readOnlyFolders = readOnlyFolders
   }
 }
 
@@ -54,6 +57,7 @@ public enum DeliveryResolver {
       // Opakované doručení stejné nové relace jen přidá položky.
       if let session = library.sessions[id] { return decide(for: session, library: library, newID: newID) }
       let place = placement(folderID: folderID, subfolderID: subfolderID, library: library)
+      guard place.folder.map({ !library.readOnlyFolders.contains($0) }) ?? true else { return .reject(.noAccess) }
       return .create(sessionID: id, title: title, folderID: place.folder, subfolderID: place.subfolder, notices: place.notices)
     }
   }
@@ -67,6 +71,7 @@ public enum DeliveryResolver {
     }
     // Relace v koši zůstane, kde je; položky dostane nová relace se stejným názvem.
     let place = placement(folderID: session.folderID, subfolderID: session.subfolderID, library: library)
+    guard place.folder.map({ !library.readOnlyFolders.contains($0) }) ?? true else { return .reject(.noAccess) }
     return .create(sessionID: newID(), title: session.title, folderID: place.folder, subfolderID: place.subfolder, notices: [.sessionWasTrashed] + place.notices)
   }
 

@@ -337,5 +337,9 @@ enum DemoData {
       SessionInfo(id: UUID(), title: "Onboarding v2", folderID: folderApp, updatedAt: Date(), isOpenOnMac: true),
       SessionInfo(id: UUID(), title: "Košík a platba", folderID: folderApp, updatedAt: Date().addingTimeInterval(-86400)),
     ],
-    folders: [FolderInfo(id: folderApp, name: "Mobilní appka")])
+    folders: [
+      FolderInfo(id: folderApp, name: "Mobilní appka", kind: .cloud),
+      FolderInfo(id: UUID(), name: "Chyby", kind: .team, ownerName: "Tým QA"),
+      FolderInfo(id: UUID(), name: "Poznámky", kind: .local),
+    ])
 }
