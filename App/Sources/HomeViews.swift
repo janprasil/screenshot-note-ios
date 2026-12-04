@@ -173,7 +173,9 @@ struct RemoteView: View {
           .font(.subheadline).foregroundStyle(Color.snMuted)
       }
       Button("Dokončit a ukázat na Macu") {
-        Task { await model.finishSeries(seriesID) }
+        // ID se zachytí teď; Task by jinak přečetl už nové ID série.
+        let finished = seriesID
+        Task { await model.finishSeries(finished) }
         seriesID = UUID()
         shots = 0
         message = "Relace je otevřená na Macu."
