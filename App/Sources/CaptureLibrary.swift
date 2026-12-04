@@ -1,0 +1,75 @@
+import Photos
+import ScreenshotNoteLink
+import UIKit
+
+/// Screenshoty a záznamy obrazovky z Fotek.
+enum CaptureLibrary {
+  enum Access { case full, limited, denied, undetermined }
+
+  static var access: Access {
+    switch PHPhotoLibrary.authorizationStatus(for: .readWrite) {
+    case .authorized: return .full
+    case .limited: return .limited
+    case .notDetermined: return .undetermined
+    default: return .denied
+    }
+  }
+
+  static func requestAccess() async -> Access {
+    _ = await PHPhotoLibrary.requestAuthorization(for: .readWrite)
+    return access
+  }
+
+  static func kind(of asset: PHAsset) -> ItemKind? {
+    if asset.mediaType == .image, asset.mediaSubtypes.contains(.photoScreenshot) { return .screenshot }
+    if asset.mediaType == .video, asset.mediaSubtypes.contains(.videoScreenRecording) { return .screenRecording }
+    return nil
+  }
+
+  /// Snímky a záznamy pořízené v okně nahrávání, od nejstaršího.
+  static func captures(from start: Date, to end: Date) -> [PHAsset] {
+    let options = PHFetchOptions()
+    options.predicate = NSPredicate(format: "creationDate >= %@ AND creationDate <= %@", start as NSDate, end as NSDate)
+    options.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: true)]
+    var out: [PHAsset] = []
+    PHAsset.fetchAssets(with: options).enumerateObjects { asset, _, _ in
+      if kind(of: asset) != nil { out.append(asset) }
+    }
+    return out
+  }
+
+  static func assets(withIDs ids: [String]) -> [String: PHAsset] {
+    var out: [String: PHAsset] = [:]
+    PHAsset.fetchAssets(withLocalIdentifiers: ids, options: nil).enumerateObjects { a, _, _ in out[a.localIdentifier] = a }
+    return out
+  }
+
+  static func thumbnail(_ asset: PHAsset, size: CGSize) async -> UIImage? {
+    await withCheckedContinuation { c in
+      let o = PHImageRequestOptions()
+      o.deliveryMode = .highQualityFormat
+      o.isNetworkAccessAllowed = true
+      PHImageManager.default().requestImage(for: asset, targetSize: size, contentMode: .aspectFill, options: o) { image, _ in
+        c.resume(returning: image)
+      }
+    }
+  }
+
+  /// Vyexportuje aktuální podobu položky (i po úpravě ve Fotkách) do dočasného souboru.
+  static func export(_ asset: PHAsset, to directory: URL) async throws -> (URL, ItemHeader) {
+    guard let kind = kind(of: asset) else { throw CocoaError(.fileReadUnsupportedScheme) }
+    let resources = PHAssetResource.assetResources(for: asset)
+    let preferred: [PHAssetResourceType] = kind == .screenshot ? [.fullSizePhoto, .photo] : [.fullSizeVideo, .video]
+    guard let resource = preferred.lazy.compactMap({ t in resources.first { $0.type == t } }).first else {
+      throw CocoaError(.fileNoSuchFile)
+    }
+    let ext = (resource.originalFilename as NSString).pathExtension.lowercased()
+    let url = directory.appendingPathComponent(UUID().uuidString).appendingPathExtension(ext.isEmpty ? (kind == .screenshot ? "png" : "mov") : ext)
+    let options = PHAssetResourceRequestOptions()
+    options.isNetworkAccessAllowed = true
+    try await PHAssetResourceManager.default().writeData(for: resource, toFile: url, options: options)
+    let data = try Data(contentsOf: url, options: .mappedIfSafe)
+    let header = ItemHeader(id: asset.localIdentifier, kind: kind, createdAt: asset.creationDate ?? Date(), byteCount: Int64(data.count), sha256: LinkCrypto.sha256(data), fileExtension: url.pathExtension)
+    return (url, header)
+  }
+}

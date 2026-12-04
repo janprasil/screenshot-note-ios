@@ -1,0 +1,263 @@
+import Foundation
+
+/// Verze protokolu. Zvedá se při nekompatibilní změně zpráv.
+public let linkProtocolVersion = 1
+
+/// Nejmenší odstup mezi vzdálenými snímky. Hlídá ho Mac i iPhone.
+public let minimumCaptureInterval: TimeInterval = 0.25
+
+/// Cíl snímků: existující relace, nebo nová relace s ID vygenerovaným na iPhonu.
+public enum SessionRef: Codable, Equatable, Sendable {
+  case existing(id: UUID)
+  case new(id: UUID, title: String, folderID: UUID?, subfolderID: UUID?)
+
+  public var id: UUID {
+    switch self {
+    case .existing(let id), .new(let id, _, _, _): return id
+    }
+  }
+}
+
+public struct Hello: Codable, Equatable, Sendable {
+  public var version: Int
+  public var deviceID: UUID
+  public var deviceName: String
+  /// HMAC klíčem zařízení přes výzvu od Macu; při párování prázdné.
+  public var proof: Data?
+
+  public init(version: Int = linkProtocolVersion, deviceID: UUID, deviceName: String, proof: Data? = nil) {
+    self.version = version
+    self.deviceID = deviceID
+    self.deviceName = deviceName
+    self.proof = proof
+  }
+}
+
+public struct PairRequest: Codable, Equatable, Sendable {
+  public var inviteID: UUID
+  public var phoneID: UUID
+  public var phoneName: String
+  public var phoneNonce: Data
+
+  public init(inviteID: UUID, phoneID: UUID, phoneName: String, phoneNonce: Data) {
+    self.inviteID = inviteID
+    self.phoneID = phoneID
+    self.phoneName = phoneName
+    self.phoneNonce = phoneNonce
+  }
+}
+
+public struct PairAccepted: Codable, Equatable, Sendable {
+  public var macID: UUID
+  public var macName: String
+  public var deviceKey: Data
+
+  public init(macID: UUID, macName: String, deviceKey: Data) {
+    self.macID = macID
+    self.macName = macName
+    self.deviceKey = deviceKey
+  }
+}
+
+public struct DisplayInfo: Codable, Equatable, Sendable, Identifiable {
+  public var id: UInt32
+  public var name: String
+  public var width: Int
+  public var height: Int
+  public var thumbnail: Data?
+
+  public init(id: UInt32, name: String, width: Int, height: Int, thumbnail: Data? = nil) {
+    self.id = id
+    self.name = name
+    self.width = width
+    self.height = height
+    self.thumbnail = thumbnail
+  }
+}
+
+public struct FolderInfo: Codable, Equatable, Sendable, Identifiable {
+  public var id: UUID
+  public var name: String
+  /// Nil pro složku, ID složky pro podsložku.
+  public var parentFolderID: UUID?
+
+  public init(id: UUID, name: String, parentFolderID: UUID? = nil) {
+    self.id = id
+    self.name = name
+    self.parentFolderID = parentFolderID
+  }
+}
+
+public struct SessionInfo: Codable, Equatable, Sendable, Identifiable {
+  public var id: UUID
+  public var title: String
+  public var folderID: UUID?
+  public var subfolderID: UUID?
+  public var updatedAt: Date
+  public var isOpenOnMac: Bool
+
+  public init(id: UUID, title: String, folderID: UUID? = nil, subfolderID: UUID? = nil, updatedAt: Date, isOpenOnMac: Bool = false) {
+    self.id = id
+    self.title = title
+    self.folderID = folderID
+    self.subfolderID = subfolderID
+    self.updatedAt = updatedAt
+    self.isOpenOnMac = isOpenOnMac
+  }
+}
+
+public struct LibrarySnapshot: Codable, Equatable, Sendable {
+  public var sessions: [SessionInfo]
+  public var folders: [FolderInfo]
+
+  public init(sessions: [SessionInfo], folders: [FolderInfo]) {
+    self.sessions = sessions
+    self.folders = folders
+  }
+}
+
+public struct CaptureRequest: Codable, Equatable, Sendable {
+  public var requestID: UUID
+  public var seriesID: UUID
+  public var displayID: UInt32
+  public var target: SessionRef
+
+  public init(requestID: UUID = UUID(), seriesID: UUID, displayID: UInt32, target: SessionRef) {
+    self.requestID = requestID
+    self.seriesID = seriesID
+    self.displayID = displayID
+    self.target = target
+  }
+}
+
+public enum CaptureFailure: String, Codable, Sendable {
+  case tooSoon, macLocked, noScreenPermission, displayGone, declinedOnMac, targetUnavailable, internalError
+}
+
+public struct CaptureResult: Codable, Equatable, Sendable {
+  public var requestID: UUID
+  public var failure: CaptureFailure?
+  public var indexInSeries: Int
+  public var thumbnail: Data?
+
+  public init(requestID: UUID, failure: CaptureFailure? = nil, indexInSeries: Int = 0, thumbnail: Data? = nil) {
+    self.requestID = requestID
+    self.failure = failure
+    self.indexInSeries = indexInSeries
+    self.thumbnail = thumbnail
+  }
+}
+
+public enum ItemKind: String, Codable, Sendable {
+  case screenshot, screenRecording
+}
+
+public struct ItemHeader: Codable, Equatable, Sendable {
+  /// `PHAsset.localIdentifier`.
+  public var id: String
+  public var kind: ItemKind
+  public var createdAt: Date
+  public var byteCount: Int64
+  public var sha256: Data
+  public var fileExtension: String
+
+  public init(id: String, kind: ItemKind, createdAt: Date, byteCount: Int64, sha256: Data, fileExtension: String) {
+    self.id = id
+    self.kind = kind
+    self.createdAt = createdAt
+    self.byteCount = byteCount
+    self.sha256 = sha256
+    self.fileExtension = fileExtension
+  }
+}
+
+public struct BatchHeader: Codable, Equatable, Sendable {
+  public var batchID: UUID
+  public var target: SessionRef
+  public var items: [ItemHeader]
+  /// Položky, které iPhone nemohl poslat, třeba smazané z Fotek.
+  public var missingItemIDs: [String]
+
+  public init(batchID: UUID, target: SessionRef, items: [ItemHeader], missingItemIDs: [String] = []) {
+    self.batchID = batchID
+    self.target = target
+    self.items = items
+    self.missingItemIDs = missingItemIDs
+  }
+}
+
+public struct ChunkHeader: Codable, Equatable, Sendable {
+  public var batchID: UUID
+  public var itemID: String
+  public var offset: Int64
+
+  public init(batchID: UUID, itemID: String, offset: Int64) {
+    self.batchID = batchID
+    self.itemID = itemID
+    self.offset = offset
+  }
+}
+
+/// Kolik bajtů které položky už Mac má. Podle toho iPhone naváže.
+public struct ResumeState: Codable, Equatable, Sendable {
+  public var batchID: UUID
+  public var received: [String: Int64]
+
+  public init(batchID: UUID, received: [String: Int64]) {
+    self.batchID = batchID
+    self.received = received
+  }
+}
+
+public enum DeliveryNotice: String, Codable, Sendable {
+  case sessionWasTrashed, folderMissing, subfolderMissing, duplicatesSkipped, itemsMissingOnPhone
+}
+
+public enum DeliveryFailure: String, Codable, Sendable {
+  case unknownSession, noAccess, diskFull, checksumMismatch, internalError
+}
+
+public struct BatchResult: Codable, Equatable, Sendable {
+  public var batchID: UUID
+  public var sessionID: UUID?
+  public var delivered: Int
+  public var skippedDuplicates: Int
+  public var notices: [DeliveryNotice]
+  public var failure: DeliveryFailure?
+
+  public init(batchID: UUID, sessionID: UUID?, delivered: Int, skippedDuplicates: Int = 0, notices: [DeliveryNotice] = [], failure: DeliveryFailure? = nil) {
+    self.batchID = batchID
+    self.sessionID = sessionID
+    self.delivered = delivered
+    self.skippedDuplicates = skippedDuplicates
+    self.notices = notices
+    self.failure = failure
+  }
+}
+
+public enum LinkErrorCode: String, Codable, Sendable {
+  case versionMismatch, notPaired, badProof, inviteExpired, inviteUsed, pairingDeclined, malformed
+}
+
+/// Jedna zpráva protokolu. Data položek jdou mimo JSON v těle rámce.
+public enum LinkMessage: Codable, Equatable, Sendable {
+  case hello(Hello)
+  case challenge(nonce: Data)
+  case ready(macID: UUID, macName: String)
+  case pairRequest(PairRequest)
+  case pairChallenge(macNonce: Data)
+  case pairAccepted(PairAccepted)
+  case listDisplays
+  case displays([DisplayInfo])
+  case listLibrary
+  case library(LibrarySnapshot)
+  case capture(CaptureRequest)
+  case captureResult(CaptureResult)
+  case finishSeries(seriesID: UUID)
+  case batchBegin(BatchHeader)
+  case resume(ResumeState)
+  case chunk(ChunkHeader)
+  case batchEnd(batchID: UUID)
+  case batchResult(BatchResult)
+  case error(LinkErrorCode)
+}

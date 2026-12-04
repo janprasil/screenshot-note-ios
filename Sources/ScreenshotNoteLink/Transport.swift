@@ -1,0 +1,207 @@
+import CryptoKit
+import Foundation
+import Network
+import Security
+
+/// Šifrované spojení iPhone ↔ Mac: TCP + TLS s předsdíleným klíčem, Bonjour i bez společné Wi‑Fi.
+public enum LinkTransport {
+  public static let serviceType = "_snlink._tcp"
+
+  /// Parametry pro iPhone: jedna identita a jeden klíč.
+  public static func clientParameters(identity: String, key: SymmetricKey) -> NWParameters {
+    parameters(tls: tls(keys: [(identity, key)]))
+  }
+
+  /// Parametry pro Mac: všechny spárované klíče a aktivní pozvánka. Po změně klíčů se listener restartuje.
+  public static func serverParameters(keys: [String: SymmetricKey]) -> NWParameters {
+    parameters(tls: tls(keys: keys.sorted { $0.key < $1.key }.map { ($0.key, $0.value) }))
+  }
+
+  /// Parametry pro hledání Maců v okolí.
+  public static func browseParameters() -> NWParameters {
+    let p = NWParameters()
+    p.includePeerToPeer = true
+    return p
+  }
+
+  static func parameters(tls: NWProtocolTLS.Options) -> NWParameters {
+    let tcp = NWProtocolTCP.Options()
+    tcp.enableKeepalive = true
+    tcp.keepaliveIdle = 10
+    let p = NWParameters(tls: tls, tcp: tcp)
+    p.includePeerToPeer = true
+    return p
+  }
+
+  static func tls(keys: [(String, SymmetricKey)]) -> NWProtocolTLS.Options {
+    let tls = NWProtocolTLS.Options()
+    let sec = tls.securityProtocolOptions
+    for (identity, key) in keys {
+      let keyData = key.withUnsafeBytes { DispatchData(bytes: $0) }
+      let idData = Data(identity.utf8).withUnsafeBytes { DispatchData(bytes: $0) }
+      sec_protocol_options_add_pre_shared_key(sec, keyData as __DispatchData, idData as __DispatchData)
+    }
+    sec_protocol_options_append_tls_ciphersuite(sec, tls_ciphersuite_t(rawValue: UInt16(TLS_PSK_WITH_AES_128_GCM_SHA256))!)
+    sec_protocol_options_set_min_tls_protocol_version(sec, .TLSv12)
+    sec_protocol_options_set_max_tls_protocol_version(sec, .TLSv12)
+    return tls
+  }
+}
+
+public enum LinkConnectionError: Error, Equatable {
+  case closed
+  case failed(String)
+}
+
+/// Rámcované spojení. Zpětná volání běží na vlastní sériové frontě.
+public final class LinkConnection: @unchecked Sendable {
+  public let connection: NWConnection
+  public let queue = DispatchQueue(label: "screenshotnote.link.connection")
+  private var decoder = FrameDecoder()
+  private var finished = false
+
+  public var onReady: (() -> Void)?
+  public var onFrame: ((Frame) -> Void)?
+  public var onClose: ((Error?) -> Void)?
+
+  public init(_ connection: NWConnection) {
+    self.connection = connection
+  }
+
+  public convenience init(endpoint: NWEndpoint, parameters: NWParameters) {
+    self.init(NWConnection(to: endpoint, using: parameters))
+  }
+
+  public func start() {
+    connection.stateUpdateHandler = { [weak self] state in
+      guard let self else { return }
+      switch state {
+      case .ready:
+        self.onReady?()
+        self.receive()
+      case .failed(let error):
+        self.finish(error)
+      case .waiting(let error):
+        // TLS s jiným klíčem končí ve stavu waiting; neopakujeme ho.
+        self.finish(error)
+      case .cancelled:
+        self.finish(nil)
+      default:
+        break
+      }
+    }
+    connection.start(queue: queue)
+  }
+
+  public func send(_ frame: Frame, completion: ((Error?) -> Void)? = nil) {
+    do {
+      let data = try FrameCodec.encode(frame)
+      connection.send(content: data, completion: .contentProcessed { completion?($0) })
+    } catch {
+      completion?(error)
+    }
+  }
+
+  public func send(_ frame: Frame) async throws {
+    try await withCheckedThrowingContinuation { (c: CheckedContinuation<Void, Error>) in
+      send(frame) { error in
+        if let error { c.resume(throwing: error) } else { c.resume() }
+      }
+    }
+  }
+
+  public func cancel() {
+    connection.cancel()
+  }
+
+  private func receive() {
+    connection.receive(minimumIncompleteLength: 1, maximumLength: 1 << 16) { [weak self] data, _, isComplete, error in
+      guard let self else { return }
+      if let data, !data.isEmpty {
+        do {
+          for frame in try self.decoder.feed(data) { self.onFrame?(frame) }
+        } catch {
+          self.connection.cancel()
+          self.finish(error)
+          return
+        }
+      }
+      if let error { self.finish(error); return }
+      if isComplete { self.connection.cancel(); return }
+      self.receive()
+    }
+  }
+
+  private func finish(_ error: Error?) {
+    guard !finished else { return }
+    finished = true
+    if error != nil { connection.cancel() }
+    onClose?(error)
+  }
+}
+
+/// Mac: přijímá spojení a ohlašuje se přes Bonjour.
+public final class LinkListener: @unchecked Sendable {
+  public let listener: NWListener
+  private let queue = DispatchQueue(label: "screenshotnote.link.listener")
+
+  public var onConnection: ((LinkConnection) -> Void)?
+  public var onState: ((NWListener.State) -> Void)?
+
+  public init(macID: UUID, macName: String, keys: [String: SymmetricKey], port: NWEndpoint.Port = .any, advertise: Bool = true) throws {
+    listener = try NWListener(using: LinkTransport.serverParameters(keys: keys), on: port)
+    if advertise {
+      let txt = NWTXTRecord(["mac": macID.uuidString, "v": String(linkProtocolVersion)])
+      listener.service = NWListener.Service(name: macName, type: LinkTransport.serviceType, txtRecord: txt)
+    }
+  }
+
+  public var port: NWEndpoint.Port? { listener.port }
+
+  public func start() {
+    listener.stateUpdateHandler = { [weak self] in self?.onState?($0) }
+    listener.newConnectionHandler = { [weak self] c in
+      guard let self else { c.cancel(); return }
+      let link = LinkConnection(c)
+      self.onConnection?(link)
+      link.start()
+    }
+    listener.start(queue: queue)
+  }
+
+  public func cancel() { listener.cancel() }
+}
+
+public struct DiscoveredMac: Equatable, Sendable, Identifiable {
+  public var id: String { name }
+  public var name: String
+  public var macID: UUID?
+  public var endpoint: NWEndpoint
+}
+
+/// iPhone: hledá Macy v okolí.
+public final class LinkBrowser: @unchecked Sendable {
+  private let browser = NWBrowser(for: .bonjourWithTXTRecord(type: LinkTransport.serviceType, domain: nil), using: LinkTransport.browseParameters())
+  private let queue = DispatchQueue(label: "screenshotnote.link.browser")
+
+  public var onChange: (([DiscoveredMac]) -> Void)?
+  public var onState: ((NWBrowser.State) -> Void)?
+
+  public init() {}
+
+  public func start() {
+    browser.stateUpdateHandler = { [weak self] in self?.onState?($0) }
+    browser.browseResultsChangedHandler = { [weak self] results, _ in
+      let macs: [DiscoveredMac] = results.compactMap { r in
+        guard case .service(let name, _, _, _) = r.endpoint else { return nil }
+        var macID: UUID?
+        if case .bonjour(let txt) = r.metadata, let raw = txt["mac"] { macID = UUID(uuidString: raw) }
+        return DiscoveredMac(name: name, macID: macID, endpoint: r.endpoint)
+      }
+      self?.onChange?(macs.sorted { $0.name < $1.name })
+    }
+    browser.start(queue: queue)
+  }
+
+  public func cancel() { browser.cancel() }
+}

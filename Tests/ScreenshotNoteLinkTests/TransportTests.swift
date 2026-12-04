@@ -1,0 +1,72 @@
+import CryptoKit
+import Network
+import XCTest
+@testable import ScreenshotNoteLink
+
+/// Skutečné TLS spojení přes loopback, bez Bonjour.
+final class TransportTests: XCTestCase {
+  func startListener(keys: [String: SymmetricKey], onFrame: @escaping (LinkConnection, Frame) -> Void) throws -> (LinkListener, NWEndpoint.Port) {
+    let listener = try LinkListener(macID: UUID(), macName: "Test", keys: keys, advertise: false)
+    let ready = expectation(description: "listener ready")
+    listener.onState = { if case .ready = $0 { ready.fulfill() } }
+    listener.onConnection = { c in c.onFrame = { onFrame(c, $0) } }
+    listener.start()
+    wait(for: [ready], timeout: 5)
+    return (listener, try XCTUnwrap(listener.port))
+  }
+
+  func connect(port: NWEndpoint.Port, identity: String, key: SymmetricKey) -> LinkConnection {
+    LinkConnection(endpoint: .hostPort(host: "127.0.0.1", port: port), parameters: LinkTransport.clientParameters(identity: identity, key: key))
+  }
+
+  func testEchoWithMatchingKeyAmongSeveral() throws {
+    let phoneKey = SymmetricKey(size: .bits256)
+    let keys = [
+      "dev.a": SymmetricKey(size: .bits256),
+      "dev.phone": phoneKey,
+      "pair.x": SymmetricKey(size: .bits256),
+    ]
+    let (listener, port) = try startListener(keys: keys) { c, frame in
+      if case .listDisplays = frame.message {
+        c.send(Frame(.displays([DisplayInfo(id: 1, name: "Vestavěný", width: 3024, height: 1964)]), body: frame.body))
+      }
+    }
+    defer { listener.cancel() }
+
+    let client = connect(port: port, identity: "dev.phone", key: phoneKey)
+    let got = expectation(description: "reply")
+    let payload = LinkCrypto.randomBytes(300_000)
+    client.onReady = { client.send(Frame(.listDisplays, body: payload)) }
+    client.onFrame = { frame in
+      if case .displays(let d) = frame.message, d.first?.name == "Vestavěný", frame.body == payload { got.fulfill() }
+    }
+    client.start()
+    wait(for: [got], timeout: 10)
+    client.cancel()
+  }
+
+  func testWrongKeyNeverGetsReady() throws {
+    let (listener, port) = try startListener(keys: ["dev.phone": SymmetricKey(size: .bits256)]) { _, _ in }
+    defer { listener.cancel() }
+
+    let client = connect(port: port, identity: "dev.phone", key: SymmetricKey(size: .bits256))
+    let closed = expectation(description: "closed")
+    client.onReady = { XCTFail("ready with a wrong key") }
+    client.onClose = { _ in closed.fulfill() }
+    client.start()
+    wait(for: [closed], timeout: 10)
+  }
+
+  func testUnknownIdentityNeverGetsReady() throws {
+    let key = SymmetricKey(size: .bits256)
+    let (listener, port) = try startListener(keys: ["dev.phone": key]) { _, _ in }
+    defer { listener.cancel() }
+
+    let client = connect(port: port, identity: "dev.stranger", key: key)
+    let closed = expectation(description: "closed")
+    client.onReady = { XCTFail("ready with an unknown identity") }
+    client.onClose = { _ in closed.fulfill() }
+    client.start()
+    wait(for: [closed], timeout: 10)
+  }
+}

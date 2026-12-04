@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDisplayName</key>
+	<string>Screenshot Note</string>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>cs</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>cz.janprasil.screenshotnote.link</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>screenshotnote-link</string>
+			</array>
+		</dict>
+	</array>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_snlink._tcp</string>
+	</array>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Screenshot Note hledá v okolí tvůj Mac a posílá mu snímky napřímo, bez internetu.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Po ukončení nahrávání vybereme z Fotek screenshoty a záznamy obrazovky z té doby a pošleme je do tvého Macu.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Fotoaparát načte párovací QR kód z Macu.</string>
+	<key>NSSupportsLiveActivities</key>
+	<true/>
+	<key>UILaunchScreen</key>
+	<dict>
+		<key>UIColorName</key>
+		<string>LaunchBackground</string>
+	</dict>
+	<key>UISupportedInterfaceOrientations</key>
+	<array>
+		<string>UIInterfaceOrientationPortrait</string>
+	</array>
+</dict>
+</plist>
