@@ -157,7 +157,8 @@ public final class LinkConnection: @unchecked Sendable {
       if let error { self.finish(error); return }
       if isComplete { self.connection.cancel(); return }
       // Nad limitem se další data nečtou; TCP pak přibrzdí odesílatele.
-      if let budget = self.receiveBudget, self.pending >= budget {
+      // Bez nevrácených rámců se čte vždy, i s nulovým limitem.
+      if let budget = self.receiveBudget, self.pending > 0, self.pending >= budget {
         self.paused = true
         return
       }
@@ -166,11 +167,13 @@ public final class LinkConnection: @unchecked Sendable {
   }
 
   private func deliver(_ frame: Frame, size: Int) {
+    guard let onFrame else { return }
+    // Počítá se jen rámec, který příjemce dostal a může vrátit.
     if receiveBudget != nil {
       sizes.append(size)
       pending += size
     }
-    onFrame?(frame)
+    onFrame(frame)
   }
 
   private func finish(_ error: Error?) {

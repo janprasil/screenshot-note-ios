@@ -83,8 +83,7 @@ final class TransportTests: XCTestCase {
     let lock = NSLock()
     var received: [Int] = []
     var server: LinkConnection?
-    let first = expectation(description: "first frame")
-    let all = expectation(description: "all frames")
+    let arrived = (0..<4).map { expectation(description: "frame \($0)") }
     listener.onConnection = { c in
       // Limit menší než jeden rámec: po každém rámci čtení stojí.
       c.receiveBudget = 100_000
@@ -92,8 +91,7 @@ final class TransportTests: XCTestCase {
       c.onFrame = { frame in
         guard case .chunk(let h) = frame.message else { return }
         lock.lock(); received.append(Int(h.offset)); let n = received.count; lock.unlock()
-        if n == 1 { first.fulfill() }
-        if n == 4 { all.fulfill() }
+        arrived[n - 1].fulfill()
       }
     }
     listener.start()
@@ -106,15 +104,15 @@ final class TransportTests: XCTestCase {
     }
     client.start()
     defer { client.cancel() }
-    wait(for: [first], timeout: 10)
+    wait(for: [arrived[0]], timeout: 10)
     // Bez potvrzení další rámec nepřijde.
     Thread.sleep(forTimeInterval: 0.5)
     lock.lock(); XCTAssertEqual(received, [0]); lock.unlock()
-    for _ in 0..<3 {
+    // Každý rámec se potvrdí, až dorazí.
+    for i in 1..<4 {
       server?.processed()
-      Thread.sleep(forTimeInterval: 0.2)
+      wait(for: [arrived[i]], timeout: 10)
     }
-    wait(for: [all], timeout: 10)
     lock.lock(); XCTAssertEqual(received, [0, 1, 2, 3]); lock.unlock()
   }
 }
