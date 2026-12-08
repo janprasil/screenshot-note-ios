@@ -65,6 +65,15 @@ public final class LinkConnection: @unchecked Sendable {
   public let queue = DispatchQueue(label: "screenshotnote.link.connection")
   private var decoder = FrameDecoder()
   private var finished = false
+  /// Bajty rámců předaných ke zpracování a dosud nevrácených přes `processed()`.
+  private var pending = 0
+  /// Velikosti předaných rámců na drátě, nejstarší první.
+  private var sizes: [Int] = []
+  private var paused = false
+
+  /// Kolik bajtů rozpracovaných rámců spojení snese, než přestane číst. Nil: bez limitu.
+  /// S limitem musí příjemce po každém rámci zavolat `processed()`. Nastavit před `start()`.
+  public var receiveBudget: Int?
 
   public var onReady: (() -> Void)?
   public var onFrame: ((Frame) -> Void)?
@@ -120,12 +129,25 @@ public final class LinkConnection: @unchecked Sendable {
     connection.cancel()
   }
 
+  /// Příjemce zpracoval nejstarší předaný rámec; po poklesu pod limit se znovu čte.
+  /// Rámce se vrací v pořadí, v jakém přišly, každý jednou.
+  public func processed() {
+    queue.async { [self] in
+      guard !sizes.isEmpty else { return }
+      pending -= sizes.removeFirst()
+      if paused, !finished, pending < (receiveBudget ?? .max) {
+        paused = false
+        receive()
+      }
+    }
+  }
+
   private func receive() {
     connection.receive(minimumIncompleteLength: 1, maximumLength: 1 << 16) { [weak self] data, _, isComplete, error in
       guard let self else { return }
       if let data, !data.isEmpty {
         do {
-          for frame in try self.decoder.feed(data) { self.onFrame?(frame) }
+          for (frame, size) in try self.decoder.feedSized(data) { self.deliver(frame, size: size) }
         } catch {
           self.connection.cancel()
           self.finish(error)
@@ -134,8 +156,21 @@ public final class LinkConnection: @unchecked Sendable {
       }
       if let error { self.finish(error); return }
       if isComplete { self.connection.cancel(); return }
+      // Nad limitem se další data nečtou; TCP pak přibrzdí odesílatele.
+      if let budget = self.receiveBudget, self.pending >= budget {
+        self.paused = true
+        return
+      }
       self.receive()
     }
+  }
+
+  private func deliver(_ frame: Frame, size: Int) {
+    if receiveBudget != nil {
+      sizes.append(size)
+      pending += size
+    }
+    onFrame?(frame)
   }
 
   private func finish(_ error: Error?) {

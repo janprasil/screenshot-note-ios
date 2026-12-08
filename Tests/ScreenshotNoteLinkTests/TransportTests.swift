@@ -74,4 +74,47 @@ final class TransportTests: XCTestCase {
     client.start()
     wait(for: [closed], timeout: 10)
   }
+
+  func testReceiveBudgetPausesUntilProcessed() throws {
+    let key = SymmetricKey(size: .bits256)
+    let listener = try LinkListener(macID: UUID(), macName: "Test", keys: ["dev.phone": key], advertise: false)
+    let ready = expectation(description: "listener ready")
+    listener.onState = { if case .ready = $0 { ready.fulfill() } }
+    let lock = NSLock()
+    var received: [Int] = []
+    var server: LinkConnection?
+    let first = expectation(description: "first frame")
+    let all = expectation(description: "all frames")
+    listener.onConnection = { c in
+      // Limit menší než jeden rámec: po každém rámci čtení stojí.
+      c.receiveBudget = 100_000
+      server = c
+      c.onFrame = { frame in
+        guard case .chunk(let h) = frame.message else { return }
+        lock.lock(); received.append(Int(h.offset)); let n = received.count; lock.unlock()
+        if n == 1 { first.fulfill() }
+        if n == 4 { all.fulfill() }
+      }
+    }
+    listener.start()
+    wait(for: [ready], timeout: 5)
+    defer { listener.cancel() }
+
+    let client = LinkConnection(endpoint: .hostPort(host: "127.0.0.1", port: try XCTUnwrap(listener.port)), parameters: LinkTransport.clientParameters(identity: "dev.phone", key: key))
+    client.onReady = {
+      for i in 0..<4 { client.send(Frame(.chunk(ChunkHeader(batchID: UUID(), itemID: "x", offset: Int64(i))), body: Data(count: 200_000))) }
+    }
+    client.start()
+    defer { client.cancel() }
+    wait(for: [first], timeout: 10)
+    // Bez potvrzení další rámec nepřijde.
+    Thread.sleep(forTimeInterval: 0.5)
+    lock.lock(); XCTAssertEqual(received, [0]); lock.unlock()
+    for _ in 0..<3 {
+      server?.processed()
+      Thread.sleep(forTimeInterval: 0.2)
+    }
+    wait(for: [all], timeout: 10)
+    lock.lock(); XCTAssertEqual(received, [0, 1, 2, 3]); lock.unlock()
+  }
 }
