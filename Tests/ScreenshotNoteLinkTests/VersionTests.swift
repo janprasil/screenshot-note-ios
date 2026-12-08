@@ -9,6 +9,7 @@ final class VersionTests: XCTestCase {
     XCTAssertEqual(LinkOutdated.between(phone: 2, mac: 1), .macApp)
     XCTAssertEqual(LinkOutdated.between(phone: 1, mac: 2), .phoneApp)
     XCTAssertEqual(LinkOutdated.between(phone: 1, mac: nil), .unknown)
+    XCTAssertEqual(LinkOutdated.between(phone: 2, mac: nil), .macApp)
   }
 
   /// Chyba bez verze (starší Mac) se přečte; starší dekodér novou verzi ignoruje.

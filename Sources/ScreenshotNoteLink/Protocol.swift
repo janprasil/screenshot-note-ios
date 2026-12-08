@@ -13,9 +13,9 @@ public enum LinkOutdated: Equatable, Sendable {
   /// Verzi druhé strany neznáme.
   case unknown
 
-  /// Nil, když verze sedí. Chybějící verze Macu znamená starší Mac bez hlášení verze.
+  /// Nil, když verze sedí. Verzi hlásí Mac od protokolu 1; bez ní je u novějšího iPhonu Mac starší.
   public static func between(phone: Int, mac: Int?) -> LinkOutdated? {
-    guard let mac else { return .unknown }
+    guard let mac else { return phone > 1 ? .macApp : .unknown }
     if mac == phone { return nil }
     return mac < phone ? .macApp : .phoneApp
   }

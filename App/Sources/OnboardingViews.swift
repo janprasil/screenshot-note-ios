@@ -179,6 +179,10 @@ struct PairingView: View {
     }
     .padding(24)
     .presentationDetents([.medium])
+    // Pod otevřeným sheetem by se upozornění z kořene appky neukázalo.
+    .alert(model.versionNotice ?? "", isPresented: Binding(get: { model.versionNotice != nil }, set: { if !$0 { model.versionNotice = nil } })) {
+      Button("OK", role: .cancel) {}
+    }
     .task {
       // Stejná pozvánka podruhé: párování už proběhlo, nebo kód neplatí.
       guard !model.usedInvites.contains(invite.inviteID) else {
