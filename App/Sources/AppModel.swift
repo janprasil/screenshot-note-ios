@@ -166,7 +166,7 @@ final class AppModel: ObservableObject {
 
   // MARK: Párování
 
-  func pair(with invite: PairingInvite) async throws {
+  @discardableResult func pair(with invite: PairingInvite) async throws -> PairedMac {
     // Kód patří jen k tomuto pokusu.
     pairingCode = nil
     defer { pairingCode = nil }
@@ -185,7 +185,9 @@ final class AppModel: ObservableObject {
     pairedMacs.append(mac)
     PairedMacStore.save(pairedMacs)
     if activeMacID == mac.macID { dropSession() } else { activeMacID = mac.macID }
-    await connectIfPossible()
+    // Párování je hotové hned; Mac po něm restartuje listener, připojení doběhne na pozadí.
+    Task { await connectIfPossible() }
+    return mac
   }
 
   func forget(_ mac: PairedMac) {
