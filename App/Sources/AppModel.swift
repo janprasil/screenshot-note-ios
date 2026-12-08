@@ -35,6 +35,8 @@ final class AppModel: ObservableObject {
   @Published private(set) var sendProgress: (sent: Int64, total: Int64)?
   /// Změna znovu postaví navigaci a vrátí na úvod.
   @Published var rootID = UUID()
+  /// Odstup dalšího pokusu o připojení po selhání.
+  private var retryDelay: TimeInterval = 1
 
   func popToRoot() { rootID = UUID() }
 
@@ -113,6 +115,7 @@ final class AppModel: ObservableObject {
       connecting = false
       session = s
       connection = .connected
+      retryDelay = 1
       s.onClosed { [weak self] _ in
         Task { @MainActor in self?.sessionClosed(gen) }
       }
@@ -138,6 +141,17 @@ final class AppModel: ObservableObject {
       session?.close()
       session = nil
       connection = .unavailable("Screenshot Note na Macu neběží")
+      scheduleRetry(gen)
+    }
+  }
+
+  /// Další pokus o připojení s rostoucím odstupem; Mac třeba právě restartuje listener.
+  private func scheduleRetry(_ gen: Int) {
+    let delay = retryDelay
+    retryDelay = min(retryDelay * 2, 30)
+    Task {
+      try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
+      if gen == generation { await connectIfPossible() }
     }
   }
 
