@@ -26,6 +26,8 @@ final class AppModel: ObservableObject {
   @Published private(set) var displays: [DisplayInfo] = []
   @Published private(set) var library = LibrarySnapshot(sessions: [], folders: [])
   @Published var pairingCode: String?
+  /// Hláška o nesouhlasu verzí z odkazu pozvánky.
+  @Published var versionNotice: String?
   /// Pozvánky, se kterými už proběhl pokus o párování.
   @Published private(set) var usedInvites: Set<UUID> = []
   @Published private(set) var recording: RecordingState? = FileStore.load("recording.json", as: RecordingState.self)
@@ -95,6 +97,11 @@ final class AppModel: ObservableObject {
       connection = .unavailable("Mimo dosah")
       return
     }
+    // Mac ohlašuje jinou verzi protokolu; spojení by stejně odmítl.
+    if let outdated = found.outdated {
+      connection = .unavailable(outdated.message)
+      return
+    }
     connecting = true
     generation += 1
     let gen = generation
@@ -119,6 +126,12 @@ final class AppModel: ObservableObject {
       guard gen == generation else { return }
       connecting = false
       connection = .unavailable("Mac tento iPhone odebral")
+    } catch PhoneLinkError.outdated(let outdated) {
+      guard gen == generation else { return }
+      connecting = false
+      session?.close()
+      session = nil
+      connection = .unavailable(outdated.message)
     } catch {
       guard gen == generation else { return }
       connecting = false
