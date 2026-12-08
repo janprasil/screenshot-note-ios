@@ -69,8 +69,13 @@ public struct FrameDecoder {
   public init() {}
 
   public mutating func feed(_ data: Data) throws -> [Frame] {
+    try feedSized(data).map(\.frame)
+  }
+
+  /// Rámce i s velikostí na drátě, kvůli příjmovému limitu.
+  mutating func feedSized(_ data: Data) throws -> [(frame: Frame, size: Int)] {
     buffer.append(data)
-    var frames: [Frame] = []
+    var frames: [(frame: Frame, size: Int)] = []
     while buffer.count >= 8 {
       let start = buffer.startIndex
       let headerLen = Int(readUInt32(at: start))
@@ -87,7 +92,7 @@ public struct FrameDecoder {
         throw FramingError.malformedMessage
       }
       guard bodyLen == 0 || message.allowsBody else { throw FramingError.unexpectedBody }
-      frames.append(Frame(message, body: buffer.subdata(in: bodyRange)))
+      frames.append((Frame(message, body: buffer.subdata(in: bodyRange)), 8 + headerLen + bodyLen))
       buffer = buffer.subdata(in: bodyRange.upperBound..<buffer.endIndex)
     }
     return frames
