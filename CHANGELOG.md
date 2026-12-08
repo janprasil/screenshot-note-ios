@@ -1,0 +1,8 @@
+# Changelog
+
+Releases of the `ScreenshotNoteLink` package, tagged `X.Y.Z` from `main`. Every protocol change gets an entry; an incompatible message change also raises `linkProtocolVersion`.
+
+## 0.1.0 (protocol 1)
+- First tagged release: framing, pairing (QR invite, six-digit verification code, X25519 device key), TLS-PSK transport, Bonjour and peer-to-peer discovery, delivery rules for deferred batches, receive budget.
+- Version mismatch: the Mac sends its protocol version with `versionMismatch` (`error(_:macVersion:)`, older peers ignore it). `LinkOutdated` tells which app to update; `PhoneLinkError.outdated` carries it.
+- The protocol version from an invite URL and from Bonjour TXT is readable even when unsupported: `PairingInvite.protocolVersion(of:)`, `DiscoveredMac.version`.

@@ -221,6 +221,18 @@ public struct DiscoveredMac: Equatable, Sendable, Identifiable {
   public var name: String
   public var macID: UUID?
   public var endpoint: NWEndpoint
+  /// Verze protokolu z Bonjour TXT; nil u Macu, který ji neohlašuje.
+  public var version: Int?
+
+  public init(name: String, macID: UUID?, endpoint: NWEndpoint, version: Int? = nil) {
+    self.name = name
+    self.macID = macID
+    self.endpoint = endpoint
+    self.version = version
+  }
+
+  /// Kterou appku aktualizovat, než se k tomuto Macu půjde připojit.
+  public var outdated: LinkOutdated? { version.flatMap { LinkOutdated.between(phone: linkProtocolVersion, mac: $0) } }
 }
 
 /// iPhone: hledá Macy v okolí.
@@ -239,8 +251,12 @@ public final class LinkBrowser: @unchecked Sendable {
       let macs: [DiscoveredMac] = results.compactMap { r in
         guard case .service(let name, _, _, _) = r.endpoint else { return nil }
         var macID: UUID?
-        if case .bonjour(let txt) = r.metadata, let raw = txt["mac"] { macID = UUID(uuidString: raw) }
-        return DiscoveredMac(name: name, macID: macID, endpoint: r.endpoint)
+        var version: Int?
+        if case .bonjour(let txt) = r.metadata {
+          macID = txt["mac"].flatMap(UUID.init(uuidString:))
+          version = txt["v"].flatMap(Int.init)
+        }
+        return DiscoveredMac(name: name, macID: macID, endpoint: r.endpoint, version: version)
       }
       self?.onChange?(macs.sorted { $0.name < $1.name })
     }

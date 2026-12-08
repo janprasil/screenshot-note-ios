@@ -1,7 +1,25 @@
 import Foundation
 
 /// Verze protokolu. Zvedá se při nekompatibilní změně zpráv.
+/// Stabilní napříč verzemi zůstává `hello`, `error` a parametr `v` v QR kódu i v Bonjour TXT.
 public let linkProtocolVersion = 1
+
+/// Kterou appku aktualizovat, když se verze protokolu neshodují.
+public enum LinkOutdated: Equatable, Sendable {
+  /// Appka na Macu je starší.
+  case macApp
+  /// Appka na iPhonu je starší.
+  case phoneApp
+  /// Verzi druhé strany neznáme.
+  case unknown
+
+  /// Nil, když verze sedí. Chybějící verze Macu znamená starší Mac bez hlášení verze.
+  public static func between(phone: Int, mac: Int?) -> LinkOutdated? {
+    guard let mac else { return .unknown }
+    if mac == phone { return nil }
+    return mac < phone ? .macApp : .phoneApp
+  }
+}
 
 /// Nejmenší odstup mezi vzdálenými snímky. Hlídá ho Mac i iPhone.
 public let minimumCaptureInterval: TimeInterval = 0.25
@@ -308,5 +326,6 @@ public enum LinkMessage: Codable, Equatable, Sendable {
   case chunk(ChunkHeader)
   case batchEnd(batchID: UUID)
   case batchResult(BatchResult)
-  case error(LinkErrorCode)
+  /// `macVersion` posílá Mac u `versionMismatch`; starší strana ho ignoruje.
+  case error(LinkErrorCode, macVersion: Int? = nil)
 }

@@ -200,7 +200,8 @@ final class Demo: @unchecked Sendable {
   }
 
   func reject(_ c: LinkConnection, _ code: LinkErrorCode) {
-    c.send(Frame(.error(code))) { _ in c.cancel() }
+    // U nesouhlasu verzí Mac řekne svou verzi, iPhone pak ví, kterou appku aktualizovat.
+    c.send(Frame(.error(code, macVersion: code == .versionMismatch ? linkProtocolVersion : nil))) { _ in c.cancel() }
   }
 
   func handle(_ frame: Frame, from c: LinkConnection, id: ObjectIdentifier) {

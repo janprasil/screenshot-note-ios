@@ -20,6 +20,9 @@ xcodegen generate
 open ScreenshotNoteIOS.xcodeproj
 ```
 
+## Versioning
+The Mac app depends on `ScreenshotNoteLink` by version tag (`X.Y.Z`, created from `main` after merge; see `CHANGELOG.md`). The package stays free of UIKit, AppKit and SwiftUI (`scripts/check-package-imports.sh`, run in CI). When the protocol versions differ, both apps say which one to update.
+
 ## Try it without the Mac app
 ```sh
 swift run snlink-demo-mac       # prints a pairing QR code, receives into ./received

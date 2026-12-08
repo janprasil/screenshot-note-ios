@@ -22,7 +22,12 @@ struct ScreenshotNoteApp: App {
       .tint(.snAccent)
       .environmentObject(model)
       // QR kód naskenovaný systémovým Fotoaparátem otevře appku touto adresou.
-      .onOpenURL { url in invite = PairingInvite(url: url) }
+      .onOpenURL { url in
+        if let outdated = LinkOutdated.of(inviteURL: url) { model.versionNotice = outdated.message } else { invite = PairingInvite(url: url) }
+      }
+      .alert(model.versionNotice ?? "", isPresented: Binding(get: { model.versionNotice != nil }, set: { if !$0 { model.versionNotice = nil } })) {
+        Button("OK", role: .cancel) {}
+      }
       .sheet(item: $invite) { PairingView(invite: $0).environmentObject(model) }
       .task {
         // Spuštění s -SNDemo otevře ukázku, hodí se pro screenshoty do App Store.

@@ -1,0 +1,31 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  package:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      # Balík sdílí iPhone i Mac, proto bez UI frameworků.
+      - run: scripts/check-package-imports.sh
+      - run: swift test
+
+  app:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install xcodegen
+      - run: xcodegen generate
+      # Simulátor bez podpisu; certifikát v CI není.
+      - run: xcodebuild -scheme ScreenshotNote -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build

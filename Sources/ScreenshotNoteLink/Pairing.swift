@@ -44,6 +44,13 @@ public struct PairingInvite: Equatable, Sendable, Identifiable {
     return c.url!
   }
 
+  /// Verze protokolu z odkazu pozvánky, i když jí tahle appka nerozumí.
+  public static func protocolVersion(of url: URL) -> Int? {
+    guard let c = URLComponents(url: url, resolvingAgainstBaseURL: false),
+          c.scheme == scheme, c.host == "pair" else { return nil }
+    return c.queryItems?.first { $0.name == "v" }?.value.flatMap(Int.init)
+  }
+
   public init?(url: URL) {
     guard let c = URLComponents(url: url, resolvingAgainstBaseURL: false),
           c.scheme == Self.scheme, c.host == "pair" else { return nil }

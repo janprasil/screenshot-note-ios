@@ -18,6 +18,8 @@ public struct PairedMac: Codable, Equatable, Sendable, Identifiable {
 
 public enum PhoneLinkError: Error, Equatable {
   case rejected(LinkErrorCode)
+  /// Verze protokolu se neshodují; říká, kterou appku aktualizovat.
+  case outdated(LinkOutdated)
   case unexpected(String)
   case closed
   case timeout
@@ -184,7 +186,10 @@ public final class PhoneSession: @unchecked Sendable {
       if case .error = f.message { return true }
       return pick(f.message) != nil
     }
-    if case .error(let code) = frame.message { throw PhoneLinkError.rejected(code) }
+    if case .error(let code, let macVersion) = frame.message {
+      if code == .versionMismatch { throw PhoneLinkError.outdated(LinkOutdated.between(phone: linkProtocolVersion, mac: macVersion) ?? .unknown) }
+      throw PhoneLinkError.rejected(code)
+    }
     return (pick(frame.message)!, frame)
   }
 

@@ -69,6 +69,8 @@ struct FindMacView: View {
   @State private var scanning = false
   @State private var pasted = ""
   @State private var invite: PairingInvite?
+  /// Kód z Macu jiné verze: kterou appku aktualizovat.
+  @State private var notice: String?
 
   var body: some View {
     ScrollView {
@@ -79,7 +81,10 @@ struct FindMacView: View {
         if DataScannerViewController.isSupported && DataScannerViewController.isAvailable {
           QRScanner { url in
             // Skener hlásí stejný kód opakovaně; každá pozvánka se zkusí jen jednou.
-            guard invite == nil, let i = PairingInvite(url: url), !model.usedInvites.contains(i.inviteID) else { return }
+            guard invite == nil else { return }
+            if let outdated = LinkOutdated.of(inviteURL: url) { notice = outdated.message; return }
+            guard let i = PairingInvite(url: url), !model.usedInvites.contains(i.inviteID) else { return }
+            notice = nil
             invite = i
           }
             .frame(height: 300).clipShape(RoundedRectangle(cornerRadius: 20))
@@ -90,17 +95,29 @@ struct FindMacView: View {
               Text("Naskenuj kód Fotoaparátem, nebo vlož odkaz z Macu.").foregroundStyle(Color.snMuted)
               TextField("screenshotnote-link://pair…", text: $pasted)
                 .textInputAutocapitalization(.never).autocorrectionDisabled()
-              Button("Spárovat") { invite = URL(string: pasted).flatMap(PairingInvite.init(url:)) }
-                .disabled(URL(string: pasted).flatMap(PairingInvite.init(url:)) == nil)
+              Button("Spárovat") {
+                guard let url = URL(string: pasted) else { return }
+                if let outdated = LinkOutdated.of(inviteURL: url) { notice = outdated.message } else { notice = nil; invite = PairingInvite(url: url) }
+              }
+                .disabled(URL(string: pasted).map { PairingInvite(url: $0) == nil && LinkOutdated.of(inviteURL: $0) == nil } ?? true)
             }
           }
+        }
+        if let notice {
+          Label(notice, systemImage: "exclamationmark.triangle").foregroundStyle(Color.snDanger)
         }
         Label("Spojení je šifrované a jde jen mezi tímto iPhonem a Macem. Do cloudu nahrává až Mac.", systemImage: "lock")
           .font(.footnote).foregroundStyle(Color.snMuted)
         if !model.discovered.isEmpty {
           Text("Macy v okolí").font(.footnote.weight(.semibold)).foregroundStyle(Color.snMuted)
           ForEach(model.discovered) { mac in
-            Label(mac.name, systemImage: "laptopcomputer").frame(maxWidth: .infinity, alignment: .leading)
+            VStack(alignment: .leading, spacing: 4) {
+              Label(mac.name, systemImage: "laptopcomputer")
+              if let outdated = mac.outdated {
+                Text(outdated.message).font(.footnote).foregroundStyle(Color.snDanger)
+              }
+            }
+              .frame(maxWidth: .infinity, alignment: .leading)
               .padding(14).background(Color.snSurface, in: RoundedRectangle(cornerRadius: 12))
           }
         }
@@ -174,6 +191,8 @@ struct PairingView: View {
         dismiss()
       } catch PhoneLinkError.rejected(let code) {
         error = message(for: code)
+      } catch PhoneLinkError.outdated(let outdated) {
+        error = outdated.message
       } catch PhoneLinkError.timeout {
         self.error = "Mac se nepodařilo najít. Měj obě zařízení blízko u sebe a appku na Macu spuštěnou."
       } catch is CancellationError {
