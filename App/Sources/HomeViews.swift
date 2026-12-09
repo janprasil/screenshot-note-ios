@@ -119,8 +119,11 @@ struct RemoteView: View {
   @State private var delay = 0
   @State private var seriesID = UUID()
   @State private var shots = 0
+  /// Náhledy posledních snímků série, nejnovější poslední.
+  @State private var thumbs: [Data] = []
   @State private var cooling = false
   @State private var message: String?
+  @State private var finished = false
   @State private var target: SessionRef?
   @State private var targetTitle = ""
 
@@ -135,7 +138,7 @@ struct RemoteView: View {
           }
           Spacer()
           NavigationLink("Změnit") {
-            SessionPicker { ref, title in target = ref; targetTitle = title; seriesID = UUID(); shots = 0 }
+            SessionPicker { ref, title in target = ref; targetTitle = title; seriesID = UUID(); shots = 0; thumbs = [] }
           }
           .disabled(shots > 0)
         }
@@ -144,7 +147,7 @@ struct RemoteView: View {
         ForEach(model.displays) { d in
           Button { displayID = d.id } label: {
             VStack(alignment: .leading, spacing: 4) {
-              Image(systemName: "display").font(.title2)
+              DisplayPreview(data: d.thumbnail)
               Text(d.name).font(.subheadline.weight(.semibold)).lineLimit(1)
               Text("\(d.width) × \(d.height)").font(.caption).foregroundStyle(Color.snMuted)
             }
@@ -166,19 +169,38 @@ struct RemoteView: View {
       .opacity(cooling ? 0.55 : 1)
       .frame(maxWidth: .infinity)
       .accessibilityLabel("Vyfotit vybraný displej")
-      if let message { Text(message).font(.footnote).foregroundStyle(Color.snMuted).frame(maxWidth: .infinity) }
+      if let message {
+        Text(message).font(.footnote).foregroundStyle(Color.snMuted).multilineTextAlignment(.center).frame(maxWidth: .infinity)
+      }
       Spacer()
       if shots > 0 {
-        Text("\(shots) \(shots == 1 ? "snímek" : shots < 5 ? "snímky" : "snímků"), na Macu zatím skryté")
-          .font(.subheadline).foregroundStyle(Color.snMuted)
+        HStack(spacing: 10) {
+          HStack(spacing: -14) {
+            ForEach(Array(thumbs.suffix(4).enumerated()), id: \.offset) { _, data in
+              ShotThumbnail(data: data)
+            }
+          }
+          Text("\(shots) \(shots == 1 ? "snímek" : shots < 5 ? "snímky" : "snímků"), na Macu zatím skryté")
+            .font(.subheadline).foregroundStyle(Color.snMuted)
+            .padding(.leading, thumbs.isEmpty ? 0 : 14)
+        }
+        .accessibilityElement(children: .combine)
+      }
+      if finished {
+        Text("Relace je otevřená na Macu.").font(.subheadline).foregroundStyle(Color.snSuccess).frame(maxWidth: .infinity)
       }
       Button("Dokončit a ukázat na Macu") {
         // ID se zachytí teď; Task by jinak přečetl už nové ID série.
-        let finished = seriesID
-        Task { await model.finishSeries(finished) }
-        seriesID = UUID()
-        shots = 0
-        message = "Relace je otevřená na Macu."
+        let done = seriesID
+        message = nil
+        Task {
+          if await model.finishSeries(done) {
+            seriesID = UUID(); shots = 0; thumbs = []; finished = true
+          } else {
+            // Série zůstává; Dokončit jde zkusit znovu.
+            message = "Mac Dokončit nepřevzal. Zkontroluj spojení a zkus to znovu."
+          }
+        }
       }
       .buttonStyle(PrimaryButton(fill: shots > 0 ? .snHero : .snSecondary, text: shots > 0 ? .white : .snMuted))
       .disabled(shots == 0)
@@ -217,14 +239,22 @@ struct RemoteView: View {
         try? await Task.sleep(nanoseconds: UInt64(delay) * 1_000_000_000)
       }
       async let cooldown: Void = { try? await Task.sleep(nanoseconds: UInt64(minimumCaptureInterval * 1_000_000_000)) }()
-      let result = await model.capture(displayID: displayID, seriesID: seriesID, target: target)
-      if let result {
-        if let failure = result.failure {
-          message = text(for: failure)
-        } else {
-          shots += 1
-          message = nil
+      do {
+        if let result = try await model.capture(displayID: displayID, seriesID: seriesID, target: target, index: shots) {
+          if let failure = result.failure {
+            message = text(for: failure)
+            // Odpojený displej: výběr přejde na displej, který Mac pořád má.
+            if failure == .displayGone, !model.displays.contains(where: { $0.id == displayID }) { self.displayID = model.displays.first?.id }
+          } else {
+            // Pořadí drží Mac; iPhone ho jen ukazuje.
+            shots = max(shots + 1, result.indexInSeries)
+            if let data = result.thumbnail { thumbs = Array((thumbs + [data]).suffix(4)) }
+            message = nil
+            finished = false
+          }
         }
+      } catch {
+        message = "Mac neodpověděl. Zkontroluj, že je zapnutý a ve stejné síti."
       }
       await cooldown
       cooling = false
@@ -233,13 +263,42 @@ struct RemoteView: View {
 
   func text(for failure: CaptureFailure) -> String {
     switch failure {
-    case .tooSoon: return "Moc rychle po sobě."
-    case .macLocked: return "Mac je zamčený."
-    case .noScreenPermission: return "Mac nemá oprávnění k nahrávání obrazovky."
-    case .displayGone: return "Displej se odpojil."
-    case .declinedOnMac: return "Snímek na Macu odmítnut."
-    case .targetUnavailable: return "Relace není dostupná, vyber jinou."
-    case .internalError: return "Snímek se nepovedl."
+    case .tooSoon: return "Mac je zaneprázdněný nebo snímky šly moc rychle po sobě. Zkus to znovu."
+    case .macLocked: return "Mac je zamčený nebo spí. Odemkni ho a zkus to znovu."
+    case .noScreenPermission: return "Mac nemá oprávnění k nahrávání obrazovky. Povol ho v Nastavení systému › Soukromí a zabezpečení."
+    case .displayGone: return "Displej se odpojil nebo změnil. Seznam displejů je obnovený."
+    case .declinedOnMac: return "Snímek byl na Macu odmítnut."
+    case .targetUnavailable: return "Relace na Macu není dostupná. Vyber jinou."
+    case .internalError: return "Snímek se na Macu nepovedl. Zkus to znovu."
     }
+  }
+}
+
+/// Náhled displeje z Macu; bez něj ikona.
+struct DisplayPreview: View {
+  let data: Data?
+  var body: some View {
+    if let data, let image = UIImage(data: data) {
+      Image(uiImage: image).resizable().aspectRatio(contentMode: .fill)
+        .frame(height: 56).frame(maxWidth: .infinity).clipped()
+        .clipShape(RoundedRectangle(cornerRadius: 6))
+        .accessibilityHidden(true)
+    } else {
+      Image(systemName: "display").font(.title2).frame(height: 56)
+    }
+  }
+}
+
+/// Malý náhled pořízeného snímku pod spouští.
+struct ShotThumbnail: View {
+  let data: Data
+  var body: some View {
+    Group {
+      if let image = UIImage(data: data) { Image(uiImage: image).resizable().aspectRatio(contentMode: .fill) } else { Color.snSecondary }
+    }
+    .frame(width: 44, height: 30).clipped()
+    .clipShape(RoundedRectangle(cornerRadius: 5))
+    .overlay(RoundedRectangle(cornerRadius: 5).stroke(Color.white, lineWidth: 2))
+    .shadow(color: .black.opacity(0.2), radius: 1.5, y: 1)
   }
 }
