@@ -358,11 +358,11 @@ struct RecordingView: View {
     .navigationBarBackButtonHidden()
     .navigationDestination(isPresented: $review) { ReviewView() }
     .onAppear {
-      model.recordingScreenVisible = true
+      model.recordingScreens += 1
       // Po návratu z kontroly se znovu neotevře.
       if reviewOnAppear && !reviewOpened { reviewOpened = true; review = true }
     }
-    .onDisappear { model.recordingScreenVisible = false }
+    .onDisappear { model.recordingScreens = max(0, model.recordingScreens - 1) }
   }
 
   func elapsed(at now: Date) -> String {

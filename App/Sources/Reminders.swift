@@ -72,7 +72,11 @@ final class ReminderCenter: NSObject, UNUserNotificationCenterDelegate {
     // Stav se čte ze souboru; appka mohla být spuštěná jen kvůli této akci.
     guard let recording = FileStore.load("recording.json", as: RecordingState.self) else { return }
     // Další připomínka za 2 h po každé reakci; ukončení nahrávání ji zruší.
-    if actionID != UNNotificationDismissActionIdentifier { await add(for: recording) }
+    if actionID != UNNotificationDismissActionIdentifier {
+      await add(for: recording)
+      // Nahrávání mezitím skončilo: nová připomínka se hned zruší.
+      if FileStore.load("recording.json", as: RecordingState.self) != recording { cancel(for: recording); return }
+    }
     switch actionID {
     case Self.finishID:
       deliver(.finish)

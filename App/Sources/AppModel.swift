@@ -38,7 +38,7 @@ final class AppModel: ObservableObject {
   /// Požadavek připomínky na otevření nahrávání; HomeView ho převezme a smaže.
   @Published var recordingRoute: RecordingRoute?
   /// Obrazovka nahrávání nebo kontroly je vidět; připomínka ji pak nepřestaví.
-  var recordingScreenVisible = false
+  var recordingScreens = 0
   var reviewVisible = false
   /// Odstup dalšího pokusu o připojení po selhání.
   private var retryDelay: TimeInterval = 1
@@ -346,7 +346,7 @@ final class AppModel: ObservableObject {
   private func openFromReminder(_ action: ReminderCenter.Action) {
     guard recording != nil else { return }
     // Rozdělaná kontrola nebo otevřené nahrávání zůstávají, jak jsou.
-    if reviewVisible || (action == .open && recordingScreenVisible) { return }
+    if reviewVisible || (action == .open && recordingScreens > 0) { return }
     popToRoot()
     // Nová navigace vznikne až po změně rootID.
     Task { @MainActor in self.recordingRoute = action == .finish ? .review : .recording }

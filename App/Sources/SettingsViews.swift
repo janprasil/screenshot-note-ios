@@ -124,7 +124,7 @@ struct MacDetailView: View {
         Section {
           LabeledContent("Název", value: mac.macName)
           LabeledContent("Stav") { MacStatusText(mac: mac) }
-          if mac.macID == model.activeMacID, case .unavailable(let reason) = model.connection {
+          if mac.macID == model.activeMacID, case .unavailable(let reason) = model.connection, model.discovered.contains(where: { $0.macID == mac.macID }) {
             Text(reason).font(.footnote).foregroundStyle(Color.snMuted)
           }
           if waiting > 0 {
