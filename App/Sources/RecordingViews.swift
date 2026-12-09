@@ -270,14 +270,7 @@ struct RewindDial: View {
       .frame(width: size, height: size)
       .contentShape(Circle())
       .gesture(DragGesture(minimumDistance: 0).onChanged { value in
-        let dx = value.location.x - radius, dy = value.location.y - radius
-        // Proti směru hodinek od dvanácté = čas zpátky.
-        var angle = atan2(-dx, -dy) * 180 / .pi
-        if angle < 0 { angle += 360 }
-        var m = Int((angle / 6).rounded()) % 60
-        // Přes nulu nepřeskočí z 0 na 59 ani obráceně.
-        if minutes <= 10 && m >= 50 { m = 0 }
-        if minutes >= 50 && m <= 10 { m = 60 }
+        let m = RewindDialMath.minutes(dx: value.location.x - radius, dy: value.location.y - radius, current: minutes)
         if m != minutes {
           feedback.selectionChanged()
           minutes = m
@@ -288,8 +281,8 @@ struct RewindDial: View {
       .accessibilityValue(minutes == 0 ? "teď" : "před \(minutes) minutami")
       .accessibilityAdjustableAction { dir in
         switch dir {
-        case .increment: minutes = min(60, minutes + 5)
-        case .decrement: minutes = max(0, minutes - 5)
+        case .increment: minutes = RewindDialMath.adjusted(minutes, increment: true)
+        case .decrement: minutes = RewindDialMath.adjusted(minutes, increment: false)
         @unknown default: break
         }
       }
@@ -464,6 +457,16 @@ struct Thumb: View {
 
 struct QueueView: View {
   @EnvironmentObject var model: AppModel
+  /// Dávka, pro kterou se vybírá relace na připojeném Macu.
+  @State private var picking: Pick?
+  /// Dávka možná už je na jiném Macu; před přesměrováním se ptá.
+  @State private var confirming: Pick?
+
+  struct Pick: Hashable, Identifiable {
+    let batchID: UUID
+    let macID: UUID
+    var id: UUID { batchID }
+  }
 
   var body: some View {
     List {
@@ -475,23 +478,72 @@ struct QueueView: View {
         }
       }
       ForEach(model.queue.reversed()) { b in
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 6) {
           Text("\(b.targetTitle) · \(b.assetIDs.count) položek").font(.headline)
           Text(describe(b)).font(.footnote).foregroundStyle(b.result?.notices.isEmpty == false || b.status == .failed ? Color.snWarning : Color.snMuted)
+          if let mac = model.connectedMac, b.status == .failed || (b.status == .waiting && b.macID != mac.macID) {
+            // Jiná relace nebo jiný Mac: vybírá se na Macu, který je teď připojený.
+            Button(b.macID != mac.macID ? "Poslat do Macu \(mac.macName)" : "Vybrat jinou relaci") {
+              let pick = Pick(batchID: b.id, macID: mac.macID)
+              // Jiný Mac mohl dávku přijmout bez odpovědi; jen Mac, který odpověděl chybou, ji určitě nemá.
+              let maybeElsewhere = (b.attemptedOn ?? []).contains { $0 != mac.macID && !(b.status == .failed && $0 == b.macID) }
+              if maybeElsewhere { confirming = pick } else { picking = pick }
+            }
+            .buttonStyle(.borderless)
+            .font(.footnote.weight(.semibold))
+          }
+          if b.status == .failed, b.macID == model.connectedMac?.macID, retryable(b) {
+            Button("Zkusit znovu") { model.retarget(b.id, macID: b.macID, target: b.target, title: b.targetTitle) }
+              .buttonStyle(.borderless)
+              .font(.footnote.weight(.semibold))
+          }
+        }
+        .swipeActions {
+          if b.status != .sending {
+            Button("Smazat", role: .destructive) { model.removeQueued(b.id) }
+          }
         }
       }
       if model.queue.isEmpty { Text("Fronta je prázdná.").foregroundStyle(Color.snMuted) }
+    }
+    .navigationDestination(item: $picking) { pick in
+      SessionPicker { ref, title in
+        // Mezitím se mohl připojit jiný Mac; relace z jeho knihovny by na původní nedošla.
+        guard model.connectedMac?.macID == pick.macID else { return }
+        model.retarget(pick.batchID, macID: pick.macID, target: ref, title: title)
+      }
+    }
+    .confirmationDialog("Dávka možná už je na původním Macu", isPresented: Binding(get: { confirming != nil }, set: { if !$0 { confirming = nil } }), titleVisibility: .visible, presenting: confirming) { pick in
+      Button("Přesto poslat sem") { picking = pick; confirming = nil }
+      Button("Zrušit", role: .cancel) { confirming = nil }
+    } message: { _ in
+      Text("Přenos na původní Mac skončil bez odpovědi. Pokud ji Mac přijal, čeká tam na kontrolu a tady by vznikla druhá kopie.")
     }
     .navigationTitle("Odesílání")
     .toolbar { Button("Vyčistit hotové") { model.clearDelivered() } }
     .refreshable { await model.flushQueue() }
   }
 
+  /// Chyby, které spraví nový pokus se stejným cílem.
+  func retryable(_ b: QueuedBatch) -> Bool {
+    switch b.result?.failure {
+    case .unknownSession, .noAccess: return false
+    default: return true
+    }
+  }
+
   func describe(_ b: QueuedBatch) -> String {
     switch b.status {
     case .waiting: return model.activeMac?.macID == b.macID ? "Čeká, až bude Mac nablízku a appka otevřená." : "Pro jiný Mac, ten teď není připojený."
     case .sending: return "Odesílá se…"
-    case .failed: return b.result?.failure == .unknownSession ? "Mac relaci nezná. Vyber jinou." : "Nepodařilo se doručit."
+    case .failed:
+      switch b.result?.failure {
+      case .unknownSession: return "Mac relaci nezná. Vyber jinou."
+      case .noAccess: return "K relaci už nemáš přístup. Vyber jinou."
+      case .diskFull: return "Na Macu dochází místo. Uvolni ho a zkus to znovu."
+      case .checksumMismatch: return "Přenos se poškodil. Zkus to znovu."
+      default: return "Nepodařilo se doručit."
+      }
     case .delivered:
       guard let r = b.result else { return "Doručeno." }
       var parts = ["Doručeno \(r.delivered)"]

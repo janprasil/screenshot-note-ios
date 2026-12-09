@@ -2,6 +2,9 @@
 
 Releases of the `ScreenshotNoteLink` package, tagged `X.Y.Z` from `main`. Every protocol change gets an entry; an incompatible message change also raises `linkProtocolVersion`.
 
+## Unreleased
+- `RewindDialMath`: the start-point dial's drag and VoiceOver math (0–60 minutes back, no jump across zero), now unit-tested.
+
 ## 0.1.0 (protocol 1)
 - First tagged release: framing, pairing (QR invite, six-digit verification code, X25519 device key), TLS-PSK transport, Bonjour and peer-to-peer discovery, delivery rules for deferred batches, receive budget.
 - Version mismatch: the Mac sends its protocol version with `versionMismatch` (`error(_:macVersion:)`, older peers ignore it). `LinkOutdated` tells which app to update; `PhoneLinkError.outdated` carries it.
