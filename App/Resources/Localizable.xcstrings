@@ -1,0 +1,2466 @@
+{
+  "sourceLanguage" : "cs",
+  "strings" : {
+    " a " : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : " and "
+          }
+        }
+      }
+    },
+    "%lld" : {
+      "shouldTranslate" : false
+    },
+    "%lld × %lld" : {
+      "shouldTranslate" : false
+    },
+    "%lld položek" : {
+      "localizations" : {
+        "cs" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld položka"
+                }
+              },
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld položky"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld položek"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld položek"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld item"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld items"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld s" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld s"
+          }
+        }
+      }
+    },
+    "%lld screenshotů" : {
+      "localizations" : {
+        "cs" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld screenshot"
+                }
+              },
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld screenshoty"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld screenshotů"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld screenshotů"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld screenshot"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld screenshots"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld snímků, na Macu zatím skryté" : {
+      "localizations" : {
+        "cs" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld snímek, na Macu zatím skrytý"
+                }
+              },
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld snímky, na Macu zatím skryté"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld snímků, na Macu zatím skrytých"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld snímků, na Macu zatím skrytých"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld shot, still hidden on the Mac"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld shots, still hidden on the Mac"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld už na Macu bylo" : {
+      "localizations" : {
+        "cs" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld už na Macu byla"
+                }
+              },
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld už na Macu byly"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld už na Macu bylo"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld už na Macu bylo"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld was already on the Mac"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld were already on the Mac"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld záznamů" : {
+      "localizations" : {
+        "cs" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld záznam"
+                }
+              },
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld záznamy"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld záznamů"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld záznamů"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld screen recording"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld screen recordings"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "−%lld min" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "−%lld min"
+          }
+        }
+      }
+    },
+    "0" : {
+      "shouldTranslate" : false
+    },
+    "Aktualizuj Screenshot Note na iPhonu. Appka na Macu je novější." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Update Screenshot Note on your iPhone. The Mac app is newer."
+          }
+        }
+      }
+    },
+    "Aktualizuj Screenshot Note na Macu. Je starší než appka na iPhonu." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Update Screenshot Note on your Mac. It is older than the iPhone app."
+          }
+        }
+      }
+    },
+    "Bez Fotek nahrávání nejde" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recording needs Photos"
+          }
+        }
+      }
+    },
+    "Bez složky" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No folder"
+          }
+        }
+      }
+    },
+    "Bez účtu a bez cloudu. iPhone mluví jen s tvým Macem." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No account and no cloud. Your iPhone talks only to your Mac."
+          }
+        }
+      }
+    },
+    "Časovač" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Timer"
+          }
+        }
+      }
+    },
+    "Časovač %lld sekund" : {
+      "localizations" : {
+        "cs" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Časovač %lld sekunda"
+                }
+              },
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Časovač %lld sekundy"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Časovač %lld sekund"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Časovač %lld sekund"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Timer %lld second"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Timer %lld seconds"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Časovač vypnutý" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Timer off"
+          }
+        }
+      }
+    },
+    "Čeká, až bude Mac nablízku a appka otevřená." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Waiting until the Mac is nearby and the app is open."
+          }
+        }
+      }
+    },
+    "Chování" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Behavior"
+          }
+        }
+      }
+    },
+    "Chyby" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bugs"
+          }
+        }
+      }
+    },
+    "Co poslat?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What to send?"
+          }
+        }
+      }
+    },
+    "Dávka možná už je na původním Macu" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The batch may already be on the original Mac"
+          }
+        }
+      }
+    },
+    "Dávky ve frontě" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Batches in queue"
+          }
+        }
+      }
+    },
+    "Displej se odpojil nebo změnil. Seznam displejů je obnovený." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The display was disconnected or changed. The display list is refreshed."
+          }
+        }
+      }
+    },
+    "Do relace" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Into session"
+          }
+        }
+      }
+    },
+    "Do relace %@. Dokonči ho, nebo pokračuj dál." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Into %@. Finish it or keep going."
+          }
+        }
+      }
+    },
+    "Dokončit" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finish"
+          }
+        }
+      }
+    },
+    "Dokončit a ukázat na Macu" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finish and show on Mac"
+          }
+        }
+      }
+    },
+    "Doručeno %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delivered %lld"
+          }
+        }
+      }
+    },
+    "Doručeno." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delivered."
+          }
+        }
+      }
+    },
+    "Existující relace" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Existing session"
+          }
+        }
+      }
+    },
+    "Externí monitor" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "External display"
+          }
+        }
+      }
+    },
+    "Fotím za %lld s…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Capturing in %lld s…"
+          }
+        }
+      }
+    },
+    "Fronta je prázdná." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The queue is empty."
+          }
+        }
+      }
+    },
+    "Fronta je prázdná. Vše je odeslané do Macu." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The queue is empty. Everything has been sent to your Mac."
+          }
+        }
+      }
+    },
+    "Hledám Mac…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Looking for your Mac…"
+          }
+        }
+      }
+    },
+    "Hledám v okolí…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Searching nearby…"
+          }
+        }
+      }
+    },
+    "Hledat relaci, složku, tým" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search sessions, folders, teams"
+          }
+        }
+      }
+    },
+    "Hledat složku, tým" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search folders, teams"
+          }
+        }
+      }
+    },
+    "Hotovo" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Done"
+          }
+        }
+      }
+    },
+    "Ihned" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Immediately"
+          }
+        }
+      }
+    },
+    "iOS se teď zeptá na přístup k místní síti. Bez něj Mac nenajdeme." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iOS will now ask for local network access. Without it we can't find your Mac."
+          }
+        }
+      }
+    },
+    "iPhone se k Macu připojí sám, když jsou poblíž." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your iPhone connects to the Mac on its own when they are close."
+          }
+        }
+      }
+    },
+    "iPhone se s Macem spojí přímo přes Wi‑Fi nebo bez ní, když jsou blízko u sebe. Nic nejde přes internet." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your iPhone connects to the Mac directly, over Wi‑Fi or without it, when they are close. Nothing goes over the internet."
+          }
+        }
+      }
+    },
+    "iPhone zapomene klíč k tomuto Macu. Dávky ve frontě i z běžícího nahrávání zůstanou a půjde je poslat do jiného Macu." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This iPhone will forget the key for this Mac. Queued batches and the running recording stay and can be sent to another Mac."
+          }
+        }
+      }
+    },
+    "iPhone zapomene klíč k tomuto Macu. Pro další spojení bude potřeba nové párování." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This iPhone will forget the key for this Mac. To connect again you'll need to pair again."
+          }
+        }
+      }
+    },
+    "Jen mezi tvými zařízeními" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only between your devices"
+          }
+        }
+      }
+    },
+    "K relaci už nemáš přístup. Vyber jinou." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You no longer have access to the session. Choose another one."
+          }
+        }
+      }
+    },
+    "Kam nahrávat?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Where to record?"
+          }
+        }
+      }
+    },
+    "Kód už byl použitý. Na Macu zobraz nový." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The code was already used. Show a new one on your Mac."
+          }
+        }
+      }
+    },
+    "Kód už neplatí. Na Macu zobraz nový." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The code is no longer valid. Show a new one on your Mac."
+          }
+        }
+      }
+    },
+    "Kód vypršel. Na Macu zobraz nový." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The code expired. Show a new one on your Mac."
+          }
+        }
+      }
+    },
+    "Košík a platba" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cart and checkout"
+          }
+        }
+      }
+    },
+    "Licence open source" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open source license"
+          }
+        }
+      }
+    },
+    "Live Activity při nahrávání" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Live Activity while recording"
+          }
+        }
+      }
+    },
+    "Lokální" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Local"
+          }
+        }
+      }
+    },
+    "Mac Dokončit nepřevzal. Zkontroluj spojení a zkus to znovu." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Mac didn't take Finish. Check the connection and try again."
+          }
+        }
+      }
+    },
+    "Mac je zamčený nebo spí. Odemkni ho a zkus to znovu." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Mac is locked or asleep. Unlock it and try again."
+          }
+        }
+      }
+    },
+    "Mac je zaneprázdněný nebo snímky šly moc rychle po sobě. Zkus to znovu." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Mac is busy or the shots came too quickly. Try again."
+          }
+        }
+      }
+    },
+    "Mac nemá oprávnění k nahrávání obrazovky. Povol ho v Nastavení systému › Soukromí a zabezpečení." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Mac doesn't have Screen Recording permission. Allow it in System Settings › Privacy & Security."
+          }
+        }
+      }
+    },
+    "Mac neodpověděl. Zkontroluj, že je zapnutý a ve stejné síti." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Mac didn't respond. Check that it's on and nearby."
+          }
+        }
+      }
+    },
+    "Mac relaci nezná. Vyber jinou." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Mac doesn't know this session. Choose another one."
+          }
+        }
+      }
+    },
+    "Mac se nepodařilo najít. Měj obě zařízení blízko u sebe a appku na Macu spuštěnou." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't find the Mac. Keep both devices close and the Mac app running."
+          }
+        }
+      }
+    },
+    "Mac tento iPhone odebral" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Mac removed this iPhone"
+          }
+        }
+      }
+    },
+    "Macy" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Macs"
+          }
+        }
+      }
+    },
+    "Macy v okolí" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Macs nearby"
+          }
+        }
+      }
+    },
+    "Mimo dosah" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Out of range"
+          }
+        }
+      }
+    },
+    "Mobilní appka" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mobile app"
+          }
+        }
+      }
+    },
+    "Na Macu dochází místo. Uvolni ho a zkus to znovu." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Mac is running out of space. Free some up and try again."
+          }
+        }
+      }
+    },
+    "Na Macu odeber i tento iPhone v okně iPhony, ať se nemůže znovu připojit." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On the Mac, also remove this iPhone in the iPhones window so it can't connect again."
+          }
+        }
+      }
+    },
+    "Na Macu otevři Screenshot Note › Nastavení › iPhone a naskenuj kód, který se tam zobrazí." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On your Mac, open Screenshot Note › Settings › iPhone and scan the code shown there."
+          }
+        }
+      }
+    },
+    "Na Macu zatím nejsou žádné relace." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "There are no sessions on the Mac yet."
+          }
+        }
+      }
+    },
+    "Na zamčené obrazovce a v Dynamic Islandu ukáže běžící nahrávání s tlačítkem Ukončit." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shows the running recording on the Lock Screen and in the Dynamic Island with a Stop button."
+          }
+        }
+      }
+    },
+    "Nablízku" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nearby"
+          }
+        }
+      }
+    },
+    "Nahrávání běží" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recording"
+          }
+        }
+      }
+    },
+    "Nahrávání běží %lld h" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recording for %lld h"
+          }
+        }
+      }
+    },
+    "Nahrávání do %@ běží" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recording into %@"
+          }
+        }
+      }
+    },
+    "Nahrávání do %@ je ukončené, zkontroluj ho" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recording into %@ has stopped, review it"
+          }
+        }
+      }
+    },
+    "Nahrávání jsi ukončil na zamčené obrazovce. Zkontroluj, co poslat do Macu. Když budeš pokračovat, započítají se i snímky pořízené mezitím." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You stopped recording on the Lock Screen. Review what to send to your Mac. If you continue, captures taken in the meantime count too."
+          }
+        }
+      }
+    },
+    "Nahrávat do relace" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Record into a session"
+          }
+        }
+      }
+    },
+    "Nahrávej testování" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Record your testing"
+          }
+        }
+      }
+    },
+    "Najdeme tvůj Mac v okolí" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "We'll find your Mac nearby"
+          }
+        }
+      }
+    },
+    "Naskenuj kód Fotoaparátem, nebo vlož odkaz z Macu." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scan the code with the Camera, or paste the link from your Mac."
+          }
+        }
+      }
+    },
+    "Nastavení" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Settings"
+          }
+        }
+      }
+    },
+    "Název" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Name"
+          }
+        }
+      }
+    },
+    "Název relace" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Session name"
+          }
+        }
+      }
+    },
+    "Nech appku otevřenou, dokud přenos neskončí. Když ji zavřeš, naváže se tam, kde přestal." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keep the app open until the transfer finishes. If you close it, it resumes where it stopped."
+          }
+        }
+      }
+    },
+    "Nedostupný" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unavailable"
+          }
+        }
+      }
+    },
+    "některé položky už ve Fotkách nejsou" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "some items are no longer in Photos"
+          }
+        }
+      }
+    },
+    "Nepodařilo se doručit." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't deliver."
+          }
+        }
+      }
+    },
+    "Nic nenalezeno." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing found."
+          }
+        }
+      }
+    },
+    "Nic není vybráno" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing selected"
+          }
+        }
+      }
+    },
+    "Nová relace" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New session"
+          }
+        }
+      }
+    },
+    "Nové screenshoty do výběru nepatří, takže je po nahrávání nenajdeme. Povol v Nastavení plný přístup." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New screenshots aren't part of the selection, so we won't find them after recording. Allow full access in Settings."
+          }
+        }
+      }
+    },
+    "O aplikaci" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "About"
+          }
+        }
+      }
+    },
+    "Ochrana osobních údajů" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Privacy Policy"
+          }
+        }
+      }
+    },
+    "Od %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From %@"
+          }
+        }
+      }
+    },
+    "Od kdy nahrávat?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Record from when?"
+          }
+        }
+      }
+    },
+    "Od teď" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From now"
+          }
+        }
+      }
+    },
+    "Odebrat" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove"
+          }
+        }
+      }
+    },
+    "Odebrat %@?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove %@?"
+          }
+        }
+      }
+    },
+    "Odebrat Mac" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove Mac"
+          }
+        }
+      }
+    },
+    "Odesílá se…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sending…"
+          }
+        }
+      }
+    },
+    "Odesílám" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sending"
+          }
+        }
+      }
+    },
+    "Odesílání" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sending"
+          }
+        }
+      }
+    },
+    "Odškrtni, co do relace nepatří, třeba soukromou zprávu." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uncheck anything that doesn't belong in the session, like a private message."
+          }
+        }
+      }
+    },
+    "OK" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OK"
+          }
+        }
+      }
+    },
+    "Onboarding v2" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Onboarding v2"
+          }
+        }
+      }
+    },
+    "otevřená na Macu" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "open on Mac"
+          }
+        }
+      }
+    },
+    "Otevřít Nastavení" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Settings"
+          }
+        }
+      }
+    },
+    "Párování na Macu odmítnuto." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pairing was declined on the Mac."
+          }
+        }
+      }
+    },
+    "Párování s %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pairing with %@"
+          }
+        }
+      }
+    },
+    "Párování se nepovedlo." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pairing failed."
+          }
+        }
+      }
+    },
+    "Po ukončení nahrávání vybereme z Fotek screenshoty a záznamy obrazovky z té doby. Zvol „Povolit plný přístup“, s výběrem jen některých fotek nové screenshoty neuvidíme." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "When recording ends, we pick the screenshots and screen recordings from that time in Photos. Choose “Allow Full Access”; with only some photos selected we won't see new screenshots."
+          }
+        }
+      }
+    },
+    "Podmínky použití" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Terms of Use"
+          }
+        }
+      }
+    },
+    "Podpora a zpětná vazba" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Support and feedback"
+          }
+        }
+      }
+    },
+    "Pokračovat" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continue"
+          }
+        }
+      }
+    },
+    "Pokračovat v nahrávání" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continue recording"
+          }
+        }
+      }
+    },
+    "Poslat %lld z %lld do Macu" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Poslat %1$lld z %2$lld do Macu"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send %1$lld of %2$lld to Mac"
+          }
+        }
+      }
+    },
+    "Poslat do Macu %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send to Mac %@"
+          }
+        }
+      }
+    },
+    "Pošli si odkaz do Macu, třeba přes AirDrop. Appka pro Mac je zdarma." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send the link to your Mac, for example with AirDrop. The Mac app is free."
+          }
+        }
+      }
+    },
+    "Potřebuješ Screenshot Note pro Mac. Je zdarma." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You need Screenshot Note for Mac. It's free."
+          }
+        }
+      }
+    },
+    "Použít" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use"
+          }
+        }
+      }
+    },
+    "Používat tento Mac" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use this Mac"
+          }
+        }
+      }
+    },
+    "Povolit a hledat" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Allow and search"
+          }
+        }
+      }
+    },
+    "Poznámky" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notes"
+          }
+        }
+      }
+    },
+    "před %lld minutami" : {
+      "localizations" : {
+        "cs" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "před %lld minutou"
+                }
+              },
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "před %lld minutami"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "před %lld minutami"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "před %lld minutami"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld minute ago"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld minutes ago"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Přenos na původní Mac skončil bez odpovědi. Pokud ji Mac přijal, čeká tam na kontrolu a tady by vznikla druhá kopie." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The transfer to the original Mac ended without a reply. If that Mac received it, it's waiting there for review and sending it here would make a second copy."
+          }
+        }
+      }
+    },
+    "Přenos se poškodil. Zkus to znovu." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The transfer was corrupted. Try again."
+          }
+        }
+      }
+    },
+    "Přesto poslat sem" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send here anyway"
+          }
+        }
+      }
+    },
+    "Přidat Mac" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add Mac"
+          }
+        }
+      }
+    },
+    "Připojeno" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connected"
+          }
+        }
+      }
+    },
+    "Připojeno, přímé spojení" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connected, direct link"
+          }
+        }
+      }
+    },
+    "Připojuji…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connecting…"
+          }
+        }
+      }
+    },
+    "Přístup k Fotkám" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photos access"
+          }
+        }
+      }
+    },
+    "Pro jiný Mac, ten teď není připojený." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "For another Mac, which isn't connected now."
+          }
+        }
+      }
+    },
+    "relace byla v koši, Mac založil novou" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "the session was in the trash, the Mac created a new one"
+          }
+        }
+      }
+    },
+    "Relace na Macu není dostupná. Vyber jinou." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The session isn't available on the Mac. Choose another one."
+          }
+        }
+      }
+    },
+    "Screenshot" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Screenshot"
+          }
+        }
+      }
+    },
+    "Screenshot Note" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Screenshot Note"
+          }
+        }
+      }
+    },
+    "Screenshot Note na Macu neběží" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Screenshot Note isn't running on the Mac"
+          }
+        }
+      }
+    },
+    "Screenshot Note pro iPhone %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Screenshot Note for iPhone %@"
+          }
+        }
+      }
+    },
+    "screenshotnote-link://pair…" : {
+      "shouldTranslate" : false
+    },
+    "Screenshoty a záznamy obrazovky tvé appky skončí v jedné relaci." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Screenshots and screen recordings of your app end up in one session."
+          }
+        }
+      }
+    },
+    "Screenshoty z iPhonu rovnou do relace na Macu" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhone screenshots straight into a session on your Mac"
+          }
+        }
+      }
+    },
+    "Série čeká na Macu na kontrolu a uložení." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The series is waiting on the Mac for review and saving."
+          }
+        }
+      }
+    },
+    "Skener tu není k dispozici" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The scanner isn't available here"
+          }
+        }
+      }
+    },
+    "Složka" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Folder"
+          }
+        }
+      }
+    },
+    "složka chybí, relace je v kořeni" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "the folder is missing, the session is at the top level"
+          }
+        }
+      }
+    },
+    "Smazat" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete"
+          }
+        }
+      }
+    },
+    "Snímek byl na Macu odmítnut." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The shot was declined on the Mac."
+          }
+        }
+      }
+    },
+    "Snímek se na Macu nepovedl. Zkus to znovu." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Mac couldn't take the shot. Try again."
+          }
+        }
+      }
+    },
+    "Spárováno s %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paired with %@"
+          }
+        }
+      }
+    },
+    "Spárovat" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pair"
+          }
+        }
+      }
+    },
+    "Spárovat s Macem" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pair with a Mac"
+          }
+        }
+      }
+    },
+    "Spáruj Mac v Nastavení" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pair a Mac in Settings"
+          }
+        }
+      }
+    },
+    "Spojení je šifrované a jde jen mezi tímto iPhonem a Macem. Do cloudu nahrává až Mac." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The connection is encrypted and runs only between this iPhone and the Mac. Only the Mac uploads to the cloud."
+          }
+        }
+      }
+    },
+    "Spojení s Macem se přerušilo" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The connection to the Mac was lost"
+          }
+        }
+      }
+    },
+    "Spoušť potřebuje připojený Mac." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The shutter needs a connected Mac."
+          }
+        }
+      }
+    },
+    "Stáhnout appku pro Mac" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Get the Mac app"
+          }
+        }
+      }
+    },
+    "Stav" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Status"
+          }
+        }
+      }
+    },
+    "teď" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "now"
+          }
+        }
+      }
+    },
+    "Teď" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Now"
+          }
+        }
+      }
+    },
+    "Teď ne" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not now"
+          }
+        }
+      }
+    },
+    "Teď přepni do své appky. Screenshot: boční tlačítko + zvýšení hlasitosti. Záznam obrazovky: Ovládací centrum. Tahle appka nemusí běžet." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Now switch to your app. Screenshot: side button + volume up. Screen recording: Control Center. This app doesn't need to stay open."
+          }
+        }
+      }
+    },
+    "Telefon jako spoušť, když nechceš sahat na klávesnici." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your phone as a shutter when you don't want to touch the keyboard."
+          }
+        }
+      }
+    },
+    "Tento Mac se používá" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This Mac is in use"
+          }
+        }
+      }
+    },
+    "Tým" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Team"
+          }
+        }
+      }
+    },
+    "Tým QA" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "QA team"
+          }
+        }
+      }
+    },
+    "Typ relace" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Session type"
+          }
+        }
+      }
+    },
+    "Ukázka, nic se neposílá" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demo, nothing is sent"
+          }
+        }
+      }
+    },
+    "Ukázkový Mac" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demo Mac"
+          }
+        }
+      }
+    },
+    "Ukončeno v %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stopped at %@"
+          }
+        }
+      }
+    },
+    "Ukončí nahrávání do relace. Co poslat do Macu, vybereš v appce." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stops recording into the session. You choose what to send to your Mac in the app."
+          }
+        }
+      }
+    },
+    "Ukončit a zkontrolovat" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stop and review"
+          }
+        }
+      }
+    },
+    "Ukončit bez odeslání" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stop without sending"
+          }
+        }
+      }
+    },
+    "Ukončit nahrávání" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stop recording"
+          }
+        }
+      }
+    },
+    "Už teď zahrne %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Already includes %@."
+          }
+        }
+      }
+    },
+    "Ve Fotkách jsme nenašli žádný screenshot ani záznam obrazovky. Možná jsi ho v náhledu smazal, nebo appka vidí jen vybrané fotky." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "We didn't find any screenshot or screen recording in Photos. Maybe you deleted it in the preview, or the app sees only selected photos."
+          }
+        }
+      }
+    },
+    "Ve frontě čeká %@ z %lld nahrávání" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Ve frontě čeká %1$@ z %2$lld nahrávání"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ waiting from %#@recordings@"
+          },
+          "substitutions" : {
+            "recordings" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg recording"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg recordings"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Verze appek se neshodují. Aktualizuj Screenshot Note na Macu i na iPhonu." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The app versions don't match. Update Screenshot Note on both your Mac and iPhone."
+          }
+        }
+      }
+    },
+    "Vestavěný displej" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Built-in display"
+          }
+        }
+      }
+    },
+    "Vidíme jen vybrané fotky" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "We see only selected photos"
+          }
+        }
+      }
+    },
+    "Vyber displej a zmáčkni spoušť. Snímek pořídí Mac." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pick a display and press the shutter. The Mac takes the shot."
+          }
+        }
+      }
+    },
+    "Vybrat jinou relaci" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose another session"
+          }
+        }
+      }
+    },
+    "Vybrat vše" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Select all"
+          }
+        }
+      }
+    },
+    "Vyčistit hotové" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clear delivered"
+          }
+        }
+      }
+    },
+    "Vyfoť Mac na dálku" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Capture your Mac remotely"
+          }
+        }
+      }
+    },
+    "Vyfotit Mac" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Capture Mac"
+          }
+        }
+      }
+    },
+    "Vyfotit obrazovku Macu" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Capture the Mac screen"
+          }
+        }
+      }
+    },
+    "Vyfotit vybraný displej" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Capture the selected display"
+          }
+        }
+      }
+    },
+    "Vyzkoušet ukázku" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Try the demo"
+          }
+        }
+      }
+    },
+    "Vyzkoušet ukázku bez Macu" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Try the demo without a Mac"
+          }
+        }
+      }
+    },
+    "Z nahrávání tu nic není" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing from the recording"
+          }
+        }
+      }
+    },
+    "Za 3 sekundy" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In 3 seconds"
+          }
+        }
+      }
+    },
+    "Za 5 sekund" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In 5 seconds"
+          }
+        }
+      }
+    },
+    "Za tu dobu ve Fotkách nic není." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "There's nothing in Photos from that time."
+          }
+        }
+      }
+    },
+    "Začátek nahrávání" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recording start"
+          }
+        }
+      }
+    },
+    "Začít nahrávat" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start recording"
+          }
+        }
+      }
+    },
+    "Žádný Mac" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No Mac"
+          }
+        }
+      }
+    },
+    "Zapni nahrávání, testuj svou appku a na konci pošli screenshoty i záznamy do jedné relace." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start recording, test your app and at the end send screenshots and recordings into one session."
+          }
+        }
+      }
+    },
+    "Započítá se všechno od teď." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Everything from now on counts."
+          }
+        }
+      }
+    },
+    "Zapomněl jsi nahrávání zapnout? Otoč minutku zpátky, nejvýš o hodinu." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Forgot to start recording? Turn the dial back, up to an hour."
+          }
+        }
+      }
+    },
+    "Zatím žádný spárovaný Mac." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No paired Mac yet."
+          }
+        }
+      }
+    },
+    "Záznam obrazovky" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Screen recording"
+          }
+        }
+      }
+    },
+    "Živé aktivity jsou pro Screenshot Note vypnuté v Nastavení iOS." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Live Activities are turned off for Screenshot Note in iOS Settings."
+          }
+        }
+      }
+    },
+    "Zkontrolovat" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Review"
+          }
+        }
+      }
+    },
+    "Zkontroluj, že Mac ukazuje stejný kód, a potvrď párování na Macu." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check that the Mac shows the same code and confirm pairing on the Mac."
+          }
+        }
+      }
+    },
+    "Zkusit znovu" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Try again"
+          }
+        }
+      }
+    },
+    "Změníš to kdykoli v Nastavení iOS › Soukromí › Místní síť." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You can change this anytime in iOS Settings › Privacy › Local Network."
+          }
+        }
+      }
+    },
+    "Změnit" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Change"
+          }
+        }
+      }
+    },
+    "Zrušit" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancel"
+          }
+        }
+      }
+    },
+    "Zrušit nahrávání" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancel recording"
+          }
+        }
+      }
+    },
+    "Zrušit výběr" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deselect all"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

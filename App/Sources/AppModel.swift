@@ -134,7 +134,7 @@ final class AppModel: ObservableObject {
   func connectIfPossible() async {
     guard !demo, session == nil, !connecting, let mac = activeMac else { return }
     guard let found = discovered.first(where: { $0.macID == mac.macID }) else {
-      connection = .unavailable("Mimo dosah")
+      connection = .unavailable(String(localized: "Mimo dosah"))
       return
     }
     // Mac ohlašuje jinou verzi protokolu; spojení by stejně odmítl.
@@ -166,7 +166,7 @@ final class AppModel: ObservableObject {
     } catch PhoneLinkError.rejected(.notPaired) {
       guard gen == generation else { return }
       connecting = false
-      connection = .unavailable("Mac tento iPhone odebral")
+      connection = .unavailable(String(localized: "Mac tento iPhone odebral"))
     } catch PhoneLinkError.outdated(let outdated) {
       guard gen == generation else { return }
       connecting = false
@@ -182,13 +182,13 @@ final class AppModel: ObservableObject {
       if Self.isRefused(error) {
         tlsFailures += 1
         if tlsFailures >= 2 {
-          connection = .unavailable("Mac tento iPhone odebral")
+          connection = .unavailable(String(localized: "Mac tento iPhone odebral"))
           return
         }
       } else {
         tlsFailures = 0
       }
-      connection = .unavailable("Screenshot Note na Macu neběží")
+      connection = .unavailable(String(localized: "Screenshot Note na Macu neběží"))
       scheduleRetry(gen)
     }
   }
@@ -259,7 +259,7 @@ final class AppModel: ObservableObject {
   private func sessionClosed(_ gen: Int) {
     guard gen == generation else { return }
     session = nil
-    connection = .unavailable("Spojení s Macem se přerušilo")
+    connection = .unavailable(String(localized: "Spojení s Macem se přerušilo"))
     // Krátce počká a zkusí se připojit znovu.
     Task {
       try? await Task.sleep(nanoseconds: 2_000_000_000)
@@ -548,20 +548,20 @@ enum RecordingRoute: Hashable, Identifiable {
 
 /// Ukázka bez Macu, hlavně pro App Review.
 enum DemoData {
-  static let mac = PairedMac(macID: UUID(uuidString: "00000000-0000-0000-0000-00000000000A")!, macName: "Ukázkový Mac", deviceKey: Data(count: 32))
+  static let mac = PairedMac(macID: UUID(uuidString: "00000000-0000-0000-0000-00000000000A")!, macName: String(localized: "Ukázkový Mac"), deviceKey: Data(count: 32))
   static let displays = [
-    DisplayInfo(id: 1, name: "Vestavěný displej", width: 3024, height: 1964),
-    DisplayInfo(id: 2, name: "Externí monitor", width: 3840, height: 2160),
+    DisplayInfo(id: 1, name: String(localized: "Vestavěný displej"), width: 3024, height: 1964),
+    DisplayInfo(id: 2, name: String(localized: "Externí monitor"), width: 3840, height: 2160),
   ]
   static let folderApp = UUID().uuidString
   static let library = LibrarySnapshot(
     sessions: [
-      SessionInfo(id: UUID().uuidString, title: "Onboarding v2", folderID: folderApp, updatedAt: Date(), isOpenOnMac: true),
-      SessionInfo(id: UUID().uuidString, title: "Košík a platba", folderID: folderApp, updatedAt: Date().addingTimeInterval(-86400)),
+      SessionInfo(id: UUID().uuidString, title: String(localized: "Onboarding v2"), folderID: folderApp, updatedAt: Date(), isOpenOnMac: true),
+      SessionInfo(id: UUID().uuidString, title: String(localized: "Košík a platba"), folderID: folderApp, updatedAt: Date().addingTimeInterval(-86400)),
     ],
     folders: [
-      FolderInfo(id: folderApp, name: "Mobilní appka", kind: .cloud),
-      FolderInfo(id: UUID().uuidString, name: "Chyby", kind: .team, ownerName: "Tým QA"),
-      FolderInfo(id: UUID().uuidString, name: "Poznámky", kind: .local),
+      FolderInfo(id: folderApp, name: String(localized: "Mobilní appka"), kind: .cloud),
+      FolderInfo(id: UUID().uuidString, name: String(localized: "Chyby"), kind: .team, ownerName: String(localized: "Tým QA")),
+      FolderInfo(id: UUID().uuidString, name: String(localized: "Poznámky"), kind: .local),
     ])
 }

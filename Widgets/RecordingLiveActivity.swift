@@ -94,7 +94,7 @@ struct StatusDot: View {
   var body: some View {
     Image(systemName: ended ? "stop.circle.fill" : "record.circle")
       .foregroundStyle(ended ? RecordingLiveActivity.accent : RecordingLiveActivity.record)
-      .accessibilityLabel(ended ? "Ukončeno" : "Nahrává se")
+      .accessibilityLabel(ended ? Text("Ukončeno") : Text("Nahrává se"))
   }
 }
 

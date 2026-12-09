@@ -1,0 +1,86 @@
+{
+  "sourceLanguage" : "cs",
+  "strings" : {
+    "Nahrává se" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recording"
+          }
+        }
+      }
+    },
+    "Nahrávám do relace" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recording into session"
+          }
+        }
+      }
+    },
+    "Nahrávání ukončeno" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recording stopped"
+          }
+        }
+      }
+    },
+    "Otevři appku a vyber, co poslat do Macu." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open the app and choose what to send to your Mac."
+          }
+        }
+      }
+    },
+    "Ukončeno" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stopped"
+          }
+        }
+      }
+    },
+    "Ukončí nahrávání do relace. Co poslat do Macu, vybereš v appce." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stops recording into the session. You choose what to send to your Mac in the app."
+          }
+        }
+      }
+    },
+    "Ukončit" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stop"
+          }
+        }
+      }
+    },
+    "Ukončit nahrávání" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stop recording"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}
