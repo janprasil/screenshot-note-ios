@@ -37,6 +37,9 @@ struct HomeView: View {
         .accessibilityLabel("Nastavení")
     }
     .refreshable { await model.connectIfPossible(); await model.refreshLibrary() }
+    .navigationDestination(item: $model.recordingRoute) { route in
+      RecordingView(reviewOnAppear: route == .review)
+    }
   }
 }
 

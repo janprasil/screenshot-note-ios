@@ -1,0 +1,153 @@
+import ScreenshotNoteLink
+import SwiftUI
+
+/// Odkazy na web Screenshot Note.
+enum WebLinks {
+  static let site = URL(string: "https://screenshotnote.com")!
+  /// Právní dokumenty jsou česky a anglicky; ostatní jazyky dostanou angličtinu.
+  static var language: String { Locale.current.language.languageCode?.identifier == "cs" ? "cs" : "en" }
+  static var privacy: URL { legal("apps_privacy") }
+  static var terms: URL { legal("apps_license") }
+  static let help = site.appending(path: "help")
+  static let macDownload = site.appending(path: "download")
+  static let sourceLicense = URL(string: "https://github.com/janprasil/screenshot-note-ios/blob/main/LICENSE")!
+
+  private static func legal(_ type: String) -> URL {
+    site.appending(path: "legal/\(type)").appending(queryItems: [URLQueryItem(name: "lang", value: language)])
+  }
+}
+
+struct SettingsView: View {
+  @EnvironmentObject var model: AppModel
+
+  var body: some View {
+    List {
+      Section {
+        ForEach(model.pairedMacs) { mac in
+          NavigationLink { MacDetailView(macID: mac.macID) } label: {
+            HStack {
+              Text(mac.macName)
+              Spacer()
+              MacStatusText(mac: mac)
+            }
+          }
+        }
+        NavigationLink { FindMacView() } label: { Text("Přidat Mac").fontWeight(.semibold).foregroundStyle(Color.snAccent) }
+      } header: {
+        Text("Macy")
+      } footer: {
+        if model.pairedMacs.isEmpty { Text("Zatím žádný spárovaný Mac.") }
+      }
+      Section {
+        ShareLink(item: WebLinks.macDownload) {
+          SettingsRow(title: "Stáhnout appku pro Mac", symbol: "square.and.arrow.up")
+        }
+      } footer: {
+        Text("Pošli si odkaz do Macu, třeba přes AirDrop. Appka pro Mac je zdarma.")
+      }
+      Section("O aplikaci") {
+        if !model.demo {
+          Button { model.enterDemo() } label: { SettingsRow(title: "Vyzkoušet ukázku", symbol: nil) }
+        }
+        Link(destination: WebLinks.privacy) { SettingsRow(title: "Ochrana osobních údajů", symbol: "arrow.up.right") }
+        Link(destination: WebLinks.terms) { SettingsRow(title: "Podmínky použití", symbol: "arrow.up.right") }
+        Link(destination: WebLinks.sourceLicense) { SettingsRow(title: "Licence open source", symbol: "arrow.up.right") }
+        Link(destination: WebLinks.help) { SettingsRow(title: "Podpora a zpětná vazba", symbol: "arrow.up.right") }
+      }
+      Section {
+        Text("Screenshot Note pro iPhone \(Self.version)")
+          .font(.footnote).foregroundStyle(Color.snMuted)
+          .frame(maxWidth: .infinity)
+          .listRowBackground(Color.clear)
+      }
+    }
+    .navigationTitle("Nastavení")
+  }
+
+  static var version: String {
+    let info = Bundle.main.infoDictionary
+    let short = info?["CFBundleShortVersionString"] as? String ?? ""
+    let build = info?["CFBundleVersion"] as? String ?? ""
+    return build.isEmpty ? short : "\(short) (\(build))"
+  }
+}
+
+/// Řádek s textem a malou ikonou vpravo.
+struct SettingsRow: View {
+  var title: LocalizedStringKey
+  var symbol: String?
+
+  var body: some View {
+    HStack {
+      Text(title).foregroundStyle(Color.snText)
+      Spacer()
+      if let symbol { Image(systemName: symbol).font(.footnote.weight(.semibold)).foregroundStyle(Color.snMuted).accessibilityHidden(true) }
+    }
+  }
+}
+
+/// Stav Macu v seznamu: připojený, nablízku, nebo mimo dosah.
+struct MacStatusText: View {
+  @EnvironmentObject var model: AppModel
+  let mac: PairedMac
+
+  var body: some View {
+    let connected = mac.macID == model.activeMacID && model.connection == .connected
+    Text(connected ? "Připojeno" : isNearby ? "Nablízku" : "Mimo dosah")
+      .font(.subheadline)
+      .foregroundStyle(connected ? Color.snSuccess : Color.snMuted)
+  }
+
+  var isNearby: Bool { model.discovered.contains { $0.macID == mac.macID } }
+}
+
+struct MacDetailView: View {
+  @EnvironmentObject var model: AppModel
+  @Environment(\.dismiss) private var dismiss
+  let macID: UUID
+  @State private var confirmForget = false
+
+  var body: some View {
+    List {
+      if let mac {
+        Section {
+          LabeledContent("Název", value: mac.macName)
+          LabeledContent("Stav") { MacStatusText(mac: mac) }
+          if waiting > 0 {
+            LabeledContent("Dávky ve frontě", value: "\(waiting)")
+          }
+        }
+        Section {
+          if model.activeMacID == mac.macID {
+            Label("Tento Mac se používá", systemImage: "checkmark").foregroundStyle(Color.snMuted)
+          } else {
+            Button("Používat tento Mac") {
+              model.activeMacID = mac.macID
+              dismiss()
+            }
+          }
+        }
+        Section {
+          Button("Odebrat Mac", role: .destructive) { confirmForget = true }
+        } footer: {
+          Text("Na Macu odeber i tento iPhone v okně iPhony, ať se nemůže znovu připojit.")
+        }
+      }
+    }
+    .navigationTitle(mac?.macName ?? "Mac")
+    .confirmationDialog("Odebrat \(mac?.macName ?? "Mac")?", isPresented: $confirmForget, titleVisibility: .visible) {
+      Button("Odebrat", role: .destructive) {
+        if let mac { model.forget(mac) }
+        dismiss()
+      }
+      Button("Zrušit", role: .cancel) {}
+    } message: {
+      Text(waiting > 0
+           ? "iPhone zapomene klíč k tomuto Macu. Dávky ve frontě zůstanou a půjde je poslat do jiného Macu."
+           : "iPhone zapomene klíč k tomuto Macu. Pro další spojení bude potřeba nové párování.")
+    }
+  }
+
+  var mac: PairedMac? { model.pairedMacs.first { $0.macID == macID } }
+  var waiting: Int { model.queue.filter { $0.macID == macID && $0.status != .delivered }.count }
+}
