@@ -1,3 +1,4 @@
+import ActivityKit
 import ScreenshotNoteLink
 import SwiftUI
 
@@ -43,7 +44,11 @@ struct SettingsView: View {
       } header: {
         Text("Chování")
       } footer: {
-        Text("Na zamčené obrazovce a v Dynamic Islandu ukáže běžící nahrávání s tlačítkem Ukončit.")
+        if ActivityAuthorizationInfo().areActivitiesEnabled {
+          Text("Na zamčené obrazovce a v Dynamic Islandu ukáže běžící nahrávání s tlačítkem Ukončit.")
+        } else {
+          Text("Živé aktivity jsou pro Screenshot Note vypnuté v Nastavení iOS.")
+        }
       }
       Section {
         ShareLink(item: WebLinks.macDownload) {

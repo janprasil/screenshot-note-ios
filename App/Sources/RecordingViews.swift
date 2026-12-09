@@ -347,7 +347,7 @@ struct RecordingView: View {
           Text(model.recording?.targetTitle ?? "").font(.title2.bold())
         }
         Text(model.recording?.endedAt != nil
-             ? "Nahrávání jsi ukončil na zamčené obrazovce. Zkontroluj, co poslat do Macu; snímky pořízené potom se nezapočítají."
+             ? "Nahrávání jsi ukončil na zamčené obrazovce. Zkontroluj, co poslat do Macu. Když budeš pokračovat, započítají se i snímky pořízené mezitím."
              : "Teď přepni do své appky. Screenshot: boční tlačítko + zvýšení hlasitosti. Záznam obrazovky: Ovládací centrum. Tahle appka nemusí běžet.")
           .font(.subheadline).opacity(0.8)
           .padding(16).background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 14))

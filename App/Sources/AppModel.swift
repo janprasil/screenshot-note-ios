@@ -31,9 +31,12 @@ final class AppModel: ObservableObject {
   /// Pozvánky, se kterými už proběhl pokus o párování.
   @Published private(set) var usedInvites: Set<UUID> = []
   @Published private(set) var recording: RecordingState? = {
-    RecordingStore.migrate(from: FileStore.directory)
-    return RecordingStore.load()
+    // Ukázkové nahrávání ze starší verze nepatří do skutečné appky.
+    guard let stored = RecordingStore.load(), stored.macID != DemoData.mac.macID else { return nil }
+    return stored
   }()
+  /// Synchronizace Live Activity běží po jedné, jinak by vznikly dvě aktivity.
+  private var liveActivitySync: Task<Void, Never>?
   /// Live Activity při nahrávání; přepínač v Nastavení.
   @Published var liveActivityEnabled = LiveActivityController.enabled {
     didSet {
@@ -343,9 +346,9 @@ final class AppModel: ObservableObject {
     let start = max(startedAt, Date().addingTimeInterval(-Self.maxRewind))
     let state = RecordingState(startedAt: start, macID: mac.macID, target: target, targetTitle: title)
     recording = state
-    RecordingStore.save(recording)
-    // Ukázka nic neplánuje; o oprávnění se žádá až u prvního nahrávání.
+    // Ukázka nic neukládá ani neplánuje; o oprávnění se žádá až u prvního nahrávání.
     guard !demo else { return }
+    RecordingStore.save(recording)
     Task { await ReminderCenter.shared.schedule(for: state) { [weak self] in self?.recording == state } }
     syncLiveActivity()
   }
@@ -354,7 +357,8 @@ final class AppModel: ObservableObject {
     if let recording { ReminderCenter.shared.cancel(for: recording) }
     recording = nil
     recordingRoute = nil
-    RecordingStore.save(nil)
+    // Ukázka nesmaže skutečné nahrávání.
+    if !demo { RecordingStore.save(nil) }
     syncLiveActivity()
   }
 
@@ -363,22 +367,28 @@ final class AppModel: ObservableObject {
     guard var state = recording, state.endedAt != nil else { return }
     state.endedAt = nil
     recording = state
-    RecordingStore.save(state)
     guard !demo else { return }
+    RecordingStore.save(state)
     Task { await ReminderCenter.shared.schedule(for: state) { [weak self] in self?.recording == state } }
     syncLiveActivity()
   }
 
   /// Stav ze sdíleného souboru; mohla ho změnit akce z Live Activity.
   func reloadRecording() {
+    guard !demo else { return }
     let stored = RecordingStore.load()
     if stored != recording { recording = stored }
   }
 
   /// Live Activity podle stavu nahrávání; v ukázce žádná.
   func syncLiveActivity() {
-    let state = demo ? nil : recording
-    Task { await LiveActivityController.sync(state) }
+    let previous = liveActivitySync
+    liveActivitySync = Task { [weak self] in
+      await previous?.value
+      // Stav se čte až při běhu, ne při volání.
+      guard let self else { return }
+      await LiveActivityController.sync(self.demo ? nil : self.recording)
+    }
   }
 
   /// Připomínka nebo Live Activity otevře nahrávání, u ukončeného nebo Dokončit rovnou kontrolu.

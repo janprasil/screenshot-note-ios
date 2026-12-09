@@ -40,7 +40,7 @@ struct RecordingLiveActivity: Widget {
       } compactLeading: {
         StatusDot(ended: context.state.endedAt != nil)
       } compactTrailing: {
-        Elapsed(state: context.state).monospacedDigit().frame(maxWidth: 52)
+        Elapsed(state: context.state).monospacedDigit().frame(width: 64)
       } minimal: {
         StatusDot(ended: context.state.endedAt != nil)
       }
@@ -79,7 +79,9 @@ struct Elapsed: View {
 
   var body: some View {
     if let ended = state.endedAt {
-      Text(Duration.seconds(max(0, ended.timeIntervalSince(state.startedAt))).formatted(.time(pattern: .hourMinuteSecond)))
+      // Stejný formát jako běžící časovač: m:ss, od hodiny h:mm:ss.
+      let s = max(0, Int(ended.timeIntervalSince(state.startedAt)))
+      Text(s >= 3600 ? String(format: "%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60) : String(format: "%d:%02d", s / 60, s % 60))
     } else {
       Text(state.startedAt, style: .timer).multilineTextAlignment(.trailing)
     }
