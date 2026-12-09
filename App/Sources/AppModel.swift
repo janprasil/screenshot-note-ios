@@ -422,6 +422,27 @@ final class AppModel: ObservableObject {
 
   enum ExportError: Error { case noFullAccess, failed }
 
+  /// Mac, se kterým je telefon teď spojený.
+  var connectedMac: PairedMac? { connection == .connected ? activeMac : nil }
+
+  /// Smaže dávku z fronty; odesílanou nejde. Rozpracované části na Macu po týdnu zmizí samy.
+  func removeQueued(_ id: UUID) {
+    queue.removeAll { $0.id == id && $0.status != .sending }
+    saveQueue()
+  }
+
+  /// Nový cíl dávky: jiná relace, jiný Mac nebo jen nový pokus. Dávka se zařadí znovu.
+  func retarget(_ id: UUID, macID: UUID, target: SessionRef, title: String) {
+    guard let i = queue.firstIndex(where: { $0.id == id }), queue[i].status != .sending, queue[i].status != .delivered else { return }
+    queue[i].macID = macID
+    queue[i].target = target
+    queue[i].targetTitle = title
+    queue[i].status = .waiting
+    queue[i].result = nil
+    saveQueue()
+    Task { await flushQueue() }
+  }
+
   func clearDelivered() {
     queue.removeAll { $0.status == .delivered }
     saveQueue()
