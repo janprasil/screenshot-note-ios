@@ -206,7 +206,8 @@ struct PairingView: View {
       }
       do {
         let mac = try await model.pair(with: invite)
-        paired = mac.macName
+        // Sheet mezitím zavřený: onDisappear už proběhl, onboarding dokončí tady.
+        if Task.isCancelled { model.onboarded = true } else { paired = mac.macName }
       } catch PhoneLinkError.rejected(let code) {
         error = message(for: code)
       } catch PhoneLinkError.outdated(let outdated) {

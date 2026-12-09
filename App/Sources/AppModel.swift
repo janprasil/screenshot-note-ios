@@ -37,6 +37,9 @@ final class AppModel: ObservableObject {
   @Published var rootID = UUID()
   /// Odstup dalšího pokusu o připojení po selhání.
   private var retryDelay: TimeInterval = 1
+  /// Zbývající automatické pokusy; doplní se novým párováním, změnou v síti nebo spojením.
+  private var retriesLeft = AppModel.maxRetries
+  private static let maxRetries = 6
 
   func popToRoot() { rootID = UUID() }
 
@@ -80,11 +83,13 @@ final class AppModel: ObservableObject {
 
   private func discoveredChanged(_ macs: [DiscoveredMac]) {
     discovered = macs
+    resetRetries()
     if session == nil { Task { await connectIfPossible() } }
   }
 
   private func dropSession() {
     generation += 1
+    resetRetries()
     session?.close()
     session = nil
     connecting = false
@@ -115,7 +120,7 @@ final class AppModel: ObservableObject {
       connecting = false
       session = s
       connection = .connected
-      retryDelay = 1
+      resetRetries()
       s.onClosed { [weak self] _ in
         Task { @MainActor in self?.sessionClosed(gen) }
       }
@@ -140,13 +145,32 @@ final class AppModel: ObservableObject {
       connecting = false
       session?.close()
       session = nil
+      // Mac nezná klíč tohoto iPhonu (odebral ho); opakování nepomůže.
+      if Self.isRefused(error) {
+        connection = .unavailable("Mac tento iPhone odebral")
+        return
+      }
       connection = .unavailable("Screenshot Note na Macu neběží")
       scheduleRetry(gen)
     }
   }
 
+  private func resetRetries() {
+    retryDelay = 1
+    retriesLeft = Self.maxRetries
+  }
+
+  /// Odmítnutý TLS handshake nebo důkaz znamená, že Mac iPhone nezná.
+  private static func isRefused(_ error: Error) -> Bool {
+    if case PhoneLinkError.rejected(.badProof) = error { return true }
+    if let nw = error as? NWError, case .tls = nw { return true }
+    return false
+  }
+
   /// Další pokus o připojení s rostoucím odstupem; Mac třeba právě restartuje listener.
   private func scheduleRetry(_ gen: Int) {
+    guard retriesLeft > 0 else { return }
+    retriesLeft -= 1
     let delay = retryDelay
     retryDelay = min(retryDelay * 2, 30)
     Task {
@@ -200,6 +224,7 @@ final class AppModel: ObservableObject {
     PairedMacStore.save(pairedMacs)
     if activeMacID == mac.macID { dropSession() } else { activeMacID = mac.macID }
     // Párování je hotové hned; Mac po něm restartuje listener, připojení doběhne na pozadí.
+    resetRetries()
     Task { await connectIfPossible() }
     return mac
   }
