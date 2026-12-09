@@ -7,7 +7,7 @@
       "localizations" : {
         "cs" : {
           "stringUnit" : {
-            "state" : "new",
+            "state" : "translated",
             "value" : "Screenshot Note"
           }
         },
@@ -25,7 +25,7 @@
       "localizations" : {
         "cs" : {
           "stringUnit" : {
-            "state" : "new",
+            "state" : "translated",
             "value" : "Screenshot Note"
           }
         },
@@ -43,7 +43,7 @@
       "localizations" : {
         "cs" : {
           "stringUnit" : {
-            "state" : "new",
+            "state" : "translated",
             "value" : "Fotoaparát načte párovací QR kód z Macu."
           }
         },
@@ -61,7 +61,7 @@
       "localizations" : {
         "cs" : {
           "stringUnit" : {
-            "state" : "new",
+            "state" : "translated",
             "value" : "Screenshot Note hledá v okolí tvůj Mac a posílá mu snímky napřímo, bez internetu."
           }
         },
@@ -79,7 +79,7 @@
       "localizations" : {
         "cs" : {
           "stringUnit" : {
-            "state" : "new",
+            "state" : "translated",
             "value" : "Po ukončení nahrávání vybereme z Fotek screenshoty a záznamy obrazovky z té doby a pošleme je do tvého Macu."
           }
         },

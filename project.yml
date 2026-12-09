@@ -60,6 +60,8 @@ targets:
         CFBundleDisplayName: Screenshot Note
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleDevelopmentRegion: cs
+        CFBundleLocalizations: [cs, en]
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
     entitlements:

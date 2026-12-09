@@ -191,25 +191,25 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld už na Macu byla"
+                  "value" : "%lld položka už na Macu byla"
                 }
               },
               "few" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld už na Macu byly"
+                  "value" : "%lld položky už na Macu byly"
                 }
               },
               "many" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld už na Macu bylo"
+                  "value" : "%lld položek už na Macu bylo"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld už na Macu bylo"
+                  "value" : "%lld položek už na Macu bylo"
                 }
               }
             }
@@ -497,7 +497,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Into session"
+            "value" : "Session"
           }
         }
       }
@@ -507,7 +507,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Into %@. Finish it or keep going."
+            "value" : "Session %@. Finish it or keep going."
           }
         }
       }
@@ -817,7 +817,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The Mac didn't take Finish. Check the connection and try again."
+            "value" : "The Mac didn't receive Finish. Check the connection and try again."
           }
         }
       }
@@ -1436,7 +1436,7 @@
       "localizations" : {
         "cs" : {
           "stringUnit" : {
-            "state" : "new",
+            "state" : "translated",
             "value" : "Poslat %1$lld z %2$lld do Macu"
           }
         },
@@ -1453,7 +1453,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Send to Mac %@"
+            "value" : "Send to %@"
           }
         }
       }
@@ -2068,7 +2068,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Already includes %@."
+            "value" : "This already includes %@."
           }
         }
       }
@@ -2083,18 +2083,18 @@
         }
       }
     },
-    "Ve frontě čeká %@ z %lld nahrávání" : {
+    "Ve frontě: %@ z %lld nahrávání" : {
       "localizations" : {
         "cs" : {
           "stringUnit" : {
-            "state" : "new",
-            "value" : "Ve frontě čeká %1$@ z %2$lld nahrávání"
+            "state" : "translated",
+            "value" : "Ve frontě: %1$@ z %2$lld nahrávání"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ waiting from %#@recordings@"
+            "value" : "Queued: %1$@ from %#@recordings@"
           },
           "substitutions" : {
             "recordings" : {
@@ -2157,6 +2157,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pick a display and press the shutter. The Mac takes the shot."
+          }
+        }
+      }
+    },
+    "Vyber relaci" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose a session"
           }
         }
       }

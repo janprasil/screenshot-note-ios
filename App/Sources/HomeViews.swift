@@ -118,7 +118,7 @@ struct QueueSummary: View {
   var body: some View {
     let waiting = model.queue.filter { $0.status != .delivered }
     NavigationLink { QueueView() } label: {
-      Label(waiting.isEmpty ? "Fronta je prázdná. Vše je odeslané do Macu." : "Ve frontě čeká \(String(localized: "\(waiting.reduce(0) { $0 + $1.assetIDs.count }) položek")) z \(waiting.count) nahrávání",
+      Label(waiting.isEmpty ? "Fronta je prázdná. Vše je odeslané do Macu." : "Ve frontě: \(String(localized: "\(waiting.reduce(0) { $0 + $1.assetIDs.count }) položek")) z \(waiting.count) nahrávání",
             systemImage: waiting.isEmpty ? "checkmark.circle" : "clock")
         .font(.subheadline).foregroundStyle(waiting.isEmpty ? Color.snMuted : Color.snWarning)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -154,7 +154,7 @@ struct RemoteView: View {
           Image(systemName: "folder").foregroundStyle(Color.snAccent)
           VStack(alignment: .leading) {
             Text("Do relace").font(.caption).foregroundStyle(Color.snMuted)
-            Text(targetTitle.isEmpty ? "Vyber relaci" : targetTitle).font(.headline)
+            (targetTitle.isEmpty ? Text("Vyber relaci") : Text(verbatim: targetTitle)).font(.headline)
           }
           Spacer()
           NavigationLink("Změnit") {
