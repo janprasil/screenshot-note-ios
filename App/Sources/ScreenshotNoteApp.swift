@@ -5,6 +5,7 @@ import SwiftUI
 struct ScreenshotNoteApp: App {
   @StateObject private var model = AppModel()
   @State private var invite: PairingInvite?
+  @Environment(\.scenePhase) private var scenePhase
 
   var body: some Scene {
     WindowGroup {
@@ -33,6 +34,9 @@ struct ScreenshotNoteApp: App {
         // Spuštění s -SNDemo otevře ukázku, hodí se pro screenshoty do App Store.
         if ProcessInfo.processInfo.arguments.contains("-SNDemo") { model.enterDemo() }
         if model.onboarded && !model.demo { model.startBrowsing() }
+      }
+      .onChange(of: scenePhase) { _, phase in
+        if phase == .active { Task { await model.becameActive() } } else { model.becameInactive() }
       }
     }
   }

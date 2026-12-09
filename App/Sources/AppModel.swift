@@ -40,6 +40,8 @@ final class AppModel: ObservableObject {
   /// Zbývající automatické pokusy; doplní se novým párováním, změnou v síti nebo spojením.
   private var retriesLeft = AppModel.maxRetries
   private static let maxRetries = 6
+  /// Appka je v popředí; dokud je, pokusy o připojení nekončí.
+  private var isActive = true
   /// Selhání TLS za sebou; jedno může být jen ořezané spojení.
   private var tlsFailures = 0
 
@@ -162,6 +164,32 @@ final class AppModel: ObservableObject {
     }
   }
 
+  /// Návrat do appky: Bonjour mohl zastarat, hledání a připojení začnou znovu.
+  func becameActive() async {
+    isActive = true
+    guard !demo, onboarded else { return }
+    resetRetries()
+    if session == nil {
+      browser?.cancel()
+      browser = nil
+      startBrowsing()
+      await connectIfPossible()
+    } else {
+      await refreshLibrary()
+    }
+  }
+
+  func becameInactive() { isActive = false }
+
+  /// Jen seznam displejů; obrazovka Vyfotit Mac ho obnovuje průběžně.
+  func refreshDisplays() async {
+    if demo { displays = DemoData.displays; return }
+    guard let session else { return }
+    let gen = generation
+    guard let d = try? await session.displays(), gen == generation else { return }
+    displays = d
+  }
+
   private func resetRetries() {
     retryDelay = 1
     retriesLeft = Self.maxRetries
@@ -183,8 +211,9 @@ final class AppModel: ObservableObject {
 
   /// Další pokus o připojení s rostoucím odstupem; Mac třeba právě restartuje listener.
   private func scheduleRetry(_ gen: Int) {
-    guard retriesLeft > 0 else { return }
-    retriesLeft -= 1
+    // Po vyčerpání pokusů zkouší dál po 30 s, dokud je appka v popředí.
+    guard retriesLeft > 0 || isActive else { return }
+    retriesLeft = max(retriesLeft - 1, 0)
     let delay = retryDelay
     retryDelay = min(retryDelay * 2, 30)
     Task {

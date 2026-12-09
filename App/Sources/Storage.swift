@@ -52,6 +52,24 @@ struct QueuedBatch: Codable, Identifiable, Equatable {
 }
 
 /// Malé JSON soubory v Application Support.
+/// Rozpracovaná série vzdálených snímků; přežije ukončení appky.
+struct RemoteSeriesState: Codable {
+  var seriesID: UUID
+  var target: SessionRef
+  var title: String
+  var shots: Int
+  var thumbs: [Data]
+  var updatedAt: Date
+  /// Mac drží sérii 30 min bez snímku, pak ji uloží sám; starší stav nemá smysl obnovovat.
+  static let lifetime: TimeInterval = 25 * 60
+  static let file = "remote-series.json"
+
+  static func load(now: Date = Date()) -> RemoteSeriesState? {
+    guard let s = FileStore.load(file, as: RemoteSeriesState.self), now.timeIntervalSince(s.updatedAt) < lifetime else { return nil }
+    return s
+  }
+}
+
 enum FileStore {
   static var directory: URL {
     let url = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
