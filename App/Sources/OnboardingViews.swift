@@ -69,6 +69,7 @@ struct FindMacView: View {
   @State private var scanning = false
   @State private var pasted = ""
   @State private var invite: PairingInvite?
+  @Environment(\.dismiss) private var dismissFind
   /// Kód z Macu jiné verze: kterou appku aktualizovat.
   @State private var notice: String?
 
@@ -127,7 +128,8 @@ struct FindMacView: View {
       .padding(.top, 8)
     }
     .screen()
-    .sheet(item: $invite) { PairingView(invite: $0) }
+    // Po spárování se vrátí tam, odkud přidávání Macu začalo.
+    .sheet(item: $invite) { PairingView(invite: $0, onDone: { dismissFind() }) }
   }
 }
 
@@ -161,10 +163,20 @@ struct PairingView: View {
   @EnvironmentObject var model: AppModel
   @Environment(\.dismiss) private var dismiss
   let invite: PairingInvite
+  var onDone: () -> Void = {}
   @State private var error: String?
+  /// Název spárovaného Macu po úspěchu.
+  @State private var paired: String?
 
   var body: some View {
     VStack(spacing: 18) {
+      if let paired {
+        Image(systemName: "checkmark.circle.fill").font(.system(size: 44)).foregroundStyle(Color.snAccent)
+        Text("Spárováno s \(paired)").font(.title2.bold()).multilineTextAlignment(.center)
+        Text("iPhone se k Macu připojí sám, když jsou poblíž.")
+          .multilineTextAlignment(.center).foregroundStyle(Color.snMuted)
+        Button("Hotovo") { dismiss() }.buttonStyle(.borderedProminent)
+      } else {
       Text("Párování s \(invite.macName)").font(.title2.bold())
       if let code = model.pairingCode {
         Text("Zkontroluj, že Mac ukazuje stejný kód, a potvrď párování na Macu.")
@@ -176,6 +188,7 @@ struct PairingView: View {
         ProgressView("Hledám Mac…")
       }
       Button("Zrušit") { dismiss() }
+      }
     }
     .padding(24)
     .presentationDetents([.medium])
@@ -183,6 +196,8 @@ struct PairingView: View {
     .alert(model.versionNotice ?? "", isPresented: Binding(get: { model.versionNotice != nil }, set: { if !$0 { model.versionNotice = nil } })) {
       Button("OK", role: .cancel) {}
     }
+    // Úspěch platí i při zavření tažením; onboarding končí až po zavření, jinak by kořen appky sheet zrušil.
+    .onDisappear { if paired != nil { model.onboarded = true; onDone() } }
     .task {
       // Stejná pozvánka podruhé: párování už proběhlo, nebo kód neplatí.
       guard !model.usedInvites.contains(invite.inviteID) else {
@@ -190,9 +205,9 @@ struct PairingView: View {
         return
       }
       do {
-        try await model.pair(with: invite)
-        model.onboarded = true
-        dismiss()
+        let mac = try await model.pair(with: invite)
+        // Sheet mezitím zavřený: onDisappear už proběhl, onboarding dokončí tady.
+        if Task.isCancelled { model.onboarded = true } else { paired = mac.macName }
       } catch PhoneLinkError.rejected(let code) {
         error = message(for: code)
       } catch PhoneLinkError.outdated(let outdated) {

@@ -54,7 +54,7 @@ struct MacStatusCard: View {
         }
         Spacer()
         if !model.demo, case .unavailable = model.connection {
-          Button("Zkusit znovu") { Task { await model.connectIfPossible() } }.font(.subheadline.weight(.semibold))
+          Button("Zkusit znovu") { Task { await model.retryConnect() } }.font(.subheadline.weight(.semibold))
         }
       }
     }
