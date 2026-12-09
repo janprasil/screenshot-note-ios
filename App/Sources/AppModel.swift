@@ -40,6 +40,8 @@ final class AppModel: ObservableObject {
   /// Zbývající automatické pokusy; doplní se novým párováním, změnou v síti nebo spojením.
   private var retriesLeft = AppModel.maxRetries
   private static let maxRetries = 6
+  /// Selhání TLS za sebou; jedno může být jen ořezané spojení.
+  private var tlsFailures = 0
 
   func popToRoot() { rootID = UUID() }
 
@@ -145,10 +147,15 @@ final class AppModel: ObservableObject {
       connecting = false
       session?.close()
       session = nil
-      // Mac nezná klíč tohoto iPhonu (odebral ho); opakování nepomůže.
+      // Mac nezná klíč tohoto iPhonu (odebral ho); po druhém odmítnutí už opakování nepomůže.
       if Self.isRefused(error) {
-        connection = .unavailable("Mac tento iPhone odebral")
-        return
+        tlsFailures += 1
+        if tlsFailures >= 2 {
+          connection = .unavailable("Mac tento iPhone odebral")
+          return
+        }
+      } else {
+        tlsFailures = 0
       }
       connection = .unavailable("Screenshot Note na Macu neběží")
       scheduleRetry(gen)
@@ -158,6 +165,13 @@ final class AppModel: ObservableObject {
   private func resetRetries() {
     retryDelay = 1
     retriesLeft = Self.maxRetries
+    tlsFailures = 0
+  }
+
+  /// Ruční pokus obnoví i automatické opakování.
+  func retryConnect() async {
+    resetRetries()
+    await connectIfPossible()
   }
 
   /// Odmítnutý TLS handshake nebo důkaz znamená, že Mac iPhone nezná.
