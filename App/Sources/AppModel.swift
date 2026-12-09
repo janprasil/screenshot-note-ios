@@ -34,7 +34,8 @@ final class AppModel: ObservableObject {
 
   /// Ukázkové nahrávání ze starší verze nepatří do skutečné appky.
   private static func storedRecording() -> RecordingState? {
-    guard let stored = RecordingStore.load(), stored.macID != DemoData.mac.macID else { return nil }
+    guard let stored = RecordingStore.load() else { return nil }
+    if stored.macID == DemoData.mac.macID { RecordingStore.save(nil); return nil }
     return stored
   }
   /// Synchronizace Live Activity běží po jedné, jinak by vznikly dvě aktivity.
