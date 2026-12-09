@@ -24,7 +24,7 @@ Podklady pro záznam appky a TestFlight (ios #13). Texty jsou návrh, před odes
 - **Název:** Screenshot Note
 - **Podtitul (30):** Screenshoty z iPhonu do Macu
 - **Propagační text (170):** Nahrávej testování svojí appky a na konci pošli screenshoty i záznamy obrazovky do jedné relace na Macu. Bez účtu, bez cloudu v telefonu.
-- **Klíčová slova (100):** screenshot,záznam obrazovky,testování,QA,bug report,Mac,relace,anotace,spoušť,vývojář
+- **Klíčová slova (100):** snímek obrazovky,záznam obrazovky,testování,QA,bug report,Mac,relace,anotace,spoušť,vývojář
 - **Popis:**
 
   Screenshot Note pro iPhone je společník aplikace Screenshot Note na Macu.
@@ -33,7 +33,7 @@ Podklady pro záznam appky a TestFlight (ios #13). Texty jsou návrh, před odes
   Zapni nahrávání a testuj svou appku. Screenshoty a záznamy obrazovky děláš jako obvykle. Na konci appka najde ve Fotkách všechno z doby nahrávání, ty odškrtneš, co do relace nepatří, a zbytek pošle do Macu. Zapomněl jsi nahrávání zapnout? Otoč minutku zpátky až o hodinu.
 
   SPOUŠŤ PRO MAC
-  Vyber displej Macu a zmáčkni spoušť na telefonu. Snímek pořídí Mac a přidá ho do relace, i s časovačem.
+  Vyber displej Macu a zmáčkni spoušť na telefonu. Snímek pořídí Mac a připraví ho do relace ke kontrole. Umí i časovač.
 
   NA ZAMČENÉ OBRAZOVCE
   Běžící nahrávání vidíš v Live Activity a Dynamic Islandu, ukončíš ho jedním klepnutím. Po dvou hodinách ti appka připomene, že nahrávání pořád běží.
@@ -48,7 +48,7 @@ Podklady pro záznam appky a TestFlight (ios #13). Texty jsou návrh, před odes
 - **Name:** Screenshot Note
 - **Subtitle (30):** iPhone screenshots to your Mac
 - **Promotional text (170):** Record your app testing and send the screenshots and screen recordings into one session on your Mac. No account, no cloud on the phone.
-- **Keywords (100):** screenshot,screen recording,testing,QA,bug report,Mac,session,annotate,shutter,developer
+- **Keywords (100):** capture,screen recording,testing,QA,bug report,Mac,session,annotate,shutter,developer
 - **Description:**
 
   Screenshot Note for iPhone is the companion to Screenshot Note on the Mac.
@@ -57,7 +57,7 @@ Podklady pro záznam appky a TestFlight (ios #13). Texty jsou návrh, před odes
   Start recording and test your app. Take screenshots and screen recordings as usual. When you stop, the app finds everything from that time in Photos, you uncheck what doesn't belong, and the rest goes to your Mac. Forgot to start recording? Turn the dial back up to an hour.
 
   SHUTTER FOR YOUR MAC
-  Pick a Mac display and press the shutter on your phone. The Mac takes the shot and adds it to the session, with a timer if you like.
+  Pick a Mac display and press the shutter on your phone. The Mac takes the shot and queues it for the session, ready for your review. A timer is available too.
 
   ON THE LOCK SCREEN
   See the running recording in a Live Activity and the Dynamic Island, and stop it with one tap. After two hours the app reminds you that recording is still on.
@@ -76,7 +76,7 @@ domů, spoušť, výběr relace, minutka, nastavení. Ukázka běží s `-SNDemo
 
 > Screenshot Note for iPhone is a companion to the free Screenshot Note app for macOS (https://screenshotnote.com/download). It works only with a Mac paired over the local network, so the review device needs no account.
 >
-> To review without a Mac: open the app, tap "Continue", then "Allow and search" (iOS asks for Local Network access; either answer works), and on the "Pair with a Mac" screen tap "Try the demo without a Mac". The demo shows a sample Mac with two displays and sample sessions; you can try the shutter, recording into a session with the rewind dial, and Settings. Nothing is sent in demo mode. A paired user can also start the demo from Settings › About › "Try the demo".
+> To review without a Mac: open the app, tap "Continue", then "Allow and search" (iOS asks for Local Network access, and the pairing screen may ask for the Camera; either answer works), and on the "Pair with a Mac" screen tap "Try the demo without a Mac". The demo shows a sample Mac with two displays and sample sessions; you can try the shutter, recording into a session with the rewind dial, and Settings. Nothing is sent in demo mode. A paired user can also start the demo from Settings › About › "Try the demo".
 >
 > Permissions: Photos (full access) to find screenshots and screen recordings taken during a recording; Local Network and Bonjour (_snlink._tcp) to find the paired Mac; Camera only to scan the pairing QR code; Notifications for a local reminder after two hours of recording. The app has no server and collects no data.
 

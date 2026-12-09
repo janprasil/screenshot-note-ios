@@ -2,6 +2,7 @@
 # Pořídí screenshoty ukázky do App Store, česky i anglicky.
 # Použití: scripts/app-store-screenshots.sh [simulátor] (výchozí iPhone 17 Pro Max, 6,9").
 set -eu
+cd "$(dirname "$0")/.."
 SIM="${1:-iPhone 17 Pro Max}"
 OUT="${OUT:-build/app-store-screenshots}"
 BUNDLE=cz.janprasil.screenshotnote.ios
@@ -18,6 +19,7 @@ xcrun simctl boot "$UDID" 2>/dev/null || true
 xcrun simctl bootstatus "$UDID" -b >/dev/null
 # Čistý stavový řádek jako na webu Applu.
 xcrun simctl status_bar "$UDID" override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3
+trap 'xcrun simctl status_bar "$UDID" clear' EXIT
 xcrun simctl install "$UDID" "$APP"
 
 shoot() { # jazyk, locale, název, argumenty
@@ -25,7 +27,7 @@ shoot() { # jazyk, locale, název, argumenty
   shift 3
   xcrun simctl terminate "$UDID" "$BUNDLE" 2>/dev/null || true
   xcrun simctl launch "$UDID" "$BUNDLE" -AppleLanguages "($lang)" -AppleLocale "$locale" "$@" >/dev/null
-  sleep 3
+  sleep "${SLEEP:-4}"
   mkdir -p "$OUT/$lang"
   xcrun simctl io "$UDID" screenshot "$OUT/$lang/$name.png" >/dev/null
 }
@@ -38,5 +40,4 @@ for lang in cs en; do
   shoot "$lang" "$locale" 4-dial -SNPreviewStart
   shoot "$lang" "$locale" 5-settings -SNDemo -SNScreen settings
 done
-xcrun simctl status_bar "$UDID" clear
 echo "Screenshoty: $OUT"

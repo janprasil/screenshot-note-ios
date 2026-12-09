@@ -60,7 +60,7 @@ struct HomeView: View {
 
   /// Jen poprvé, po návratu zpět už ne.
   func takeShot() {
-    guard model.demo, !shotTaken else { return }
+    guard model.demo, !shotTaken, route == nil else { return }
     shotTaken = true
     shot = DemoScreen.requested
   }
