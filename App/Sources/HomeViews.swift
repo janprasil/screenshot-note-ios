@@ -121,6 +121,8 @@ struct RemoteView: View {
   @State private var shots = 0
   /// Náhledy posledních snímků série, nejnovější poslední.
   @State private var thumbs: [UIImage] = []
+  /// Stejné náhledy jako data, ukládají se se sérií.
+  @State private var thumbData: [Data] = []
   @State private var cooling = false
   @State private var message: String?
   @State private var finished = false
@@ -143,7 +145,7 @@ struct RemoteView: View {
           Spacer()
           NavigationLink("Změnit") {
             SessionPicker { ref, title in
-              target = ref; targetTitle = title; seriesID = UUID(); shots = 0; thumbs = []
+              target = ref; targetTitle = title; resetSeries()
               finished = false; targetLost = false; message = nil
             }
           }
@@ -194,7 +196,7 @@ struct RemoteView: View {
         .accessibilityElement(children: .combine)
       }
       if finished {
-        Text("Relace je otevřená na Macu.").font(.subheadline).foregroundStyle(Color.snSuccess).frame(maxWidth: .infinity)
+        Text("Série je na Macu uložená v relaci.").font(.subheadline).foregroundStyle(Color.snSuccess).frame(maxWidth: .infinity)
       }
       Button("Dokončit a ukázat na Macu") {
         // ID se zachytí teď; Task by jinak přečetl už nové ID série.
@@ -206,7 +208,7 @@ struct RemoteView: View {
           if await model.finishSeries(done) {
             // Mezitím vybraná jiná relace už má vlastní sérii.
             guard seriesID == done else { return }
-            seriesID = UUID(); shots = 0; thumbs = []; finished = true
+            resetSeries(); finished = true
           } else {
             // Série zůstává; Dokončit jde zkusit znovu.
             message = "Mac Dokončit nepřevzal. Zkontroluj spojení a zkus to znovu."
@@ -233,8 +235,26 @@ struct RemoteView: View {
       }
       .accessibilityLabel(delay == 0 ? "Časovač vypnutý" : "Časovač \(delay) sekund")
     }
+    // Displej připojený později se objeví; seznam se obnovuje, dokud je obrazovka otevřená.
+    .task {
+      while !Task.isCancelled {
+        // Mac kvůli náhledům fotí každý displej; během snímku se neobnovuje.
+        if !cooling && !finishing { await model.refreshDisplays() }
+        try? await Task.sleep(nanoseconds: 30_000_000_000)
+      }
+    }
+    .onChange(of: model.displays) { _, displays in
+      // Prázdný seznam při výpadku spojení výběr nemaže.
+      guard !displays.isEmpty else { return }
+      if displayID == nil || !displays.contains(where: { $0.id == displayID }) { displayID = displays.first?.id }
+    }
     .onAppear {
       displayID = displayID ?? model.displays.first?.id
+      // Série rozpracovaná před ukončením appky pokračuje.
+      if shots == 0, !model.demo, let saved = RemoteSeriesState.load(macID: model.activeMacID) {
+        seriesID = saved.seriesID; target = saved.target; targetTitle = saved.title; shots = saved.shots
+        thumbData = saved.thumbs; thumbs = saved.thumbs.compactMap(UIImage.init(data:))
+      }
       if target == nil, let open = model.library.sessions.first(where: \.isOpenOnMac) ?? model.library.sessions.first {
         target = .existing(id: open.id)
         targetTitle = open.title
@@ -267,9 +287,12 @@ struct RemoteView: View {
             // Pořadí drží Mac; iPhone ho jen ukazuje.
             shots = max(shots + 1, result.indexInSeries)
             // Dekóduje se jednou, ne při každém vykreslení.
-            if let data = result.thumbnail, let image = UIImage(data: data) { thumbs = Array((thumbs + [image]).suffix(4)) }
+            if let data = result.thumbnail, let image = UIImage(data: data) {
+              thumbs = Array((thumbs + [image]).suffix(4)); thumbData = Array((thumbData + [data]).suffix(4))
+            }
             message = nil
             finished = false
+            saveSeries()
           }
         }
       } catch {
@@ -278,6 +301,17 @@ struct RemoteView: View {
       await cooldown
       cooling = false
     }
+  }
+
+  func resetSeries() {
+    seriesID = UUID(); shots = 0; thumbs = []; thumbData = []
+    // Ukázka nesmaže skutečnou rozpracovanou sérii.
+    if !model.demo { FileStore.save(Optional<RemoteSeriesState>.none, as: RemoteSeriesState.file) }
+  }
+
+  func saveSeries() {
+    guard !model.demo, let target, let macID = model.activeMacID else { return }
+    FileStore.save(RemoteSeriesState(seriesID: seriesID, macID: macID, target: target, title: targetTitle, shots: shots, thumbs: thumbData, updatedAt: Date()), as: RemoteSeriesState.file)
   }
 
   func text(for failure: CaptureFailure) -> String {
