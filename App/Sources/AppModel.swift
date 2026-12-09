@@ -172,6 +172,8 @@ final class AppModel: ObservableObject {
     if session == nil {
       browser?.cancel()
       browser = nil
+      // Starý výsledek může ukazovat na mrtvý endpoint; připojí se až nový nález.
+      discovered = []
       startBrowsing()
       await connectIfPossible()
     } else {
@@ -180,6 +182,9 @@ final class AppModel: ObservableObject {
   }
 
   func becameInactive() { isActive = false }
+
+  /// Krátké přerušení: pokusy o připojení zase poběží bez omezení.
+  func becameActiveQuietly() { isActive = true }
 
   /// Jen seznam displejů; obrazovka Vyfotit Mac ho obnovuje průběžně.
   func refreshDisplays() async {
@@ -276,6 +281,10 @@ final class AppModel: ObservableObject {
     pairedMacs.removeAll { $0.macID == mac.macID }
     PairedMacStore.save(pairedMacs)
     if activeMacID == mac.macID { activeMacID = pairedMacs.first?.macID }
+    // Rozpracovaná série odebraného Macu už nemá kam jít.
+    if FileStore.load(RemoteSeriesState.file, as: RemoteSeriesState.self)?.macID == mac.macID {
+      FileStore.save(Optional<RemoteSeriesState>.none, as: RemoteSeriesState.file)
+    }
   }
 
   // MARK: Vzdálená spoušť

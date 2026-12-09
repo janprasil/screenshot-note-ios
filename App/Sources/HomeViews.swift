@@ -238,8 +238,9 @@ struct RemoteView: View {
     // Displej připojený později se objeví; seznam se obnovuje, dokud je obrazovka otevřená.
     .task {
       while !Task.isCancelled {
-        await model.refreshDisplays()
-        try? await Task.sleep(nanoseconds: 10_000_000_000)
+        // Mac kvůli náhledům fotí každý displej; během snímku se neobnovuje.
+        if !cooling && !finishing { await model.refreshDisplays() }
+        try? await Task.sleep(nanoseconds: 30_000_000_000)
       }
     }
     .onChange(of: model.displays) { _, displays in
@@ -250,7 +251,7 @@ struct RemoteView: View {
     .onAppear {
       displayID = displayID ?? model.displays.first?.id
       // Série rozpracovaná před ukončením appky pokračuje.
-      if shots == 0, !model.demo, let saved = RemoteSeriesState.load() {
+      if shots == 0, !model.demo, let saved = RemoteSeriesState.load(macID: model.activeMacID) {
         seriesID = saved.seriesID; target = saved.target; targetTitle = saved.title; shots = saved.shots
         thumbData = saved.thumbs; thumbs = saved.thumbs.compactMap(UIImage.init(data:))
       }
@@ -304,12 +305,13 @@ struct RemoteView: View {
 
   func resetSeries() {
     seriesID = UUID(); shots = 0; thumbs = []; thumbData = []
-    FileStore.save(Optional<RemoteSeriesState>.none, as: RemoteSeriesState.file)
+    // Ukázka nesmaže skutečnou rozpracovanou sérii.
+    if !model.demo { FileStore.save(Optional<RemoteSeriesState>.none, as: RemoteSeriesState.file) }
   }
 
   func saveSeries() {
-    guard !model.demo, let target else { return }
-    FileStore.save(RemoteSeriesState(seriesID: seriesID, target: target, title: targetTitle, shots: shots, thumbs: thumbData, updatedAt: Date()), as: RemoteSeriesState.file)
+    guard !model.demo, let target, let macID = model.activeMacID else { return }
+    FileStore.save(RemoteSeriesState(seriesID: seriesID, macID: macID, target: target, title: targetTitle, shots: shots, thumbs: thumbData, updatedAt: Date()), as: RemoteSeriesState.file)
   }
 
   func text(for failure: CaptureFailure) -> String {

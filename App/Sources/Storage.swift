@@ -55,6 +55,8 @@ struct QueuedBatch: Codable, Identifiable, Equatable {
 /// Rozpracovaná série vzdálených snímků; přežije ukončení appky.
 struct RemoteSeriesState: Codable {
   var seriesID: UUID
+  /// Série patří Macu, na kterém vznikla.
+  var macID: UUID
   var target: SessionRef
   var title: String
   var shots: Int
@@ -64,8 +66,8 @@ struct RemoteSeriesState: Codable {
   static let lifetime: TimeInterval = 25 * 60
   static let file = "remote-series.json"
 
-  static func load(now: Date = Date()) -> RemoteSeriesState? {
-    guard let s = FileStore.load(file, as: RemoteSeriesState.self), now.timeIntervalSince(s.updatedAt) < lifetime else { return nil }
+  static func load(macID: UUID?, now: Date = Date()) -> RemoteSeriesState? {
+    guard let s = FileStore.load(file, as: RemoteSeriesState.self), s.macID == macID, now.timeIntervalSince(s.updatedAt) < lifetime else { return nil }
     return s
   }
 }
