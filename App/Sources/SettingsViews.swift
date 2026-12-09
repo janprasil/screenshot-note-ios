@@ -5,7 +5,7 @@ import SwiftUI
 enum WebLinks {
   static let site = URL(string: "https://screenshotnote.com")!
   /// Právní dokumenty jsou česky a anglicky; ostatní jazyky dostanou angličtinu.
-  static var language: String { Locale.current.language.languageCode?.identifier == "cs" ? "cs" : "en" }
+  static var language: String { Locale.preferredLanguages.first?.hasPrefix("cs") == true ? "cs" : "en" }
   static var privacy: URL { legal("apps_privacy") }
   static var terms: URL { legal("apps_license") }
   static let help = site.appending(path: "help")
@@ -92,10 +92,21 @@ struct MacStatusText: View {
   let mac: PairedMac
 
   var body: some View {
-    let connected = mac.macID == model.activeMacID && model.connection == .connected
-    Text(connected ? "Připojeno" : isNearby ? "Nablízku" : "Mimo dosah")
-      .font(.subheadline)
-      .foregroundStyle(connected ? Color.snSuccess : Color.snMuted)
+    let (text, color) = status
+    Text(text).font(.subheadline).foregroundStyle(color)
+  }
+
+  var status: (LocalizedStringKey, Color) {
+    // U vybraného Macu rozhoduje stav spojení; nalezený Mac může spojení odmítnout.
+    if mac.macID == model.activeMacID {
+      switch model.connection {
+      case .connected: return ("Připojeno", .snSuccess)
+      case .connecting: return ("Připojuji…", .snMuted)
+      case .unavailable where isNearby: return ("Nedostupný", .snWarning)
+      default: break
+      }
+    }
+    return (isNearby ? "Nablízku" : "Mimo dosah", .snMuted)
   }
 
   var isNearby: Bool { model.discovered.contains { $0.macID == mac.macID } }
@@ -113,6 +124,9 @@ struct MacDetailView: View {
         Section {
           LabeledContent("Název", value: mac.macName)
           LabeledContent("Stav") { MacStatusText(mac: mac) }
+          if mac.macID == model.activeMacID, case .unavailable(let reason) = model.connection {
+            Text(reason).font(.footnote).foregroundStyle(Color.snMuted)
+          }
           if waiting > 0 {
             LabeledContent("Dávky ve frontě", value: "\(waiting)")
           }
@@ -142,12 +156,13 @@ struct MacDetailView: View {
       }
       Button("Zrušit", role: .cancel) {}
     } message: {
-      Text(waiting > 0
-           ? "iPhone zapomene klíč k tomuto Macu. Dávky ve frontě zůstanou a půjde je poslat do jiného Macu."
+      Text(waiting > 0 || recordingHere
+           ? "iPhone zapomene klíč k tomuto Macu. Dávky ve frontě i z běžícího nahrávání zůstanou a půjde je poslat do jiného Macu."
            : "iPhone zapomene klíč k tomuto Macu. Pro další spojení bude potřeba nové párování.")
     }
   }
 
   var mac: PairedMac? { model.pairedMacs.first { $0.macID == macID } }
+  var recordingHere: Bool { model.recording?.macID == macID }
   var waiting: Int { model.queue.filter { $0.macID == macID && $0.status != .delivered }.count }
 }

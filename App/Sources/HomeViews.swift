@@ -3,6 +3,8 @@ import SwiftUI
 
 struct HomeView: View {
   @EnvironmentObject var model: AppModel
+  /// Cesta z připomínky žije jen v této navigaci; nová navigace začne bez ní.
+  @State private var route: RecordingRoute?
 
   var body: some View {
     ScrollView {
@@ -37,9 +39,17 @@ struct HomeView: View {
         .accessibilityLabel("Nastavení")
     }
     .refreshable { await model.connectIfPossible(); await model.refreshLibrary() }
-    .navigationDestination(item: $model.recordingRoute) { route in
+    .navigationDestination(item: $route) { route in
       RecordingView(reviewOnAppear: route == .review)
     }
+    .onAppear(perform: takeRoute)
+    .onChange(of: model.recordingRoute) { _, _ in takeRoute() }
+  }
+
+  func takeRoute() {
+    guard let next = model.recordingRoute else { return }
+    model.recordingRoute = nil
+    route = next
   }
 }
 

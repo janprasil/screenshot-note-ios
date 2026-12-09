@@ -358,9 +358,11 @@ struct RecordingView: View {
     .navigationBarBackButtonHidden()
     .navigationDestination(isPresented: $review) { ReviewView() }
     .onAppear {
+      model.recordingScreenVisible = true
       // Po návratu z kontroly se znovu neotevře.
       if reviewOnAppear && !reviewOpened { reviewOpened = true; review = true }
     }
+    .onDisappear { model.recordingScreenVisible = false }
   }
 
   func elapsed(at now: Date) -> String {
@@ -415,6 +417,8 @@ struct ReviewView: View {
         }
       }
     }
+    .onAppear { model.reviewVisible = true }
+    .onDisappear { model.reviewVisible = false }
     .task {
       if CaptureLibrary.access == .undetermined { _ = await CaptureLibrary.requestAccess() }
       assets = model.capturesSinceStart()

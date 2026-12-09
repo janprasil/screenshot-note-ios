@@ -9,7 +9,6 @@ final class ReminderCenter: NSObject, UNUserNotificationCenterDelegate {
 
   enum Action: Equatable { case open, finish }
 
-  private static let requestID = "recording-reminder"
   private static let categoryID = "recording-reminder"
   private static let finishID = "finish"
   private static let continueID = "continue"
@@ -43,12 +42,18 @@ final class ReminderCenter: NSObject, UNUserNotificationCenterDelegate {
     guard status == .authorized || status == .provisional || status == .ephemeral, stillCurrent() else { return }
     await add(for: recording)
     // Nahrávání mezitím skončilo: připomínka už nemá smysl.
-    if !stillCurrent() { cancel() }
+    if !stillCurrent() { cancel(for: recording) }
   }
 
-  func cancel() {
-    center.removePendingNotificationRequests(withIdentifiers: [Self.requestID])
-    center.removeDeliveredNotifications(withIdentifiers: [Self.requestID])
+  /// Ruší jen připomínku daného nahrávání; novější nahrávání má vlastní.
+  func cancel(for recording: RecordingState) {
+    let id = Self.requestID(for: recording)
+    center.removePendingNotificationRequests(withIdentifiers: [id])
+    center.removeDeliveredNotifications(withIdentifiers: [id])
+  }
+
+  private static func requestID(for recording: RecordingState) -> String {
+    "recording-reminder-\(recording.macID.uuidString)-\(Int(recording.startedAt.timeIntervalSince1970))"
   }
 
   private func add(for recording: RecordingState) async {
@@ -60,15 +65,15 @@ final class ReminderCenter: NSObject, UNUserNotificationCenterDelegate {
     content.sound = .default
     content.categoryIdentifier = Self.categoryID
     let trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(1, fire.timeIntervalSinceNow), repeats: false)
-    try? await center.add(UNNotificationRequest(identifier: Self.requestID, content: content, trigger: trigger))
+    try? await center.add(UNNotificationRequest(identifier: Self.requestID(for: recording), content: content, trigger: trigger))
   }
 
   private func handle(_ actionID: String) async {
     // Stav se čte ze souboru; appka mohla být spuštěná jen kvůli této akci.
     guard let recording = FileStore.load("recording.json", as: RecordingState.self) else { return }
+    // Další připomínka za 2 h po každé reakci; ukončení nahrávání ji zruší.
+    if actionID != UNNotificationDismissActionIdentifier { await add(for: recording) }
     switch actionID {
-    case Self.continueID:
-      await add(for: recording)
     case Self.finishID:
       deliver(.finish)
     case UNNotificationDefaultActionIdentifier:
