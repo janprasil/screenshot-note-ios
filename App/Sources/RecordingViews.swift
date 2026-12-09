@@ -485,7 +485,9 @@ struct QueueView: View {
             // Jiná relace nebo jiný Mac: vybírá se na Macu, který je teď připojený.
             Button(b.macID != mac.macID ? "Poslat do Macu \(mac.macName)" : "Vybrat jinou relaci") {
               let pick = Pick(batchID: b.id, macID: mac.macID)
-              if b.status == .waiting, b.macID != mac.macID, b.attemptedOn?.contains(b.macID) == true { confirming = pick } else { picking = pick }
+              // Jiný Mac mohl dávku přijmout bez odpovědi; jen Mac, který odpověděl chybou, ji určitě nemá.
+              let maybeElsewhere = (b.attemptedOn ?? []).contains { $0 != mac.macID && !(b.status == .failed && $0 == b.macID) }
+              if maybeElsewhere { confirming = pick } else { picking = pick }
             }
             .buttonStyle(.borderless)
             .font(.footnote.weight(.semibold))
