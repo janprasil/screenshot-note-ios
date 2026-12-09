@@ -49,6 +49,8 @@ struct QueuedBatch: Codable, Identifiable, Equatable {
   var createdAt: Date
   var status: Status = .waiting
   var result: BatchResult?
+  /// Macy, kam se dávka už začala posílat; některý ji mohl přijmout bez odpovědi.
+  var attemptedOn: [UUID]?
 }
 
 /// Malé JSON soubory v Application Support.

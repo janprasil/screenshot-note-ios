@@ -358,6 +358,9 @@ final class AppModel: ObservableObject {
     while let session, let macID = session.macID,
           let batch = queue.first(where: { $0.status == .waiting && $0.macID == macID && !skipped.contains($0.id) }) {
       let gen = generation
+      if let i = queue.firstIndex(where: { $0.id == batch.id }), queue[i].attemptedOn?.contains(macID) != true {
+        queue[i].attemptedOn = (queue[i].attemptedOn ?? []) + [macID]
+      }
       setStatus(batch.id, .sending)
       do {
         let result = try await send(batch, over: session)

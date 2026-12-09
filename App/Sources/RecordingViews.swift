@@ -457,6 +457,16 @@ struct Thumb: View {
 
 struct QueueView: View {
   @EnvironmentObject var model: AppModel
+  /// Dávka, pro kterou se vybírá relace na připojeném Macu.
+  @State private var picking: Pick?
+  /// Dávka možná už je na jiném Macu; před přesměrováním se ptá.
+  @State private var confirming: Pick?
+
+  struct Pick: Hashable, Identifiable {
+    let batchID: UUID
+    let macID: UUID
+    var id: UUID { batchID }
+  }
 
   var body: some View {
     List {
@@ -473,13 +483,16 @@ struct QueueView: View {
           Text(describe(b)).font(.footnote).foregroundStyle(b.result?.notices.isEmpty == false || b.status == .failed ? Color.snWarning : Color.snMuted)
           if let mac = model.connectedMac, b.status == .failed || (b.status == .waiting && b.macID != mac.macID) {
             // Jiná relace nebo jiný Mac: vybírá se na Macu, který je teď připojený.
-            NavigationLink(b.macID != mac.macID ? "Poslat do Macu \(mac.macName)" : "Vybrat jinou relaci") {
-              SessionPicker { ref, title in model.retarget(b.id, macID: mac.macID, target: ref, title: title) }
+            Button(b.macID != mac.macID ? "Poslat do Macu \(mac.macName)" : "Vybrat jinou relaci") {
+              let pick = Pick(batchID: b.id, macID: mac.macID)
+              if b.status == .waiting, b.macID != mac.macID, b.attemptedOn?.contains(b.macID) == true { confirming = pick } else { picking = pick }
             }
+            .buttonStyle(.borderless)
             .font(.footnote.weight(.semibold))
           }
           if b.status == .failed, b.macID == model.connectedMac?.macID, retryable(b) {
             Button("Zkusit znovu") { model.retarget(b.id, macID: b.macID, target: b.target, title: b.targetTitle) }
+              .buttonStyle(.borderless)
               .font(.footnote.weight(.semibold))
           }
         }
@@ -490,6 +503,19 @@ struct QueueView: View {
         }
       }
       if model.queue.isEmpty { Text("Fronta je prázdná.").foregroundStyle(Color.snMuted) }
+    }
+    .navigationDestination(item: $picking) { pick in
+      SessionPicker { ref, title in
+        // Mezitím se mohl připojit jiný Mac; relace z jeho knihovny by na původní nedošla.
+        guard model.connectedMac?.macID == pick.macID else { return }
+        model.retarget(pick.batchID, macID: pick.macID, target: ref, title: title)
+      }
+    }
+    .confirmationDialog("Dávka možná už je na původním Macu", isPresented: Binding(get: { confirming != nil }, set: { if !$0 { confirming = nil } }), titleVisibility: .visible, presenting: confirming) { pick in
+      Button("Přesto poslat sem") { picking = pick; confirming = nil }
+      Button("Zrušit", role: .cancel) { confirming = nil }
+    } message: { _ in
+      Text("Přenos na původní Mac skončil bez odpovědi. Pokud ji Mac přijal, čeká tam na kontrolu a tady by vznikla druhá kopie.")
     }
     .navigationTitle("Odesílání")
     .toolbar { Button("Vyčistit hotové") { model.clearDelivered() } }
