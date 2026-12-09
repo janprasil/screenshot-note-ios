@@ -39,6 +39,13 @@ struct SettingsView: View {
         if model.pairedMacs.isEmpty { Text("Zatím žádný spárovaný Mac.") }
       }
       Section {
+        Toggle("Live Activity při nahrávání", isOn: $model.liveActivityEnabled)
+      } header: {
+        Text("Chování")
+      } footer: {
+        Text("Na zamčené obrazovce a v Dynamic Islandu ukáže běžící nahrávání s tlačítkem Ukončit.")
+      }
+      Section {
         ShareLink(item: WebLinks.macDownload) {
           SettingsRow(title: "Stáhnout appku pro Mac", symbol: "square.and.arrow.up")
         }

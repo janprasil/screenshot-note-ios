@@ -18,10 +18,17 @@ targets:
     platform: iOS
     sources:
       - App/Sources
+      - App/Shared
       - App/Resources
     dependencies:
       - package: ScreenshotNoteLink
         product: ScreenshotNoteLink
+      - target: ScreenshotNoteWidgets
+    entitlements:
+      path: App/ScreenshotNote.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.cz.janprasil.screenshotnote
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: cz.janprasil.screenshotnote.ios
@@ -30,5 +37,38 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_FILE: App/Info.plist
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        CODE_SIGN_STYLE: Automatic
+        DEVELOPMENT_TEAM: 9NWSHFDN9T
+  # Live Activity nahrávání (iOS 17+).
+  ScreenshotNoteWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - Widgets
+      - App/Shared
+    dependencies:
+      - package: ScreenshotNoteLink
+        product: ScreenshotNoteLink
+      - sdk: WidgetKit.framework
+      - sdk: SwiftUI.framework
+    info:
+      path: Widgets/Info.plist
+      properties:
+        CFBundleDisplayName: Screenshot Note
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    entitlements:
+      path: Widgets/ScreenshotNoteWidgets.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.cz.janprasil.screenshotnote
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: cz.janprasil.screenshotnote.ios.widgets
+        PRODUCT_NAME: ScreenshotNoteWidgets
+        TARGETED_DEVICE_FAMILY: "1"
+        SKIP_INSTALL: YES
         CODE_SIGN_STYLE: Automatic
         DEVELOPMENT_TEAM: 9NWSHFDN9T

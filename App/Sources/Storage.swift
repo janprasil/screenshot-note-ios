@@ -29,14 +29,6 @@ enum PairedMacStore {
   }
 }
 
-/// Běžící nahrávání. Přežije zabití appky i restart telefonu.
-struct RecordingState: Codable, Equatable {
-  var startedAt: Date
-  var macID: UUID
-  var target: SessionRef
-  var targetTitle: String
-}
-
 /// Dávka čekající na Mac. Drží jen ID z Fotek, ne kopie souborů.
 struct QueuedBatch: Codable, Identifiable, Equatable {
   enum Status: String, Codable { case waiting, sending, delivered, failed }

@@ -335,17 +335,24 @@ struct RecordingView: View {
   var body: some View {
     TimelineView(.periodic(from: .now, by: 1)) { context in
       VStack(alignment: .leading, spacing: 18) {
-        Label("Nahrávání běží", systemImage: "circle.fill").font(.subheadline.weight(.semibold)).foregroundStyle(Color.snRecord)
+        if let ended = model.recording?.endedAt {
+          Label("Ukončeno v \(ended.formatted(date: .omitted, time: .shortened))", systemImage: "stop.circle.fill")
+            .font(.subheadline.weight(.semibold)).foregroundStyle(Color.snHeroCTA)
+        } else {
+          Label("Nahrávání běží", systemImage: "circle.fill").font(.subheadline.weight(.semibold)).foregroundStyle(Color.snRecord)
+        }
         Text(elapsed(at: context.date)).font(.system(size: 64, weight: .bold).monospacedDigit())
         VStack(alignment: .leading, spacing: 2) {
           Text("Do relace").font(.footnote).opacity(0.75)
           Text(model.recording?.targetTitle ?? "").font(.title2.bold())
         }
-        Text("Teď přepni do své appky. Screenshot: boční tlačítko + zvýšení hlasitosti. Záznam obrazovky: Ovládací centrum. Tahle appka nemusí běžet.")
+        Text(model.recording?.endedAt != nil
+             ? "Nahrávání jsi ukončil na zamčené obrazovce. Zkontroluj, co poslat do Macu; snímky pořízené potom se nezapočítají."
+             : "Teď přepni do své appky. Screenshot: boční tlačítko + zvýšení hlasitosti. Záznam obrazovky: Ovládací centrum. Tahle appka nemusí běžet.")
           .font(.subheadline).opacity(0.8)
           .padding(16).background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 14))
         Spacer()
-        Button("Ukončit a zkontrolovat") { review = true }
+        Button(model.recording?.endedAt != nil ? "Zkontrolovat" : "Ukončit a zkontrolovat") { review = true }
           .buttonStyle(PrimaryButton(fill: .snHeroCTA, text: .snHero))
         Button("Zrušit nahrávání") { model.cancelRecording(); model.popToRoot() }
           .frame(maxWidth: .infinity, minHeight: 44).foregroundStyle(Color.snHeroCTA)
@@ -366,7 +373,9 @@ struct RecordingView: View {
   }
 
   func elapsed(at now: Date) -> String {
-    let s = Int(now.timeIntervalSince(model.recording?.startedAt ?? now))
+    // Ukončené nahrávání má čas zastavený.
+    let end = model.recording?.endedAt ?? now
+    let s = max(0, Int(end.timeIntervalSince(model.recording?.startedAt ?? end)))
     return s >= 3600 ? String(format: "%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60) : String(format: "%d:%02d", s / 60, s % 60)
   }
 }
@@ -385,7 +394,7 @@ struct ReviewView: View {
         Text("Ve Fotkách jsme nenašli žádný screenshot ani záznam obrazovky. Možná jsi ho v náhledu smazal, nebo appka vidí jen vybrané fotky.")
           .foregroundStyle(Color.snMuted)
         Spacer()
-        Button("Pokračovat v nahrávání") { dismiss() }.buttonStyle(PrimaryButton())
+        Button("Pokračovat v nahrávání") { model.resumeRecording(); dismiss() }.buttonStyle(PrimaryButton())
         Button("Ukončit bez odeslání") { model.cancelRecording(); popToRoot() }.frame(maxWidth: .infinity, minHeight: 44)
       } else {
         Text("Odškrtni, co do relace nepatří, třeba soukromou zprávu.").foregroundStyle(Color.snMuted)
@@ -404,7 +413,7 @@ struct ReviewView: View {
         }
         .buttonStyle(PrimaryButton())
         .disabled(n == 0)
-        Button("Pokračovat v nahrávání") { dismiss() }.frame(maxWidth: .infinity, minHeight: 44)
+        Button("Pokračovat v nahrávání") { model.resumeRecording(); dismiss() }.frame(maxWidth: .infinity, minHeight: 44)
       }
     }
     .padding(.bottom, 12)

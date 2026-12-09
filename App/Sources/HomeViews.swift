@@ -12,7 +12,8 @@ struct HomeView: View {
         MacStatusCard()
         if let recording = model.recording {
           NavigationLink { RecordingView() } label: {
-            Label("Nahrávání do \(recording.targetTitle) běží", systemImage: "record.circle")
+            Label(recording.endedAt != nil ? "Nahrávání do \(recording.targetTitle) je ukončené, zkontroluj ho" : "Nahrávání do \(recording.targetTitle) běží",
+                  systemImage: recording.endedAt != nil ? "stop.circle" : "record.circle")
               .font(.headline).foregroundStyle(.white)
               .frame(maxWidth: .infinity, minHeight: 54).background(Color.snHero, in: RoundedRectangle(cornerRadius: 14))
           }
