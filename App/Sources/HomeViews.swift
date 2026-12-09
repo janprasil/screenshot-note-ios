@@ -120,10 +120,14 @@ struct RemoteView: View {
   @State private var seriesID = UUID()
   @State private var shots = 0
   /// Náhledy posledních snímků série, nejnovější poslední.
-  @State private var thumbs: [Data] = []
+  @State private var thumbs: [UIImage] = []
   @State private var cooling = false
   @State private var message: String?
   @State private var finished = false
+  /// Dokončit se odesílá; spoušť i Dokončit čekají.
+  @State private var finishing = false
+  /// Cíl na Macu zmizel; relaci jde změnit i uprostřed série.
+  @State private var targetLost = false
   @State private var target: SessionRef?
   @State private var targetTitle = ""
 
@@ -138,9 +142,12 @@ struct RemoteView: View {
           }
           Spacer()
           NavigationLink("Změnit") {
-            SessionPicker { ref, title in target = ref; targetTitle = title; seriesID = UUID(); shots = 0; thumbs = [] }
+            SessionPicker { ref, title in
+              target = ref; targetTitle = title; seriesID = UUID(); shots = 0; thumbs = []
+              finished = false; targetLost = false; message = nil
+            }
           }
-          .disabled(shots > 0)
+          .disabled(shots > 0 && !targetLost)
         }
       }
       LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
@@ -165,7 +172,7 @@ struct RemoteView: View {
           .frame(width: 132, height: 132).background(Color.snPrimary, in: Circle())
           .overlay(Circle().stroke(Color.snHeroCTA, lineWidth: 6))
       }
-      .disabled(cooling || displayID == nil || target == nil)
+      .disabled(cooling || finishing || displayID == nil || target == nil)
       .opacity(cooling ? 0.55 : 1)
       .frame(maxWidth: .infinity)
       .accessibilityLabel("Vyfotit vybraný displej")
@@ -176,8 +183,8 @@ struct RemoteView: View {
       if shots > 0 {
         HStack(spacing: 10) {
           HStack(spacing: -14) {
-            ForEach(Array(thumbs.suffix(4).enumerated()), id: \.offset) { _, data in
-              ShotThumbnail(data: data)
+            ForEach(Array(thumbs.enumerated()), id: \.offset) { _, image in
+              ShotThumbnail(image: image)
             }
           }
           Text("\(shots) \(shots == 1 ? "snímek" : shots < 5 ? "snímky" : "snímků"), na Macu zatím skryté")
@@ -193,8 +200,12 @@ struct RemoteView: View {
         // ID se zachytí teď; Task by jinak přečetl už nové ID série.
         let done = seriesID
         message = nil
+        finishing = true
         Task {
+          defer { finishing = false }
           if await model.finishSeries(done) {
+            // Mezitím vybraná jiná relace už má vlastní sérii.
+            guard seriesID == done else { return }
             seriesID = UUID(); shots = 0; thumbs = []; finished = true
           } else {
             // Série zůstává; Dokončit jde zkusit znovu.
@@ -203,7 +214,8 @@ struct RemoteView: View {
         }
       }
       .buttonStyle(PrimaryButton(fill: shots > 0 ? .snHero : .snSecondary, text: shots > 0 ? .white : .snMuted))
-      .disabled(shots == 0)
+      // Snímek v letu patří do téhle série; Dokončit počká na něj.
+      .disabled(shots == 0 || cooling || finishing)
     }
     .padding(.bottom, 12)
     .screen()
@@ -232,7 +244,10 @@ struct RemoteView: View {
 
   func shoot() {
     guard let displayID, let target else { return }
+    // Série a cíl platí od stisku; výběr během odpočtu je nezmění.
+    let series = seriesID
     cooling = true
+    finished = false
     Task {
       if delay > 0 {
         message = "Fotím za \(delay) s…"
@@ -240,15 +255,19 @@ struct RemoteView: View {
       }
       async let cooldown: Void = { try? await Task.sleep(nanoseconds: UInt64(minimumCaptureInterval * 1_000_000_000)) }()
       do {
-        if let result = try await model.capture(displayID: displayID, seriesID: seriesID, target: target, index: shots) {
+        let result = try await model.capture(displayID: displayID, seriesID: series, target: target, index: shots)
+        // Mezitím jiná relace: odpověď patří staré sérii.
+        if let result, series == seriesID {
           if let failure = result.failure {
             message = text(for: failure)
             // Odpojený displej: výběr přejde na displej, který Mac pořád má.
             if failure == .displayGone, !model.displays.contains(where: { $0.id == displayID }) { self.displayID = model.displays.first?.id }
+            if failure == .targetUnavailable { targetLost = true }
           } else {
             // Pořadí drží Mac; iPhone ho jen ukazuje.
             shots = max(shots + 1, result.indexInSeries)
-            if let data = result.thumbnail { thumbs = Array((thumbs + [data]).suffix(4)) }
+            // Dekóduje se jednou, ne při každém vykreslení.
+            if let data = result.thumbnail, let image = UIImage(data: data) { thumbs = Array((thumbs + [image]).suffix(4)) }
             message = nil
             finished = false
           }
@@ -277,8 +296,17 @@ struct RemoteView: View {
 /// Náhled displeje z Macu; bez něj ikona.
 struct DisplayPreview: View {
   let data: Data?
+  /// Dekódované náhledy; seznam displejů se vykresluje často.
+  private static let cache = NSCache<NSData, UIImage>()
+  private var image: UIImage? {
+    guard let data else { return nil }
+    if let hit = Self.cache.object(forKey: data as NSData) { return hit }
+    guard let decoded = UIImage(data: data) else { return nil }
+    Self.cache.setObject(decoded, forKey: data as NSData)
+    return decoded
+  }
   var body: some View {
-    if let data, let image = UIImage(data: data) {
+    if let image {
       Image(uiImage: image).resizable().aspectRatio(contentMode: .fill)
         .frame(height: 56).frame(maxWidth: .infinity).clipped()
         .clipShape(RoundedRectangle(cornerRadius: 6))
@@ -291,14 +319,13 @@ struct DisplayPreview: View {
 
 /// Malý náhled pořízeného snímku pod spouští.
 struct ShotThumbnail: View {
-  let data: Data
+  let image: UIImage
   var body: some View {
-    Group {
-      if let image = UIImage(data: data) { Image(uiImage: image).resizable().aspectRatio(contentMode: .fill) } else { Color.snSecondary }
-    }
+    Image(uiImage: image).resizable().aspectRatio(contentMode: .fill)
     .frame(width: 44, height: 30).clipped()
     .clipShape(RoundedRectangle(cornerRadius: 5))
     .overlay(RoundedRectangle(cornerRadius: 5).stroke(Color.white, lineWidth: 2))
     .shadow(color: .black.opacity(0.2), radius: 1.5, y: 1)
+    .accessibilityHidden(true)
   }
 }

@@ -267,8 +267,8 @@ final class AppModel: ObservableObject {
     if demo { return true }
     guard let session else { return false }
     do { try await session.finishSeries(seriesID) } catch { return false }
-    // Nová relace a příznak otevřené relace přijdou s novou knihovnou.
-    await refreshLibrary()
+    // Nová relace a příznak otevřené relace přijdou s novou knihovnou; série se resetuje hned.
+    Task { await refreshLibrary() }
     return true
   }
 
