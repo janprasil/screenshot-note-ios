@@ -12,3 +12,4 @@ Read `README.md` first.
 - Keep at least `minimumCaptureInterval` between remote shots on both sides.
 - Run `swift test` after protocol changes; build the app with `xcodebuild -scheme ScreenshotNote -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build`.
 - Comments: short sentences.
+- UI text is Czech (source) and English in String Catalogs (`App/Resources/*.xcstrings`, `Widgets/Localizable.xcstrings`). Text built as `String` must use `String(localized:)`; counts use plural variations. Refresh keys with `xcodebuild -exportLocalizations` and translate new ones.

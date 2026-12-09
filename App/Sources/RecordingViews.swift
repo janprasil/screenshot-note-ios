@@ -34,7 +34,7 @@ struct SessionPicker: View {
               Text(s.title).font(.headline).foregroundStyle(Color.snText)
               HStack(spacing: 6) {
                 badge(for: folderOf(s))
-                Text(path(s) + (s.isOpenOnMac ? " · otevřená na Macu" : "")).font(.footnote).foregroundStyle(Color.snMuted).lineLimit(1)
+                Text(path(s) + (s.isOpenOnMac ? " · " + String(localized: "otevřená na Macu") : "")).font(.footnote).foregroundStyle(Color.snMuted).lineLimit(1)
               }
             }
           }
@@ -96,7 +96,7 @@ struct SessionPicker: View {
 
   func path(_ s: SessionInfo) -> String {
     let names = [s.folderID, s.subfolderID].compactMap { id in id.flatMap { folders[$0]?.name } }
-    return names.isEmpty ? "Bez složky" : names.joined(separator: " › ")
+    return names.isEmpty ? String(localized: "Bez složky") : names.joined(separator: " › ")
   }
 
   // MARK: Vzhled
@@ -104,9 +104,9 @@ struct SessionPicker: View {
   func label(for f: FolderInfo?) -> String {
     let base: String
     switch f?.kind ?? .local {
-    case .local: base = "Lokální"
+    case .local: base = String(localized: "Lokální")
     case .cloud: base = "Cloud"
-    case .team: base = f?.ownerName ?? "Tým"
+    case .team: base = f?.ownerName ?? String(localized: "Tým")
     }
     return [base, f?.accountName].compactMap { $0 }.joined(separator: " · ")
   }
@@ -124,7 +124,7 @@ struct SessionPicker: View {
   func row(_ f: FolderInfo?, depth: Int, selected: Bool) -> some View {
     HStack {
       Image(systemName: "folder").foregroundStyle(Color.snAccent)
-      Text(f?.name ?? "Bez složky").foregroundStyle(Color.snText)
+      Text(f?.name ?? String(localized: "Bez složky")).foregroundStyle(Color.snText)
       Spacer()
       if depth == 0 { badge(for: f) }
       if selected { Image(systemName: "checkmark").foregroundStyle(Color.snAccent) }
@@ -207,12 +207,13 @@ struct StartPointView: View {
   func start(at now: Date) -> Date { now.addingTimeInterval(-Double(minutesBack) * 60) }
 
   var foundText: String {
-    guard minutesBack > 0 else { return "Započítá se všechno od teď." }
-    if found.shots + found.recordings == 0 { return "Za tu dobu ve Fotkách nic není." }
+    guard minutesBack > 0 else { return String(localized: "Započítá se všechno od teď.") }
+    if found.shots + found.recordings == 0 { return String(localized: "Za tu dobu ve Fotkách nic není.") }
     var parts: [String] = []
-    if found.shots > 0 { parts.append("\(found.shots) \(found.shots == 1 ? "screenshot" : found.shots < 5 ? "screenshoty" : "screenshotů")") }
-    if found.recordings > 0 { parts.append("\(found.recordings) \(found.recordings == 1 ? "záznam" : found.recordings < 5 ? "záznamy" : "záznamů")") }
-    return "Už teď zahrne " + parts.joined(separator: " a ") + "."
+    if found.shots > 0 { parts.append(String(localized: "\(found.shots) screenshotů")) }
+    if found.recordings > 0 { parts.append(String(localized: "\(found.recordings) záznamů")) }
+    let list = parts.joined(separator: String(localized: " a "))
+    return String(localized: "Už teď zahrne \(list).")
   }
 
   func count() {
@@ -278,7 +279,7 @@ struct RewindDial: View {
       })
       .accessibilityElement()
       .accessibilityLabel("Začátek nahrávání")
-      .accessibilityValue(minutes == 0 ? "teď" : "před \(minutes) minutami")
+      .accessibilityValue(minutes == 0 ? Text("teď") : Text("před \(minutes) minutami"))
       .accessibilityAdjustableAction { dir in
         switch dir {
         case .increment: minutes = RewindDialMath.adjusted(minutes, increment: true)
@@ -464,7 +465,7 @@ struct Thumb: View {
     .overlay(RoundedRectangle(cornerRadius: 10).stroke(on ? Color.snPrimary : Color.snBorder, lineWidth: 2))
     .opacity(on ? 1 : 0.5)
     .accessibilityElement()
-    .accessibilityLabel(asset.mediaType == .video ? "Záznam obrazovky" : "Screenshot")
+    .accessibilityLabel(asset.mediaType == .video ? Text("Záznam obrazovky") : Text("Screenshot"))
     .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
     .task { image = await CaptureLibrary.thumbnail(asset, size: CGSize(width: 240, height: 500)) }
   }
@@ -499,7 +500,7 @@ struct QueueView: View {
       }
       ForEach(model.queue.reversed()) { b in
         VStack(alignment: .leading, spacing: 6) {
-          Text("\(b.targetTitle) · \(b.assetIDs.count) položek").font(.headline)
+          Text(verbatim: b.targetTitle + " · " + String(localized: "\(b.assetIDs.count) položek")).font(.headline)
           Text(describe(b)).font(.footnote).foregroundStyle(b.result?.notices.isEmpty == false || b.status == .failed ? Color.snWarning : Color.snMuted)
           if let mac = model.connectedMac, b.status == .failed || (b.status == .waiting && b.macID != mac.macID) {
             // Jiná relace nebo jiný Mac: vybírá se na Macu, který je teď připojený.
@@ -554,23 +555,23 @@ struct QueueView: View {
 
   func describe(_ b: QueuedBatch) -> String {
     switch b.status {
-    case .waiting: return model.activeMac?.macID == b.macID ? "Čeká, až bude Mac nablízku a appka otevřená." : "Pro jiný Mac, ten teď není připojený."
-    case .sending: return "Odesílá se…"
+    case .waiting: return model.activeMac?.macID == b.macID ? String(localized: "Čeká, až bude Mac nablízku a appka otevřená.") : String(localized: "Pro jiný Mac, ten teď není připojený.")
+    case .sending: return String(localized: "Odesílá se…")
     case .failed:
       switch b.result?.failure {
-      case .unknownSession: return "Mac relaci nezná. Vyber jinou."
-      case .noAccess: return "K relaci už nemáš přístup. Vyber jinou."
-      case .diskFull: return "Na Macu dochází místo. Uvolni ho a zkus to znovu."
-      case .checksumMismatch: return "Přenos se poškodil. Zkus to znovu."
-      default: return "Nepodařilo se doručit."
+      case .unknownSession: return String(localized: "Mac relaci nezná. Vyber jinou.")
+      case .noAccess: return String(localized: "K relaci už nemáš přístup. Vyber jinou.")
+      case .diskFull: return String(localized: "Na Macu dochází místo. Uvolni ho a zkus to znovu.")
+      case .checksumMismatch: return String(localized: "Přenos se poškodil. Zkus to znovu.")
+      default: return String(localized: "Nepodařilo se doručit.")
       }
     case .delivered:
-      guard let r = b.result else { return "Doručeno." }
-      var parts = ["Doručeno \(r.delivered)"]
-      if r.notices.contains(.sessionWasTrashed) { parts.append("relace byla v koši, Mac založil novou") }
-      if r.notices.contains(.folderMissing) { parts.append("složka chybí, relace je v kořeni") }
-      if r.skippedDuplicates > 0 { parts.append("\(r.skippedDuplicates) už na Macu bylo") }
-      if r.notices.contains(.itemsMissingOnPhone) { parts.append("některé položky už ve Fotkách nejsou") }
+      guard let r = b.result else { return String(localized: "Doručeno.") }
+      var parts = [String(localized: "Doručeno \(r.delivered)")]
+      if r.notices.contains(.sessionWasTrashed) { parts.append(String(localized: "relace byla v koši, Mac založil novou")) }
+      if r.notices.contains(.folderMissing) { parts.append(String(localized: "složka chybí, relace je v kořeni")) }
+      if r.skippedDuplicates > 0 { parts.append(String(localized: "\(r.skippedDuplicates) už na Macu bylo")) }
+      if r.notices.contains(.itemsMissingOnPhone) { parts.append(String(localized: "některé položky už ve Fotkách nejsou")) }
       return parts.joined(separator: ", ") + "."
     }
   }

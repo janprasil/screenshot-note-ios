@@ -63,7 +63,7 @@ struct MacStatusCard: View {
         Image(systemName: "laptopcomputer").foregroundStyle(Color.snAccent)
           .frame(width: 40, height: 40).background(Color.snSecondary, in: RoundedRectangle(cornerRadius: 10))
         VStack(alignment: .leading, spacing: 2) {
-          Text(model.demo ? DemoData.mac.macName : model.activeMac?.macName ?? "Žádný Mac").font(.headline)
+          Text(model.demo ? DemoData.mac.macName : model.activeMac?.macName ?? String(localized: "Žádný Mac")).font(.headline)
           Text(status).font(.footnote).foregroundStyle(color)
         }
         Spacer()
@@ -75,12 +75,12 @@ struct MacStatusCard: View {
   }
 
   var status: String {
-    if model.demo { return "Ukázka, nic se neposílá" }
+    if model.demo { return String(localized: "Ukázka, nic se neposílá") }
     switch model.connection {
-    case .noMac: return "Spáruj Mac v Nastavení"
-    case .searching: return "Hledám v okolí…"
-    case .connecting: return "Připojuji…"
-    case .connected: return "Připojeno, přímé spojení"
+    case .noMac: return String(localized: "Spáruj Mac v Nastavení")
+    case .searching: return String(localized: "Hledám v okolí…")
+    case .connecting: return String(localized: "Připojuji…")
+    case .connected: return String(localized: "Připojeno, přímé spojení")
     case .unavailable(let reason): return reason
     }
   }
@@ -92,8 +92,8 @@ struct MacStatusCard: View {
 
 struct ActionCard: View {
   var symbol: String
-  var title: String
-  var text: String
+  var title: LocalizedStringKey
+  var text: LocalizedStringKey
   var prominent: Bool
 
   var body: some View {
@@ -118,7 +118,7 @@ struct QueueSummary: View {
   var body: some View {
     let waiting = model.queue.filter { $0.status != .delivered }
     NavigationLink { QueueView() } label: {
-      Label(waiting.isEmpty ? "Fronta je prázdná. Vše je odeslané do Macu." : "Ve frontě čeká \(waiting.reduce(0) { $0 + $1.assetIDs.count }) položek z \(waiting.count) nahrávání",
+      Label(waiting.isEmpty ? "Fronta je prázdná. Vše je odeslané do Macu." : "Ve frontě: \(String(localized: "\(waiting.reduce(0) { $0 + $1.assetIDs.count }) položek")) z \(waiting.count) nahrávání",
             systemImage: waiting.isEmpty ? "checkmark.circle" : "clock")
         .font(.subheadline).foregroundStyle(waiting.isEmpty ? Color.snMuted : Color.snWarning)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -154,7 +154,7 @@ struct RemoteView: View {
           Image(systemName: "folder").foregroundStyle(Color.snAccent)
           VStack(alignment: .leading) {
             Text("Do relace").font(.caption).foregroundStyle(Color.snMuted)
-            Text(targetTitle.isEmpty ? "Vyber relaci" : targetTitle).font(.headline)
+            (targetTitle.isEmpty ? Text("Vyber relaci") : Text(verbatim: targetTitle)).font(.headline)
           }
           Spacer()
           NavigationLink("Změnit") {
@@ -203,7 +203,7 @@ struct RemoteView: View {
               ShotThumbnail(image: image)
             }
           }
-          Text("\(shots) \(shots == 1 ? "snímek" : shots < 5 ? "snímky" : "snímků"), na Macu zatím skryté")
+          Text("\(shots) snímků, na Macu zatím skryté")
             .font(.subheadline).foregroundStyle(Color.snMuted)
             .padding(.leading, thumbs.isEmpty ? 0 : 14)
         }
@@ -225,7 +225,7 @@ struct RemoteView: View {
             resetSeries(); finished = true
           } else {
             // Série zůstává; Dokončit jde zkusit znovu.
-            message = "Mac Dokončit nepřevzal. Zkontroluj spojení a zkus to znovu."
+            message = String(localized: "Mac Dokončit nepřevzal. Zkontroluj spojení a zkus to znovu.")
           }
         }
       }
@@ -247,7 +247,7 @@ struct RemoteView: View {
         Label(delay == 0 ? "Časovač" : "\(delay) s", systemImage: "timer")
           .labelStyle(.titleAndIcon)
       }
-      .accessibilityLabel(delay == 0 ? "Časovač vypnutý" : "Časovač \(delay) sekund")
+      .accessibilityLabel(delay == 0 ? Text("Časovač vypnutý") : Text("Časovač \(delay) sekund"))
     }
     // Displej připojený později se objeví; seznam se obnovuje, dokud je obrazovka otevřená.
     .task {
@@ -284,7 +284,7 @@ struct RemoteView: View {
     finished = false
     Task {
       if delay > 0 {
-        message = "Fotím za \(delay) s…"
+        message = String(localized: "Fotím za \(delay) s…")
         try? await Task.sleep(nanoseconds: UInt64(delay) * 1_000_000_000)
       }
       async let cooldown: Void = { try? await Task.sleep(nanoseconds: UInt64(minimumCaptureInterval * 1_000_000_000)) }()
@@ -310,7 +310,7 @@ struct RemoteView: View {
           }
         }
       } catch {
-        message = "Mac neodpověděl. Zkontroluj, že je zapnutý a ve stejné síti."
+        message = String(localized: "Mac neodpověděl. Zkontroluj, že je zapnutý a ve stejné síti.")
       }
       await cooldown
       cooling = false
@@ -330,13 +330,13 @@ struct RemoteView: View {
 
   func text(for failure: CaptureFailure) -> String {
     switch failure {
-    case .tooSoon: return "Mac je zaneprázdněný nebo snímky šly moc rychle po sobě. Zkus to znovu."
-    case .macLocked: return "Mac je zamčený nebo spí. Odemkni ho a zkus to znovu."
-    case .noScreenPermission: return "Mac nemá oprávnění k nahrávání obrazovky. Povol ho v Nastavení systému › Soukromí a zabezpečení."
-    case .displayGone: return "Displej se odpojil nebo změnil. Seznam displejů je obnovený."
-    case .declinedOnMac: return "Snímek byl na Macu odmítnut."
-    case .targetUnavailable: return "Relace na Macu není dostupná. Vyber jinou."
-    case .internalError: return "Snímek se na Macu nepovedl. Zkus to znovu."
+    case .tooSoon: return String(localized: "Mac je zaneprázdněný nebo snímky šly moc rychle po sobě. Zkus to znovu.")
+    case .macLocked: return String(localized: "Mac je zamčený nebo spí. Odemkni ho a zkus to znovu.")
+    case .noScreenPermission: return String(localized: "Mac nemá oprávnění k nahrávání obrazovky. Povol ho v Nastavení systému › Soukromí a zabezpečení.")
+    case .displayGone: return String(localized: "Displej se odpojil nebo změnil. Seznam displejů je obnovený.")
+    case .declinedOnMac: return String(localized: "Snímek byl na Macu odmítnut.")
+    case .targetUnavailable: return String(localized: "Relace na Macu není dostupná. Vyber jinou.")
+    case .internalError: return String(localized: "Snímek se na Macu nepovedl. Zkus to znovu.")
     }
   }
 }

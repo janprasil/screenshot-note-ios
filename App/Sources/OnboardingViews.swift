@@ -23,8 +23,8 @@ struct WelcomeView: View {
 
 struct Feature: View {
   var symbol: String
-  var title: String
-  var text: String
+  var title: LocalizedStringKey
+  var text: LocalizedStringKey
 
   var body: some View {
     HStack(alignment: .top, spacing: 14) {
@@ -213,21 +213,21 @@ struct PairingView: View {
       } catch PhoneLinkError.outdated(let outdated) {
         error = outdated.message
       } catch PhoneLinkError.timeout {
-        self.error = "Mac se nepodařilo najít. Měj obě zařízení blízko u sebe a appku na Macu spuštěnou."
+        self.error = String(localized: "Mac se nepodařilo najít. Měj obě zařízení blízko u sebe a appku na Macu spuštěnou.")
       } catch is CancellationError {
       } catch {
         // TLS odmítnutí: Mac už tuhle pozvánku nezná.
-        self.error = "Kód už neplatí. Na Macu zobraz nový."
+        self.error = String(localized: "Kód už neplatí. Na Macu zobraz nový.")
       }
     }
   }
 
   func message(for code: LinkErrorCode) -> String {
     switch code {
-    case .inviteExpired: return "Kód vypršel. Na Macu zobraz nový."
-    case .inviteUsed: return "Kód už byl použitý. Na Macu zobraz nový."
-    case .pairingDeclined: return "Párování na Macu odmítnuto."
-    default: return "Párování se nepovedlo."
+    case .inviteExpired: return String(localized: "Kód vypršel. Na Macu zobraz nový.")
+    case .inviteUsed: return String(localized: "Kód už byl použitý. Na Macu zobraz nový.")
+    case .pairingDeclined: return String(localized: "Párování na Macu odmítnuto.")
+    default: return String(localized: "Párování se nepovedlo.")
     }
   }
 }
