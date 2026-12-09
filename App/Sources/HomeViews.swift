@@ -196,7 +196,7 @@ struct RemoteView: View {
         .accessibilityElement(children: .combine)
       }
       if finished {
-        Text("Série je na Macu uložená v relaci.").font(.subheadline).foregroundStyle(Color.snSuccess).frame(maxWidth: .infinity)
+        Text("Série čeká na Macu na kontrolu a uložení.").font(.subheadline).foregroundStyle(Color.snSuccess).frame(maxWidth: .infinity)
       }
       Button("Dokončit a ukázat na Macu") {
         // ID se zachytí teď; Task by jinak přečetl už nové ID série.
