@@ -5,6 +5,9 @@ struct HomeView: View {
   @EnvironmentObject var model: AppModel
   /// Cesta z připomínky žije jen v této navigaci; nová navigace začne bez ní.
   @State private var route: RecordingRoute?
+  /// Obrazovka pro screenshoty do App Store (-SNDemo -SNScreen …).
+  @State private var shot: DemoScreen?
+  @State private var shotTaken = false
 
   var body: some View {
     ScrollView {
@@ -43,8 +46,23 @@ struct HomeView: View {
     .navigationDestination(item: $route) { route in
       RecordingView(reviewOnAppear: route == .review)
     }
-    .onAppear(perform: takeRoute)
+    .navigationDestination(item: $shot) { screen in
+      switch screen {
+      case .remote: RemoteView()
+      case .record: RecordSetupView()
+      case .settings: SettingsView()
+      }
+    }
+    .onAppear { takeRoute(); takeShot() }
+    .onChange(of: model.demo) { _, _ in takeShot() }
     .onChange(of: model.recordingRoute) { _, _ in takeRoute() }
+  }
+
+  /// Jen poprvé, po návratu zpět už ne.
+  func takeShot() {
+    guard model.demo, !shotTaken, route == nil else { return }
+    shotTaken = true
+    shot = DemoScreen.requested
   }
 
   func takeRoute() {
