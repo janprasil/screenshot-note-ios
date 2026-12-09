@@ -546,6 +546,18 @@ enum RecordingRoute: Hashable, Identifiable {
   var id: Self { self }
 }
 
+/// Obrazovka, kterou ukázka otevře po spuštění s -SNScreen.
+enum DemoScreen: String, Hashable, Identifiable {
+  case remote, record, settings
+  var id: Self { self }
+
+  static var requested: DemoScreen? {
+    let args = ProcessInfo.processInfo.arguments
+    guard let i = args.firstIndex(of: "-SNScreen"), i + 1 < args.count else { return nil }
+    return DemoScreen(rawValue: args[i + 1])
+  }
+}
+
 /// Ukázka bez Macu, hlavně pro App Review.
 enum DemoData {
   static let mac = PairedMac(macID: UUID(uuidString: "00000000-0000-0000-0000-00000000000A")!, macName: String(localized: "Ukázkový Mac"), deviceKey: Data(count: 32))

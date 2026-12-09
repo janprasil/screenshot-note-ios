@@ -20,6 +20,9 @@ xcodegen generate
 open ScreenshotNoteIOS.xcodeproj
 ```
 
+## App Store
+Listing texts, review notes, export compliance and the TestFlight steps are in `docs/app-store.md`. `scripts/app-store-screenshots.sh` captures the demo screens in Czech and English.
+
 ## Versioning
 The Mac app depends on `ScreenshotNoteLink` by version tag (`X.Y.Z`, created from `main` after merge; see `CHANGELOG.md`). The package stays free of UIKit, AppKit and SwiftUI (`scripts/check-package-imports.sh`, run in CI). When the protocol versions differ, both apps say which one to update.
 

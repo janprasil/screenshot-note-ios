@@ -1,0 +1,97 @@
+# App Store Connect
+
+Podklady pro záznam appky a TestFlight (ios #13). Texty jsou návrh, před odesláním je schválí Jan.
+
+## Záznam appky
+
+| Pole | Hodnota |
+|---|---|
+| Bundle ID | `cz.janprasil.screenshotnote.ios` (widget `cz.janprasil.screenshotnote.ios.widgets`) |
+| App Group | `group.cz.janprasil.screenshotnote` |
+| Tým | `9NWSHFDN9T` |
+| SKU | `screenshotnote-ios` |
+| Primární jazyk | čeština; lokalizace angličtina |
+| Kategorie | Developer Tools, vedlejší Productivity |
+| Cena | zdarma, bez nákupů v appce |
+| Věková kategorie | 4+ (žádný z dotazníku neplatí) |
+| Copyright | 2026 Jan Prášil |
+| Podpora | https://screenshotnote.com/help |
+| Marketing | https://screenshotnote.com |
+| Zásady ochrany osobních údajů | https://screenshotnote.com/legal/apps_privacy (článek pro iPhone čeká na schválení, viz web `docs/legal-drafts/NOTES.md`) |
+
+## Texty (cs)
+
+- **Název:** Screenshot Note
+- **Podtitul (30):** Screenshoty z iPhonu do Macu
+- **Propagační text (170):** Nahrávej testování svojí appky a na konci pošli screenshoty i záznamy obrazovky do jedné relace na Macu. Bez účtu, bez cloudu v telefonu.
+- **Klíčová slova (100):** screenshot,záznam obrazovky,testování,QA,bug report,Mac,relace,anotace,spoušť,vývojář
+- **Popis:**
+
+  Screenshot Note pro iPhone je společník aplikace Screenshot Note na Macu.
+
+  NAHRÁVÁNÍ DO RELACE
+  Zapni nahrávání a testuj svou appku. Screenshoty a záznamy obrazovky děláš jako obvykle. Na konci appka najde ve Fotkách všechno z doby nahrávání, ty odškrtneš, co do relace nepatří, a zbytek pošle do Macu. Zapomněl jsi nahrávání zapnout? Otoč minutku zpátky až o hodinu.
+
+  SPOUŠŤ PRO MAC
+  Vyber displej Macu a zmáčkni spoušť na telefonu. Snímek pořídí Mac a přidá ho do relace, i s časovačem.
+
+  NA ZAMČENÉ OBRAZOVCE
+  Běžící nahrávání vidíš v Live Activity a Dynamic Islandu, ukončíš ho jedním klepnutím. Po dvou hodinách ti appka připomene, že nahrávání pořád běží.
+
+  SOUKROMÍ
+  iPhone mluví jen s tvým spárovaným Macem, napřímo přes místní síť nebo Wi‑Fi mezi zařízeními, šifrovaně. Bez účtu a bez analytiky. Na Macu všechno čeká na tvou kontrolu, do cloudu nic nejde samo.
+
+  Potřebuješ Screenshot Note pro Mac, je zdarma: screenshotnote.com/download
+
+## Texty (en)
+
+- **Name:** Screenshot Note
+- **Subtitle (30):** iPhone screenshots to your Mac
+- **Promotional text (170):** Record your app testing and send the screenshots and screen recordings into one session on your Mac. No account, no cloud on the phone.
+- **Keywords (100):** screenshot,screen recording,testing,QA,bug report,Mac,session,annotate,shutter,developer
+- **Description:**
+
+  Screenshot Note for iPhone is the companion to Screenshot Note on the Mac.
+
+  RECORD INTO A SESSION
+  Start recording and test your app. Take screenshots and screen recordings as usual. When you stop, the app finds everything from that time in Photos, you uncheck what doesn't belong, and the rest goes to your Mac. Forgot to start recording? Turn the dial back up to an hour.
+
+  SHUTTER FOR YOUR MAC
+  Pick a Mac display and press the shutter on your phone. The Mac takes the shot and adds it to the session, with a timer if you like.
+
+  ON THE LOCK SCREEN
+  See the running recording in a Live Activity and the Dynamic Island, and stop it with one tap. After two hours the app reminds you that recording is still on.
+
+  PRIVACY
+  Your iPhone talks only to your paired Mac, directly over the local network or device-to-device Wi‑Fi, encrypted. No account and no analytics. On the Mac everything waits for your review; nothing goes to the cloud on its own.
+
+  You need Screenshot Note for Mac, it's free: screenshotnote.com/download
+
+## Screenshoty
+
+`scripts/app-store-screenshots.sh` pořídí 5 obrazovek ukázky česky i anglicky na iPhonu 17 Pro Max (6,9″, 1320 × 2868) do `build/app-store-screenshots/{cs,en}`:
+domů, spoušť, výběr relace, minutka, nastavení. Ukázka běží s `-SNDemo`, konkrétní obrazovku otevře `-SNScreen remote|record|settings`, minutku `-SNPreviewStart`.
+
+## Poznámky pro App Review (en)
+
+> Screenshot Note for iPhone is a companion to the free Screenshot Note app for macOS (https://screenshotnote.com/download). It works only with a Mac paired over the local network, so the review device needs no account.
+>
+> To review without a Mac: open the app, tap "Continue", then "Allow and search" (iOS asks for Local Network access; either answer works), and on the "Pair with a Mac" screen tap "Try the demo without a Mac". The demo shows a sample Mac with two displays and sample sessions; you can try the shutter, recording into a session with the rewind dial, and Settings. Nothing is sent in demo mode. A paired user can also start the demo from Settings › About › "Try the demo".
+>
+> Permissions: Photos (full access) to find screenshots and screen recordings taken during a recording; Local Network and Bonjour (_snlink._tcp) to find the paired Mac; Camera only to scan the pairing QR code; Notifications for a local reminder after two hours of recording. The app has no server and collects no data.
+
+## Šifrování (export compliance)
+
+`ITSAppUsesNonExemptEncryption = NO` je v `App/Info.plist`. Appka používá jen šifrování systému (TLS v Network.framework, CryptoKit pro odvození klíče při párování) pro spojení s vlastním Macem uživatele, což spadá pod výjimku pro standardní šifrování. Dokumentace k exportu se nenahrává.
+
+## App Privacy
+
+**Data Not Collected.** Appka vývojáři ani třetím stranám nic neposílá, nemá server, analytiku, reklamu ani hlášení pádů (`PrivacyInfo.xcprivacy`: tracking false, žádná sbíraná data). Data jdou jen mezi zařízeními uživatele (iPhone → jeho Mac), to se za sběr nepočítá.
+
+## TestFlight
+
+1. V App Store Connect založit appku s údaji výše (Jan, účet vývojáře).
+2. V Xcode: Product › Archive (schéma ScreenshotNote, cíl Any iOS Device), Distribute App › App Store Connect › Upload. Podpis automaticky týmem `9NWSHFDN9T`, App Group musí být v profilu appky i widgetu.
+3. Interní testování: přidat Jana jako interního testera, build je k dispozici po zpracování (obvykle do 30 min).
+4. Externí testování (volitelné) vyžaduje beta review: použít poznámky pro review výše a kontaktní údaje.
+5. Před vydáním: zvýšit `MARKETING_VERSION` / `CURRENT_PROJECT_VERSION` v `project.yml`, zásady pro iPhone schválené a publikované.

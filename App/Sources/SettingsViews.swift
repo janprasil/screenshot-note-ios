@@ -26,6 +26,14 @@ struct SettingsView: View {
   var body: some View {
     List {
       Section {
+        // Ukázka má jen svůj Mac, bez detailu a odebrání.
+        if model.demo {
+          HStack {
+            Text(DemoData.mac.macName)
+            Spacer()
+            Text("Ukázka, nic se neposílá").font(.subheadline).foregroundStyle(Color.snSuccess)
+          }
+        }
         ForEach(model.pairedMacs) { mac in
           NavigationLink { MacDetailView(macID: mac.macID) } label: {
             HStack {
@@ -39,7 +47,7 @@ struct SettingsView: View {
       } header: {
         Text("Macy")
       } footer: {
-        if model.pairedMacs.isEmpty { Text("Zatím žádný spárovaný Mac.") }
+        if model.pairedMacs.isEmpty && !model.demo { Text("Zatím žádný spárovaný Mac.") }
       }
       Section {
         Toggle("Live Activity při nahrávání", isOn: $model.liveActivityEnabled)
