@@ -3,6 +3,7 @@ import SwiftUI
 
 @main
 struct ScreenshotNoteApp: App {
+  @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
   @StateObject private var model = AppModel()
   @State private var invite: PairingInvite?
   @Environment(\.scenePhase) private var scenePhase

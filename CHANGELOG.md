@@ -3,6 +3,7 @@
 Releases of the `ScreenshotNoteLink` package, tagged `X.Y.Z` from `main`. Every protocol change gets an entry; an incompatible message change also raises `linkProtocolVersion`.
 
 ## Unreleased
+- `RecordingReminder`: when to remind about a long recording (every 2 hours from the start, never sooner than a minute ahead), unit-tested.
 - `RewindDialMath`: the start-point dial's drag and VoiceOver math (0–60 minutes back, no jump across zero), now unit-tested.
 
 ## 0.1.0 (protocol 1)

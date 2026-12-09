@@ -327,7 +327,10 @@ struct PhotosAccessView: View {
 
 struct RecordingView: View {
   @EnvironmentObject var model: AppModel
+  /// Z připomínky „Dokončit“ se otevře rovnou kontrola.
+  var reviewOnAppear = false
   @State private var review = false
+  @State private var reviewOpened = false
 
   var body: some View {
     TimelineView(.periodic(from: .now, by: 1)) { context in
@@ -354,6 +357,12 @@ struct RecordingView: View {
     }
     .navigationBarBackButtonHidden()
     .navigationDestination(isPresented: $review) { ReviewView() }
+    .onAppear {
+      model.recordingScreens += 1
+      // Po návratu z kontroly se znovu neotevře.
+      if reviewOnAppear && !reviewOpened { reviewOpened = true; review = true }
+    }
+    .onDisappear { model.recordingScreens = max(0, model.recordingScreens - 1) }
   }
 
   func elapsed(at now: Date) -> String {
@@ -408,6 +417,8 @@ struct ReviewView: View {
         }
       }
     }
+    .onAppear { model.reviewVisible = true }
+    .onDisappear { model.reviewVisible = false }
     .task {
       if CaptureLibrary.access == .undetermined { _ = await CaptureLibrary.requestAccess() }
       assets = model.capturesSinceStart()
@@ -553,38 +564,5 @@ struct QueueView: View {
       if r.notices.contains(.itemsMissingOnPhone) { parts.append("některé položky už ve Fotkách nejsou") }
       return parts.joined(separator: ", ") + "."
     }
-  }
-}
-
-struct SettingsView: View {
-  @EnvironmentObject var model: AppModel
-
-  var body: some View {
-    List {
-      Section("Macy") {
-        ForEach(model.pairedMacs) { mac in
-          HStack {
-            Text(mac.macName)
-            Spacer()
-            if mac.macID == model.activeMacID { Text(model.connection == .connected ? "Připojeno" : "Vybraný").foregroundStyle(Color.snMuted) }
-          }
-          .contentShape(Rectangle())
-          .onTapGesture { model.activeMacID = mac.macID; Task { await model.connectIfPossible() } }
-          .swipeActions { Button("Odebrat", role: .destructive) { model.forget(mac) } }
-        }
-        NavigationLink("Přidat Mac") { FindMacView() }
-      }
-      Section("O aplikaci") {
-        Button("Vyzkoušet ukázku") { model.enterDemo() }
-        Link("Ochrana osobních údajů", destination: URL(string: "https://screenshotnote.com")!)
-        Link("Podmínky použití", destination: URL(string: "https://screenshotnote.com")!)
-        Link("Podpora a zpětná vazba", destination: URL(string: "https://screenshotnote.com")!)
-      }
-      Section {
-        Text("Screenshot Note pro iPhone \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")")
-          .font(.footnote).foregroundStyle(Color.snMuted)
-      }
-    }
-    .navigationTitle("Nastavení")
   }
 }

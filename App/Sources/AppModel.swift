@@ -35,6 +35,11 @@ final class AppModel: ObservableObject {
   @Published private(set) var sendProgress: (sent: Int64, total: Int64)?
   /// Změna znovu postaví navigaci a vrátí na úvod.
   @Published var rootID = UUID()
+  /// Požadavek připomínky na otevření nahrávání; HomeView ho převezme a smaže.
+  @Published var recordingRoute: RecordingRoute?
+  /// Obrazovka nahrávání nebo kontroly je vidět; připomínka ji pak nepřestaví.
+  var recordingScreens = 0
+  var reviewVisible = false
   /// Odstup dalšího pokusu o připojení po selhání.
   private var retryDelay: TimeInterval = 1
   /// Zbývající automatické pokusy; doplní se novým párováním, změnou v síti nebo spojením.
@@ -45,7 +50,10 @@ final class AppModel: ObservableObject {
   /// Selhání TLS za sebou; jedno může být jen ořezané spojení.
   private var tlsFailures = 0
 
-  func popToRoot() { rootID = UUID() }
+  func popToRoot() {
+    recordingRoute = nil
+    rootID = UUID()
+  }
 
   let deviceID: UUID
   let phone: PhoneLink
@@ -69,6 +77,7 @@ final class AppModel: ObservableObject {
     if activeMacID == nil { activeMacID = pairedMacs.first?.macID }
     // Odesílání přerušené ukončením appky se zkusí znovu.
     for i in queue.indices where queue[i].status == .sending { queue[i].status = .waiting }
+    ReminderCenter.shared.onAction = { [weak self] action in self?.openFromReminder(action) }
   }
 
   var activeMac: PairedMac? { pairedMacs.first { $0.macID == activeMacID } }
@@ -318,13 +327,29 @@ final class AppModel: ObservableObject {
   func startRecording(target: SessionRef, title: String, startedAt: Date = Date()) {
     guard let mac = activeMac ?? (demo ? DemoData.mac : nil) else { return }
     let start = max(startedAt, Date().addingTimeInterval(-Self.maxRewind))
-    recording = RecordingState(startedAt: start, macID: mac.macID, target: target, targetTitle: title)
+    let state = RecordingState(startedAt: start, macID: mac.macID, target: target, targetTitle: title)
+    recording = state
     FileStore.save(recording, as: "recording.json")
+    // Ukázka nic neplánuje; o oprávnění se žádá až u prvního nahrávání.
+    guard !demo else { return }
+    Task { await ReminderCenter.shared.schedule(for: state) { [weak self] in self?.recording == state } }
   }
 
   func cancelRecording() {
+    if let recording { ReminderCenter.shared.cancel(for: recording) }
     recording = nil
+    recordingRoute = nil
     FileStore.save(Optional<RecordingState>.none, as: "recording.json")
+  }
+
+  /// Připomínka otevře běžící nahrávání, u Dokončit rovnou kontrolu.
+  private func openFromReminder(_ action: ReminderCenter.Action) {
+    guard recording != nil else { return }
+    // Rozdělaná kontrola nebo otevřené nahrávání zůstávají, jak jsou.
+    if reviewVisible || (action == .open && recordingScreens > 0) { return }
+    popToRoot()
+    // Nová navigace vznikne až po změně rootID.
+    Task { @MainActor in self.recordingRoute = action == .finish ? .review : .recording }
   }
 
   func capturesSinceStart() -> [PHAsset] {
@@ -461,6 +486,11 @@ final class AppModel: ObservableObject {
     displays = DemoData.displays
     library = DemoData.library
   }
+}
+
+enum RecordingRoute: Hashable, Identifiable {
+  case recording, review
+  var id: Self { self }
 }
 
 /// Ukázka bez Macu, hlavně pro App Review.
