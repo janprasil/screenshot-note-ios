@@ -30,7 +30,23 @@ final class AppModel: ObservableObject {
   @Published var versionNotice: String?
   /// Pozvánky, se kterými už proběhl pokus o párování.
   @Published private(set) var usedInvites: Set<UUID> = []
-  @Published private(set) var recording: RecordingState? = FileStore.load("recording.json", as: RecordingState.self)
+  @Published private(set) var recording: RecordingState? = AppModel.storedRecording()
+
+  /// Ukázkové nahrávání ze starší verze nepatří do skutečné appky.
+  private static func storedRecording() -> RecordingState? {
+    guard let stored = RecordingStore.load() else { return nil }
+    if stored.macID == DemoData.mac.macID { RecordingStore.save(nil); return nil }
+    return stored
+  }
+  /// Synchronizace Live Activity běží po jedné, jinak by vznikly dvě aktivity.
+  private var liveActivitySync: Task<Void, Never>?
+  /// Live Activity při nahrávání; přepínač v Nastavení.
+  @Published var liveActivityEnabled = LiveActivityController.enabled {
+    didSet {
+      UserDefaults.standard.set(liveActivityEnabled, forKey: LiveActivityController.defaultsKey)
+      syncLiveActivity()
+    }
+  }
   @Published private(set) var queue: [QueuedBatch] = FileStore.load("queue.json", as: [QueuedBatch].self) ?? []
   @Published private(set) var sendProgress: (sent: Int64, total: Int64)?
   /// Změna znovu postaví navigaci a vrátí na úvod.
@@ -77,7 +93,11 @@ final class AppModel: ObservableObject {
     if activeMacID == nil { activeMacID = pairedMacs.first?.macID }
     // Odesílání přerušené ukončením appky se zkusí znovu.
     for i in queue.indices where queue[i].status == .sending { queue[i].status = .waiting }
-    ReminderCenter.shared.onAction = { [weak self] action in self?.openFromReminder(action) }
+    ReminderCenter.shared.onAction = { [weak self] action in self?.openRecording(review: action == .finish) }
+    // Ukončit v Live Activity zapisuje stav mimo model.
+    NotificationCenter.default.addObserver(forName: .recordingStoreChanged, object: nil, queue: .main) { [weak self] _ in
+      MainActor.assumeIsolated { self?.reloadRecording() }
+    }
   }
 
   var activeMac: PairedMac? { pairedMacs.first { $0.macID == activeMacID } }
@@ -329,38 +349,71 @@ final class AppModel: ObservableObject {
     let start = max(startedAt, Date().addingTimeInterval(-Self.maxRewind))
     let state = RecordingState(startedAt: start, macID: mac.macID, target: target, targetTitle: title)
     recording = state
-    FileStore.save(recording, as: "recording.json")
-    // Ukázka nic neplánuje; o oprávnění se žádá až u prvního nahrávání.
+    // Ukázka nic neukládá ani neplánuje; o oprávnění se žádá až u prvního nahrávání.
     guard !demo else { return }
+    RecordingStore.save(recording)
     Task { await ReminderCenter.shared.schedule(for: state) { [weak self] in self?.recording == state } }
+    syncLiveActivity()
   }
 
   func cancelRecording() {
-    if let recording { ReminderCenter.shared.cancel(for: recording) }
+    if let recording, !demo { ReminderCenter.shared.cancel(for: recording) }
     recording = nil
     recordingRoute = nil
-    FileStore.save(Optional<RecordingState>.none, as: "recording.json")
+    // Ukázka nesmaže skutečné nahrávání.
+    if !demo { RecordingStore.save(nil) }
+    syncLiveActivity()
   }
 
-  /// Připomínka otevře běžící nahrávání, u Dokončit rovnou kontrolu.
-  private func openFromReminder(_ action: ReminderCenter.Action) {
+  /// Nahrávání ukončené v Live Activity běží dál od místa, kde přestalo.
+  func resumeRecording() {
+    guard var state = recording, state.endedAt != nil else { return }
+    state.endedAt = nil
+    recording = state
+    guard !demo else { return }
+    RecordingStore.save(state)
+    Task { await ReminderCenter.shared.schedule(for: state) { [weak self] in self?.recording == state } }
+    syncLiveActivity()
+  }
+
+  /// Stav ze sdíleného souboru; mohla ho změnit akce z Live Activity.
+  func reloadRecording() {
+    guard !demo else { return }
+    let stored = Self.storedRecording()
+    if stored != recording { recording = stored }
+  }
+
+  /// Live Activity podle stavu nahrávání; v ukázce žádná.
+  func syncLiveActivity() {
+    let previous = liveActivitySync
+    liveActivitySync = Task { [weak self] in
+      await previous?.value
+      // Stav se čte až při běhu, ne při volání.
+      guard let self else { return }
+      await LiveActivityController.sync(self.demo ? nil : self.recording)
+    }
+  }
+
+  /// Připomínka nebo Live Activity otevře nahrávání, u ukončeného nebo Dokončit rovnou kontrolu.
+  func openRecording(review: Bool) {
     guard recording != nil else { return }
     // Rozdělaná kontrola nebo otevřené nahrávání zůstávají, jak jsou.
-    if reviewVisible || (action == .open && recordingScreens > 0) { return }
+    if reviewVisible || (!review && recordingScreens > 0) { return }
     popToRoot()
     // Nová navigace vznikne až po změně rootID.
-    Task { @MainActor in self.recordingRoute = action == .finish ? .review : .recording }
+    Task { @MainActor in self.recordingRoute = review ? .review : .recording }
   }
 
   func capturesSinceStart() -> [PHAsset] {
     guard let recording else { return [] }
-    return CaptureLibrary.captures(from: recording.startedAt, to: Date())
+    return CaptureLibrary.captures(from: recording.startedAt, to: recording.endedAt ?? Date())
   }
 
   /// Ukončí nahrávání a zařadí vybrané položky do fronty.
   func finishRecording(sending assets: [PHAsset]) {
     guard let recording else { return }
-    if !assets.isEmpty {
+    // Ukázka nic nezařazuje; dávka by se po restartu poslala.
+    if !assets.isEmpty && !demo {
       queue.append(QueuedBatch(id: UUID(), macID: recording.macID, target: recording.target, targetTitle: recording.targetTitle, assetIDs: assets.map(\.localIdentifier), createdAt: Date()))
       saveQueue()
     }

@@ -47,13 +47,8 @@ final class ReminderCenter: NSObject, UNUserNotificationCenterDelegate {
 
   /// Ruší jen připomínku daného nahrávání; novější nahrávání má vlastní.
   func cancel(for recording: RecordingState) {
-    let id = Self.requestID(for: recording)
-    center.removePendingNotificationRequests(withIdentifiers: [id])
-    center.removeDeliveredNotifications(withIdentifiers: [id])
-  }
-
-  private static func requestID(for recording: RecordingState) -> String {
-    "recording-reminder-\(recording.macID.uuidString)-\(Int(recording.startedAt.timeIntervalSince1970))"
+    center.removePendingNotificationRequests(withIdentifiers: [recording.reminderID])
+    center.removeDeliveredNotifications(withIdentifiers: [recording.reminderID])
   }
 
   private func add(for recording: RecordingState) async {
@@ -65,17 +60,17 @@ final class ReminderCenter: NSObject, UNUserNotificationCenterDelegate {
     content.sound = .default
     content.categoryIdentifier = Self.categoryID
     let trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(1, fire.timeIntervalSinceNow), repeats: false)
-    try? await center.add(UNNotificationRequest(identifier: Self.requestID(for: recording), content: content, trigger: trigger))
+    try? await center.add(UNNotificationRequest(identifier: recording.reminderID, content: content, trigger: trigger))
   }
 
   private func handle(_ actionID: String) async {
     // Stav se čte ze souboru; appka mohla být spuštěná jen kvůli této akci.
-    guard let recording = FileStore.load("recording.json", as: RecordingState.self) else { return }
-    // Další připomínka za 2 h po každé reakci; ukončení nahrávání ji zruší.
-    if actionID != UNNotificationDismissActionIdentifier {
+    guard let recording = RecordingStore.load() else { return }
+    // Další připomínka za 2 h po každé reakci; ukončení nahrávání ji zruší. Ukončené nahrávání už nepřipomíná.
+    if actionID != UNNotificationDismissActionIdentifier && recording.endedAt == nil {
       await add(for: recording)
       // Nahrávání mezitím skončilo: nová připomínka se hned zruší.
-      if FileStore.load("recording.json", as: RecordingState.self) != recording { cancel(for: recording); return }
+      if RecordingStore.load() != recording { cancel(for: recording); return }
     }
     switch actionID {
     case Self.finishID:
