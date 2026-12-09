@@ -40,7 +40,7 @@ struct RecordingLiveActivity: Widget {
       } compactLeading: {
         StatusDot(ended: context.state.endedAt != nil)
       } compactTrailing: {
-        Elapsed(state: context.state).monospacedDigit().frame(width: 64)
+        Elapsed(state: context.state).monospacedDigit().minimumScaleFactor(0.7).frame(width: 64)
       } minimal: {
         StatusDot(ended: context.state.endedAt != nil)
       }

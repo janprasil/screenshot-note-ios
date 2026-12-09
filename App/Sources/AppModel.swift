@@ -30,11 +30,13 @@ final class AppModel: ObservableObject {
   @Published var versionNotice: String?
   /// Pozvánky, se kterými už proběhl pokus o párování.
   @Published private(set) var usedInvites: Set<UUID> = []
-  @Published private(set) var recording: RecordingState? = {
-    // Ukázkové nahrávání ze starší verze nepatří do skutečné appky.
+  @Published private(set) var recording: RecordingState? = AppModel.storedRecording()
+
+  /// Ukázkové nahrávání ze starší verze nepatří do skutečné appky.
+  private static func storedRecording() -> RecordingState? {
     guard let stored = RecordingStore.load(), stored.macID != DemoData.mac.macID else { return nil }
     return stored
-  }()
+  }
   /// Synchronizace Live Activity běží po jedné, jinak by vznikly dvě aktivity.
   private var liveActivitySync: Task<Void, Never>?
   /// Live Activity při nahrávání; přepínač v Nastavení.
@@ -354,7 +356,7 @@ final class AppModel: ObservableObject {
   }
 
   func cancelRecording() {
-    if let recording { ReminderCenter.shared.cancel(for: recording) }
+    if let recording, !demo { ReminderCenter.shared.cancel(for: recording) }
     recording = nil
     recordingRoute = nil
     // Ukázka nesmaže skutečné nahrávání.
@@ -376,7 +378,7 @@ final class AppModel: ObservableObject {
   /// Stav ze sdíleného souboru; mohla ho změnit akce z Live Activity.
   func reloadRecording() {
     guard !demo else { return }
-    let stored = RecordingStore.load()
+    let stored = Self.storedRecording()
     if stored != recording { recording = stored }
   }
 
@@ -409,7 +411,8 @@ final class AppModel: ObservableObject {
   /// Ukončí nahrávání a zařadí vybrané položky do fronty.
   func finishRecording(sending assets: [PHAsset]) {
     guard let recording else { return }
-    if !assets.isEmpty {
+    // Ukázka nic nezařazuje; dávka by se po restartu poslala.
+    if !assets.isEmpty && !demo {
       queue.append(QueuedBatch(id: UUID(), macID: recording.macID, target: recording.target, targetTitle: recording.targetTitle, assetIDs: assets.map(\.localIdentifier), createdAt: Date()))
       saveQueue()
     }

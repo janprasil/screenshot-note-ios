@@ -20,6 +20,8 @@ enum WebLinks {
 
 struct SettingsView: View {
   @EnvironmentObject var model: AppModel
+  @Environment(\.scenePhase) private var scenePhase
+  @State private var activitiesEnabled = true
 
   var body: some View {
     List {
@@ -44,7 +46,7 @@ struct SettingsView: View {
       } header: {
         Text("Chování")
       } footer: {
-        if ActivityAuthorizationInfo().areActivitiesEnabled {
+        if activitiesEnabled {
           Text("Na zamčené obrazovce a v Dynamic Islandu ukáže běžící nahrávání s tlačítkem Ukončit.")
         } else {
           Text("Živé aktivity jsou pro Screenshot Note vypnuté v Nastavení iOS.")
@@ -58,7 +60,8 @@ struct SettingsView: View {
         Text("Pošli si odkaz do Macu, třeba přes AirDrop. Appka pro Mac je zdarma.")
       }
       Section("O aplikaci") {
-        if !model.demo {
+        // Během nahrávání by se ukázka smíchala se skutečným nahráváním.
+        if !model.demo && model.recording == nil {
           Button { model.enterDemo() } label: { SettingsRow(title: "Vyzkoušet ukázku", symbol: nil) }
         }
         Link(destination: WebLinks.privacy) { SettingsRow(title: "Ochrana osobních údajů", symbol: "arrow.up.right") }
@@ -74,6 +77,8 @@ struct SettingsView: View {
       }
     }
     .navigationTitle("Nastavení")
+    // Přepínač v Nastavení iOS se mohl mezitím změnit.
+    .onChange(of: scenePhase, initial: true) { _, _ in activitiesEnabled = ActivityAuthorizationInfo().areActivitiesEnabled }
   }
 
   static var version: String {
