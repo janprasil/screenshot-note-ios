@@ -77,6 +77,8 @@ public final class LinkConnection: @unchecked Sendable {
 
   public var onReady: (() -> Void)?
   public var onFrame: ((Frame) -> Void)?
+  /// Jako `onFrame`, navíc s velikostí rámce na drátě pro `processed(size:)`; má přednost.
+  public var onSizedFrame: ((Frame, Int) -> Void)?
   public var onClose: ((Error?) -> Void)?
   /// Pro listener: handshake skončil (TLS hotové, nebo spojení zavřené).
   var onHandshakeEnded: (() -> Void)?
@@ -136,10 +138,16 @@ public final class LinkConnection: @unchecked Sendable {
 
   /// Příjemce zpracoval nejstarší předaný rámec; po poklesu pod limit se znovu čte.
   /// Rámce se vrací v pořadí, v jakém přišly, každý jednou.
-  public func processed() {
+  public func processed() { release(nil) }
+
+  /// Příjemce vrátil rámec dané velikosti z `onSizedFrame`, v libovolném pořadí.
+  public func processed(size: Int) { release(size) }
+
+  private func release(_ size: Int?) {
     queue.async { [self] in
       guard !sizes.isEmpty else { return }
-      pending -= sizes.removeFirst()
+      let i = size.flatMap { s in sizes.firstIndex(of: s) } ?? 0
+      pending -= sizes.remove(at: i)
       if paused, !finished, pending < (receiveBudget ?? .max) {
         paused = false
         receive()
@@ -172,6 +180,14 @@ public final class LinkConnection: @unchecked Sendable {
   }
 
   private func deliver(_ frame: Frame, size: Int) {
+    if let onSizedFrame {
+      if receiveBudget != nil {
+        sizes.append(size)
+        pending += size
+      }
+      onSizedFrame(frame, size)
+      return
+    }
     guard let onFrame else { return }
     // Počítá se jen rámec, který příjemce dostal a může vrátit.
     if receiveBudget != nil {

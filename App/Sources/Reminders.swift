@@ -56,7 +56,9 @@ final class ReminderCenter: NSObject, UNUserNotificationCenterDelegate {
     let hours = RecordingReminder.hours(startedAt: recording.startedAt, at: fire)
     let content = UNMutableNotificationContent()
     content.title = String(localized: "Nahrávání běží \(hours) h")
-    content.body = String(localized: "Do relace \(recording.targetTitle). Dokonči ho, nebo pokračuj dál.")
+    content.body = LiveActivityController.showsTitle
+      ? String(localized: "Do relace \(recording.targetTitle). Dokonči ho, nebo pokračuj dál.")
+      : String(localized: "Dokonči ho, nebo pokračuj dál.")
     content.sound = .default
     content.categoryIdentifier = Self.categoryID
     let trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(1, fire.timeIntervalSinceNow), repeats: false)

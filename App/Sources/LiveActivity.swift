@@ -10,6 +10,10 @@ enum LiveActivityController {
   /// Přepínač v Nastavení, výchozí zapnuto.
   static var enabled: Bool { UserDefaults.standard.object(forKey: defaultsKey) as? Bool ?? true }
 
+  static let titleKey = "lockScreenTitle"
+  /// Název relace na zamčené obrazovce a v připomínce; výchozí skrytý.
+  static var showsTitle: Bool { UserDefaults.standard.bool(forKey: titleKey) }
+
   /// Novou aktivitu spustí jen appka v popředí; iOS ji po 8 h ukončí a další návrat do appky ji obnoví.
   static func sync(_ recording: RecordingState?) async {
     let activities = Activity<RecordingActivityAttributes>.activities
@@ -33,7 +37,7 @@ enum LiveActivityController {
       case .request:
         guard let recording, ActivityAuthorizationInfo().areActivitiesEnabled else { continue }
         _ = try? Activity.request(
-          attributes: RecordingActivityAttributes(key: recording.key, targetTitle: recording.targetTitle),
+          attributes: RecordingActivityAttributes(key: recording.key, targetTitle: showsTitle ? recording.targetTitle : ""),
           content: RecordingActivity.content(recording),
           pushType: nil)
       }

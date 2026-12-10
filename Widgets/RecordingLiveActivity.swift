@@ -32,7 +32,7 @@ struct RecordingLiveActivity: Widget {
           Elapsed(state: context.state).font(.title3.monospacedDigit().weight(.semibold))
         }
         DynamicIslandExpandedRegion(.center) {
-          Text(context.attributes.targetTitle).font(.headline).lineLimit(1)
+          Text(context.attributes.targetTitle.isEmpty ? String(localized: "Relace na Macu") : context.attributes.targetTitle).font(.headline).lineLimit(1)
         }
         DynamicIslandExpandedRegion(.bottom) {
           StopButton(ended: context.state.endedAt != nil)
@@ -61,7 +61,7 @@ struct LockScreenView: View {
         Spacer()
         Elapsed(state: context.state).font(.title3.monospacedDigit().weight(.bold))
       }
-      Text(context.attributes.targetTitle).font(.headline).lineLimit(1)
+      Text(context.attributes.targetTitle.isEmpty ? String(localized: "Relace na Macu") : context.attributes.targetTitle).font(.headline).lineLimit(1)
       if ended {
         Text("Otevři appku a vyber, co poslat do Macu.").font(.footnote).opacity(0.8)
       } else {

@@ -51,11 +51,12 @@ struct SettingsView: View {
       }
       Section {
         Toggle("Live Activity při nahrávání", isOn: $model.liveActivityEnabled)
+        Toggle("Název relace na zamčené obrazovce", isOn: $model.lockScreenTitle)
       } header: {
         Text("Chování")
       } footer: {
         if activitiesEnabled {
-          Text("Na zamčené obrazovce a v Dynamic Islandu ukáže běžící nahrávání s tlačítkem Ukončit.")
+          Text("Na zamčené obrazovce a v Dynamic Islandu ukáže běžící nahrávání s tlačítkem Ukončit. Název relace se tam a v připomínce ukáže, jen když ho zapneš.")
         } else {
           Text("Živé aktivity jsou pro Screenshot Note vypnuté v Nastavení iOS.")
         }
