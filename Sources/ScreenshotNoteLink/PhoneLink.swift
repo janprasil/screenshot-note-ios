@@ -329,8 +329,10 @@ public struct PhoneLink: Sendable {
       if case PhoneLinkError.rejected = error { throw error }
       if case PhoneLinkError.outdated = error { throw error }
       session.close()
-      guard let check = try? await connect(to: paired, endpoint: endpoint) else { throw PhoneLinkError.closed }
-      check.close()
+      do { try await connect(to: paired, endpoint: endpoint).close() } catch {
+        if error is CancellationError { throw error }
+        throw PhoneLinkError.closed
+      }
     }
     return paired
   }
