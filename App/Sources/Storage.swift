@@ -43,6 +43,8 @@ struct QueuedBatch: Codable, Identifiable, Equatable {
   var result: BatchResult?
   /// Macy, kam se dávka už začala posílat; některý ji mohl přijmout bez odpovědi.
   var attemptedOn: [UUID]?
+  /// Otisk klíče Macu, pro který dávka vznikla; jiný klíč se stejným `macID` ji nedostane.
+  var macKeyID: String?
 }
 
 /// Malé JSON soubory v Application Support.

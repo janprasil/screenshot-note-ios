@@ -24,7 +24,7 @@ func run() async throws {
   let phone = PhoneLink(deviceID: store.deviceID, deviceName: "Testovací iPhone")
   if args.count >= 3 {
     guard let invite = URL(string: args[2]).flatMap(PairingInvite.init(url:)) else { print("špatná pozvánka"); exit(2) }
-    store.mac = try await phone.pair(invite: invite, endpoint: endpoint) { print("kód na iPhonu: \($0)") }
+    store.mac = try await phone.pair(invite: invite, endpoint: endpoint) { code in print("kód na iPhonu: \(code) (ukázka ho potvrdí sama)"); return true }
     save()
     print("spárováno s \(store.mac!.macName)")
   }

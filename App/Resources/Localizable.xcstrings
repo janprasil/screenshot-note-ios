@@ -1352,16 +1352,6 @@
         }
       }
     },
-    "Párování na Macu odmítnuto." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pairing was declined on the Mac."
-          }
-        }
-      }
-    },
     "Párování s %@" : {
       "localizations" : {
         "en" : {
@@ -1719,9 +1709,6 @@
           }
         }
       }
-    },
-    "screenshotnote-link://pair…" : {
-      "shouldTranslate" : false
     },
     "Screenshoty a záznamy obrazovky tvé appky skončí v jedné relaci." : {
       "localizations" : {
@@ -2401,16 +2388,6 @@
         }
       }
     },
-    "Zkontroluj, že Mac ukazuje stejný kód, a potvrď párování na Macu." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Check that the Mac shows the same code and confirm pairing on the Mac."
-          }
-        }
-      }
-    },
     "Zkusit znovu" : {
       "localizations" : {
         "en" : {
@@ -2467,6 +2444,126 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Deselect all"
+          }
+        }
+      }
+    },
+    "Kód se shoduje" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Code matches"
+          }
+        }
+      }
+    },
+    "Mac musí ukazovat stejný kód. Sedí?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Mac must show the same code. Does it match?"
+          }
+        }
+      }
+    },
+    "Mac se nepodařilo ověřit. Pokud jsi iPhone na Macu odebral, spáruj ho znovu." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't verify the Mac. If you removed this iPhone on the Mac, pair again."
+          }
+        }
+      }
+    },
+    "Mac „%@“ už je spárovaný. Párování ho nahradí. Pokračuj, jen když jsi kód právě zobrazil na svém Macu." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac “%@” is already paired. Pairing will replace it. Continue only if you just showed the code on your Mac."
+          }
+        }
+      }
+    },
+    "Nahradit a spárovat" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Replace and pair"
+          }
+        }
+      }
+    },
+    "Neshoduje se" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Doesn't match"
+          }
+        }
+      }
+    },
+    "Pokračuj, jen když jsi kód právě zobrazil na svém Macu. Spárovaný Mac dostává screenshoty z tohoto iPhonu." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continue only if you just showed the code on your Mac. The paired Mac receives screenshots from this iPhone."
+          }
+        }
+      }
+    },
+    "Potvrď párování i na Macu." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Confirm pairing on the Mac too."
+          }
+        }
+      }
+    },
+    "Párovací kód naskenuj přímo ve Screenshot Note (Spárovat s Macem)." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scan the pairing code directly in Screenshot Note (Pair with Mac)."
+          }
+        }
+      }
+    },
+    "Párování odmítnuto. Pokud kód nesouhlasil, na Macu zobraz nový a zkus to znovu." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pairing declined. If the code didn't match, show a new one on the Mac and try again."
+          }
+        }
+      }
+    },
+    "Spárovat s %@?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pair with %@?"
+          }
+        }
+      }
+    },
+    "https://screenshotnote.com/pair#…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "https://screenshotnote.com/pair#…"
           }
         }
       }

@@ -30,6 +30,9 @@ targets:
     entitlements:
       path: App/ScreenshotNote.entitlements
       properties:
+        # Pozvánka k párování jako universal link; AASA servíruje web.
+        com.apple.developer.associated-domains:
+          - applinks:screenshotnote.com
         com.apple.security.application-groups:
           - group.cz.janprasil.screenshotnote
     settings:

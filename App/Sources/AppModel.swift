@@ -26,6 +26,8 @@ final class AppModel: ObservableObject {
   @Published private(set) var displays: [DisplayInfo] = []
   @Published private(set) var library = LibrarySnapshot(sessions: [], folders: [])
   @Published var pairingCode: String?
+  /// Čeká na odpověď uživatele, jestli kód na iPhonu sedí s Macem.
+  private var codeAnswer: CheckedContinuation<Bool, Never>?
   /// Hláška o nesouhlasu verzí z odkazu pozvánky.
   @Published var versionNotice: String?
   /// Pozvánky, se kterými už proběhl pokus o párování.
@@ -64,7 +66,6 @@ final class AppModel: ObservableObject {
   /// Appka je v popředí; dokud je, pokusy o připojení nekončí.
   private var isActive = true
   /// Selhání TLS za sebou; jedno může být jen ořezané spojení.
-  private var tlsFailures = 0
 
   func popToRoot() {
     recordingRoute = nil
@@ -93,6 +94,10 @@ final class AppModel: ObservableObject {
     if activeMacID == nil { activeMacID = pairedMacs.first?.macID }
     // Odesílání přerušené ukončením appky se zkusí znovu.
     for i in queue.indices where queue[i].status == .sending { queue[i].status = .waiting }
+    // Starší fronta bez otisku: dávky patří klíči Macu, který je spárovaný teď.
+    for i in queue.indices where queue[i].macKeyID == nil {
+      queue[i].macKeyID = pairedMacs.first { $0.macID == queue[i].macID }?.keyID
+    }
     ReminderCenter.shared.onAction = { [weak self] action in self?.openRecording(review: action == .finish) }
     // Ukončit v Live Activity zapisuje stav mimo model.
     NotificationCenter.default.addObserver(forName: .recordingStoreChanged, object: nil, queue: .main) { [weak self] _ in
@@ -133,13 +138,14 @@ final class AppModel: ObservableObject {
 
   func connectIfPossible() async {
     guard !demo, session == nil, !connecting, let mac = activeMac else { return }
-    guard let found = discovered.first(where: { $0.macID == mac.macID }) else {
-      connection = .unavailable(String(localized: "Mimo dosah"))
-      return
-    }
-    // Mac ohlašuje jinou verzi protokolu; spojení by stejně odmítl.
-    if let outdated = found.outdated {
-      connection = .unavailable(outdated.message)
+    let found = PairingTrust.candidates(for: mac.macID, in: discovered)
+    guard !found.isEmpty else {
+      // Mac ohlašuje jinou verzi protokolu; spojení by stejně odmítl.
+      if let outdated = discovered.first(where: { $0.macID == mac.macID })?.outdated {
+        connection = .unavailable(outdated.message)
+      } else {
+        connection = .unavailable(String(localized: "Mimo dosah"))
+      }
       return
     }
     connecting = true
@@ -147,7 +153,7 @@ final class AppModel: ObservableObject {
     let gen = generation
     connection = .connecting
     do {
-      let s = try await phone.connect(to: mac, endpoint: found.endpoint)
+      let s = try await phone.connect(to: mac, candidates: found.map(\.endpoint))
       // Mezitím se změnil Mac nebo se spojení zahodilo.
       guard gen == generation, s.macID == activeMacID else { s.close(); return }
       connecting = false
@@ -173,22 +179,21 @@ final class AppModel: ObservableObject {
       session?.close()
       session = nil
       connection = .unavailable(outdated.message)
+    } catch PhoneLinkError.rejected(.badProof) {
+      guard gen == generation else { return }
+      connecting = false
+      connection = .unavailable(String(localized: "Mac tento iPhone odebral"))
     } catch {
       guard gen == generation else { return }
       connecting = false
       session?.close()
       session = nil
-      // Mac nezná klíč tohoto iPhonu (odebral ho); po druhém odmítnutí už opakování nepomůže.
-      if Self.isRefused(error) {
-        tlsFailures += 1
-        if tlsFailures >= 2 {
-          connection = .unavailable(String(localized: "Mac tento iPhone odebral"))
-          return
-        }
+      // Selhání TLS neříká, kdo odmítl: Mac, který iPhone nezná, nebo cizí služba se stejným ID. Zkouší se dál.
+      if case PhoneLinkError.unverified = error {
+        connection = .unavailable(String(localized: "Mac se nepodařilo ověřit. Pokud jsi iPhone na Macu odebral, spáruj ho znovu."))
       } else {
-        tlsFailures = 0
+        connection = .unavailable(String(localized: "Screenshot Note na Macu neběží"))
       }
-      connection = .unavailable(String(localized: "Screenshot Note na Macu neběží"))
       scheduleRetry(gen)
     }
   }
@@ -227,20 +232,12 @@ final class AppModel: ObservableObject {
   private func resetRetries() {
     retryDelay = 1
     retriesLeft = Self.maxRetries
-    tlsFailures = 0
   }
 
   /// Ruční pokus obnoví i automatické opakování.
   func retryConnect() async {
     resetRetries()
     await connectIfPossible()
-  }
-
-  /// Odmítnutý TLS handshake nebo důkaz znamená, že Mac iPhone nezná.
-  private static func isRefused(_ error: Error) -> Bool {
-    if case PhoneLinkError.rejected(.badProof) = error { return true }
-    if let nw = error as? NWError, case .tls = nw { return true }
-    return false
   }
 
   /// Další pokus o připojení s rostoucím odstupem; Mac třeba právě restartuje listener.
@@ -281,29 +278,58 @@ final class AppModel: ObservableObject {
 
   // MARK: Párování
 
-  @discardableResult func pair(with invite: PairingInvite) async throws -> PairedMac {
+  /// Spáruje iPhone s Macem z pozvánky. Mac se stejným ID nahradí jen s `allowReplace`; nový Mac se aktivním stane,
+  /// jen když žádný aktivní není. Klíč se uloží až po potvrzení kódu na iPhonu i na Macu.
+  @discardableResult func pair(with invite: PairingInvite, allowReplace: Bool) async throws -> PairedMac {
+    if PairingTrust.existing(for: invite, in: pairedMacs) != nil && !allowReplace { throw PhoneLinkError.rejected(.pairingDeclined) }
     // Kód patří jen k tomuto pokusu.
     pairingCode = nil
-    defer { pairingCode = nil }
+    defer { pairingCode = nil; answerCode(false) }
     usedInvites.insert(invite.inviteID)
     startBrowsing()
     let deadline = Date().addingTimeInterval(15)
-    while discovered.first(where: { $0.macID == invite.macID }) == nil {
+    while PairingTrust.candidates(for: invite.macID, in: discovered).isEmpty {
       guard Date() < deadline else { throw PhoneLinkError.timeout }
       try await Task.sleep(nanoseconds: 300_000_000)
     }
-    let endpoint = discovered.first { $0.macID == invite.macID }!.endpoint
-    let mac = try await phone.pair(invite: invite, endpoint: endpoint) { code in
-      Task { @MainActor in self.pairingCode = code }
+    // Podvržená služba se stejným ID neprojde TLS s tajemstvím pozvánky; zkusí se další.
+    var mac: PairedMac?
+    var last: Error = PhoneLinkError.timeout
+    for found in PairingTrust.candidates(for: invite.macID, in: discovered) {
+      do {
+        mac = try await phone.pair(invite: invite, endpoint: found.endpoint) { code in await self.askCode(code) }
+        break
+      } catch let error where error is NWError {
+        last = error
+      }
     }
-    pairedMacs.removeAll { $0.macID == mac.macID }
-    pairedMacs.append(mac)
+    guard let mac else { throw last }
+    let result = PairingTrust.apply(mac, to: pairedMacs, active: activeMacID, allowReplace: allowReplace)
+    guard result.saved else { throw PhoneLinkError.rejected(.pairingDeclined) }
+    pairedMacs = result.paired
     PairedMacStore.save(pairedMacs)
-    if activeMacID == mac.macID { dropSession() } else { activeMacID = mac.macID }
+    // Dávky pro nahrazený klíč nikam neodejdou; uživatel je uvidí ve frontě.
+    if activeMacID == mac.macID { dropSession() } else if result.active != activeMacID { activeMacID = result.active }
     // Párování je hotové hned; Mac po něm restartuje listener, připojení doběhne na pozadí.
     resetRetries()
     Task { await connectIfPossible() }
     return mac
+  }
+
+  /// Ukáže kód a počká, až ho uživatel na iPhonu potvrdí nebo odmítne.
+  private func askCode(_ code: String) async -> Bool {
+    await withCheckedContinuation { c in
+      answerCode(false)
+      codeAnswer = c
+      pairingCode = code
+    }
+  }
+
+  /// Odpověď z obrazovky párování: kód na iPhonu sedí s Macem.
+  func answerCode(_ matches: Bool) {
+    let c = codeAnswer
+    codeAnswer = nil
+    c?.resume(returning: matches)
   }
 
   func forget(_ mac: PairedMac) {
@@ -414,7 +440,8 @@ final class AppModel: ObservableObject {
     guard let recording else { return }
     // Ukázka nic nezařazuje; dávka by se po restartu poslala.
     if !assets.isEmpty && !demo {
-      queue.append(QueuedBatch(id: UUID(), macID: recording.macID, target: recording.target, targetTitle: recording.targetTitle, assetIDs: assets.map(\.localIdentifier), createdAt: Date()))
+      queue.append(QueuedBatch(id: UUID(), macID: recording.macID, target: recording.target, targetTitle: recording.targetTitle, assetIDs: assets.map(\.localIdentifier), createdAt: Date(),
+        macKeyID: pairedMacs.first { $0.macID == recording.macID }?.keyID))
       saveQueue()
     }
     cancelRecording()
@@ -433,8 +460,9 @@ final class AppModel: ObservableObject {
       if flushAgain { flushAgain = false; Task { await flushQueue() } }
     }
     var skipped: Set<UUID> = []
-    while let session, let macID = session.macID,
-          let batch = queue.first(where: { $0.status == .waiting && $0.macID == macID && !skipped.contains($0.id) }) {
+    // Dávka odejde jen Macu s klíčem, pro který vznikla (ne jinému Macu se stejným ID).
+    while let session, let macID = session.macID, let mac = pairedMacs.first(where: { $0.macID == macID }),
+          let batch = queue.first(where: { $0.status == .waiting && PairingTrust.deliverable(batchMacID: $0.macID, batchKeyID: $0.macKeyID, to: mac) && !skipped.contains($0.id) }) {
       let gen = generation
       if let i = queue.firstIndex(where: { $0.id == batch.id }), queue[i].attemptedOn?.contains(macID) != true {
         queue[i].attemptedOn = (queue[i].attemptedOn ?? []) + [macID]

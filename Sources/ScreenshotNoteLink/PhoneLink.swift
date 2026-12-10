@@ -23,6 +23,8 @@ public enum PhoneLinkError: Error, Equatable {
   case unexpected(String)
   case closed
   case timeout
+  /// Žádný nalezený Mac s tímto `macID` neprošel TLS: Mac iPhone nezná, nebo se vydává za něj cizí služba.
+  case unverified
 }
 
 /// Doručené rámce a čekatelé na ně. Zámek místo actoru, aby se zachovalo pořadí rámců.
@@ -259,8 +261,9 @@ public struct PhoneLink: Sendable {
     self.deviceName = deviceName
   }
 
-  /// Spáruje se s Macem. `onCode` dostane ověřovací kód, který má ukázat i Mac.
-  public func pair(invite: PairingInvite, endpoint: NWEndpoint, onCode: @escaping @Sendable (String) -> Void) async throws -> PairedMac {
+  /// Spáruje se s Macem. `confirm` ukáže ověřovací kód (stejný jako na Macu) a vrátí, jestli ho uživatel na iPhonu potvrdil.
+  /// Mac se vrátí, až potvrdí obě strany; jinak `rejected(.pairingDeclined)`.
+  public func pair(invite: PairingInvite, endpoint: NWEndpoint, confirm: @escaping @Sendable (String) async -> Bool) async throws -> PairedMac {
     guard !invite.isExpired() else { throw PhoneLinkError.rejected(.inviteExpired) }
     let session = PhoneSession(link: LinkConnection(endpoint: endpoint, parameters: LinkTransport.clientParameters(identity: invite.pskIdentity, key: invite.psk)))
     defer { session.close() }
@@ -274,11 +277,40 @@ public struct PhoneLink: Sendable {
       return nil
     }.0
     let deviceKey = try LinkCrypto.deviceKey(privateKey: ephemeral, peerKey: macKey, secret: invite.secret, phoneKey: phoneKey, macKey: macKey)
-    onCode(LinkCrypto.verificationCode(secret: invite.secret, phoneNonce: nonce, macNonce: macNonce, phoneKey: phoneKey, macKey: macKey))
-    // Mac čeká na potvrzení uživatelem.
-    let accepted = try await session.expect(timeout: PairingInvite.lifetime) { if case .pairAccepted(let a) = $0 { return a }; return nil }.0
+    let code = LinkCrypto.verificationCode(secret: invite.secret, phoneNonce: nonce, macNonce: macNonce, phoneKey: phoneKey, macKey: macKey)
+    // Potvrzení na Macu a na iPhonu běží souběžně; klíč platí až s oběma.
+    async let macAnswer = session.expect(timeout: PairingInvite.lifetime) { if case .pairAccepted(let a) = $0 { return a }; return nil }
+    guard await confirm(code) else {
+      session.close()
+      _ = try? await macAnswer
+      throw PhoneLinkError.rejected(.pairingDeclined)
+    }
+    let accepted = try await macAnswer.0
     guard accepted.macID == invite.macID else { throw PhoneLinkError.unexpected("mac mismatch") }
     return PairedMac(macID: accepted.macID, macName: accepted.macName, deviceKey: deviceKey)
+  }
+
+  /// Zkusí všechny nalezené služby se stejným `macID`; podvržená služba tak nezablokuje skutečný Mac.
+  /// Odmítnutí od Macu, který prošel TLS s klíčem tohoto iPhonu, platí hned; samá selhání TLS dají `unverified`.
+  public func connect(to mac: PairedMac, candidates: [NWEndpoint]) async throws -> PhoneSession {
+    var last: Error = PhoneLinkError.timeout
+    var onlyTLS = !candidates.isEmpty
+    for endpoint in candidates {
+      do { return try await connect(to: mac, endpoint: endpoint) } catch {
+        if case PhoneLinkError.rejected = error { throw error }
+        if case PhoneLinkError.outdated = error { throw error }
+        if error is CancellationError { throw error }
+        if !Self.isTLSFailure(error) { onlyTLS = false }
+        last = error
+      }
+    }
+    throw onlyTLS ? PhoneLinkError.unverified : last
+  }
+
+  /// Handshake odmítnutý kvůli klíči (cizí služba nebo Mac, který iPhone nezná).
+  static func isTLSFailure(_ error: Error) -> Bool {
+    if let nw = error as? NWError, case .tls = nw { return true }
+    return false
   }
 
   public func connect(to mac: PairedMac, endpoint: NWEndpoint) async throws -> PhoneSession {

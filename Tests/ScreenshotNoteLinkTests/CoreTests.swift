@@ -57,9 +57,10 @@ final class PairingTests: XCTestCase {
 
   func testInviteRejectsForeignOrBrokenURL() {
     XCTAssertNil(PairingInvite(url: URL(string: "https://example.com/pair?v=1")!))
-    var c = URLComponents(url: PairingInvite(macID: UUID(), macName: "M").url, resolvingAgainstBaseURL: false)!
-    c.queryItems = c.queryItems!.map { $0.name == "s" ? URLQueryItem(name: "s", value: "abc") : $0 }
-    XCTAssertNil(PairingInvite(url: c.url!))
+    for url in [PairingInvite(macID: UUID(), macName: "M").url, PairingInvite(macID: UUID(), macName: "M").legacyURL] {
+      let broken = url.absoluteString.replacingOccurrences(of: #"s=[A-Za-z0-9_-]+"#, with: "s=abc", options: .regularExpression)
+      XCTAssertNil(PairingInvite(url: URL(string: broken)!))
+    }
   }
 
   func testInviteExpiry() {

@@ -78,6 +78,8 @@ public final class LinkConnection: @unchecked Sendable {
   public var onReady: (() -> Void)?
   public var onFrame: ((Frame) -> Void)?
   public var onClose: ((Error?) -> Void)?
+  /// Pro listener: handshake skončil (TLS hotové, nebo spojení zavřené).
+  var onHandshakeEnded: (() -> Void)?
 
   public init(_ connection: NWConnection) {
     self.connection = connection
@@ -92,6 +94,7 @@ public final class LinkConnection: @unchecked Sendable {
       guard let self else { return }
       switch state {
       case .ready:
+        self.endHandshake()
         self.onReady?()
         self.receive()
       case .failed(let error):
@@ -176,11 +179,34 @@ public final class LinkConnection: @unchecked Sendable {
     onFrame(frame)
   }
 
+  private func endHandshake() {
+    let ended = onHandshakeEnded
+    onHandshakeEnded = nil
+    ended?()
+  }
+
   private func finish(_ error: Error?) {
     guard !finished else { return }
+    endHandshake()
     finished = true
     if error != nil { connection.cancel() }
     onClose?(error)
+  }
+}
+
+/// Meze spojení před dokončeným TLS: nečinná spojení z okolí nesmí obsadit místa ověřených zařízení.
+public struct HandshakeLimits: Sendable, Equatable {
+  /// Nejvýš rozpracovaných handshaků celkem; zbytek limitu spojení zůstává ověřeným.
+  public var maxPending: Int
+  /// Nejvýš rozpracovaných handshaků z jedné adresy; nové spojení vytlačí nejstarší z téže adresy.
+  public var perHost: Int
+  /// Handshake, který do té doby neskončí, se zavře.
+  public var timeout: TimeInterval
+
+  public init(maxPending: Int = 6, perHost: Int = 2, timeout: TimeInterval = 5) {
+    self.maxPending = maxPending
+    self.perHost = perHost
+    self.timeout = timeout
   }
 }
 
@@ -188,6 +214,9 @@ public final class LinkConnection: @unchecked Sendable {
 public final class LinkListener: @unchecked Sendable {
   public let listener: NWListener
   private let queue = DispatchQueue(label: "screenshotnote.link.listener")
+  public var limits = HandshakeLimits()
+  /// Rozpracované handshaky, nejstarší první.
+  private var pending: [(id: ObjectIdentifier, host: String, link: LinkConnection)] = []
 
   public var onConnection: ((LinkConnection) -> Void)?
   public var onState: ((NWListener.State) -> Void)?
@@ -207,6 +236,7 @@ public final class LinkListener: @unchecked Sendable {
     listener.newConnectionHandler = { [weak self] c in
       guard let self else { c.cancel(); return }
       let link = LinkConnection(c)
+      self.admit(link, host: Self.host(of: c.endpoint))
       self.onConnection?(link)
       link.start()
     }
@@ -214,6 +244,35 @@ public final class LinkListener: @unchecked Sendable {
   }
 
   public func cancel() { listener.cancel() }
+
+  /// Počet rozpracovaných handshaků (pro testy).
+  public var pendingHandshakes: Int { queue.sync { pending.count } }
+
+  static func host(of endpoint: NWEndpoint) -> String {
+    if case .hostPort(let host, _) = endpoint { return "\(host)" }
+    return "\(endpoint)"
+  }
+
+  /// Běží na frontě listeneru: zařadí handshake, vytlačí nejstarší nad limitem a hlídá časový limit.
+  private func admit(_ link: LinkConnection, host: String) {
+    let id = ObjectIdentifier(link)
+    let sameHost = pending.filter { $0.host == host }
+    if sameHost.count >= max(limits.perHost, 1) { evict(sameHost[0].id) }
+    if pending.count >= max(limits.maxPending, 1) { evict(pending[0].id) }
+    pending.append((id, host, link))
+    link.onHandshakeEnded = { [weak self] in self?.queue.async { self?.pending.removeAll { $0.id == id } } }
+    queue.asyncAfter(deadline: .now() + limits.timeout) { [weak self, weak link] in
+      guard let self, self.pending.contains(where: { $0.id == id }) else { return }
+      self.evict(id)
+      _ = link
+    }
+  }
+
+  private func evict(_ id: ObjectIdentifier) {
+    guard let i = pending.firstIndex(where: { $0.id == id }) else { return }
+    let link = pending.remove(at: i).link
+    link.cancel()
+  }
 }
 
 public struct DiscoveredMac: Equatable, Sendable, Identifiable {
