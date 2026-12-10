@@ -95,9 +95,10 @@ final class AppModel: ObservableObject {
     // Odesílání přerušené ukončením appky se zkusí znovu.
     for i in queue.indices where queue[i].status == .sending { queue[i].status = .waiting }
     // Starší fronta bez otisku: dávky patří klíči Macu, který je spárovaný teď.
-    for i in queue.indices where queue[i].macKeyID == nil {
-      queue[i].macKeyID = pairedMacs.first { $0.macID == queue[i].macID }?.keyID
-    }
+    let unbound = queue.indices.filter { queue[$0].macKeyID == nil }
+    for i in unbound { queue[i].macKeyID = pairedMacs.first { $0.macID == queue[i].macID }?.keyID }
+    // Vazba platí hned; po pozdější výměně Macu by se jinak navázala na nový klíč.
+    if !unbound.isEmpty { saveQueue() }
     ReminderCenter.shared.onAction = { [weak self] action in self?.openRecording(review: action == .finish) }
     // Ukončit v Live Activity zapisuje stav mimo model.
     NotificationCenter.default.addObserver(forName: .recordingStoreChanged, object: nil, queue: .main) { [weak self] _ in
@@ -299,7 +300,7 @@ final class AppModel: ObservableObject {
       do {
         mac = try await phone.pair(invite: invite, endpoint: found.endpoint) { code in await self.askCode(code) }
         break
-      } catch let error where error is NWError {
+      } catch let error where error is NWError || (error as? PhoneLinkError).map(Self.triesNextCandidate) == true {
         last = error
       }
     }
@@ -316,12 +317,27 @@ final class AppModel: ObservableObject {
     return mac
   }
 
-  /// Ukáže kód a počká, až ho uživatel na iPhonu potvrdí nebo odmítne.
+  /// Služba, která nedokončí spojení, nezastaví zkoušení dalších se stejným ID.
+  private nonisolated static func triesNextCandidate(_ error: PhoneLinkError) -> Bool {
+    switch error {
+    case .timeout, .closed: return true
+    default: return false
+    }
+  }
+
+  /// Ukáže kód a počká, až ho uživatel na iPhonu potvrdí nebo odmítne; zrušené párování dotaz zavře.
   private func askCode(_ code: String) async -> Bool {
-    await withCheckedContinuation { c in
-      answerCode(false)
-      codeAnswer = c
-      pairingCode = code
+    await withTaskCancellationHandler {
+      await withCheckedContinuation { c in
+        answerCode(false)
+        codeAnswer = c
+        pairingCode = code
+      }
+    } onCancel: {
+      Task { @MainActor [weak self] in
+        self?.pairingCode = nil
+        self?.answerCode(false)
+      }
     }
   }
 

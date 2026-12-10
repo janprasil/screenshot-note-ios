@@ -252,6 +252,11 @@ public final class PhoneSession: @unchecked Sendable {
 }
 
 /// iPhone strana: párování a připojení ke spárovanému Macu.
+private enum PairStep: Sendable {
+  case phone(Bool)
+  case mac(PairAccepted)
+}
+
 public struct PhoneLink: Sendable {
   public var deviceID: UUID
   public var deviceName: String
@@ -278,15 +283,30 @@ public struct PhoneLink: Sendable {
     }.0
     let deviceKey = try LinkCrypto.deviceKey(privateKey: ephemeral, peerKey: macKey, secret: invite.secret, phoneKey: phoneKey, macKey: macKey)
     let code = LinkCrypto.verificationCode(secret: invite.secret, phoneNonce: nonce, macNonce: macNonce, phoneKey: phoneKey, macKey: macKey)
-    // Potvrzení na Macu a na iPhonu běží souběžně; klíč platí až s oběma.
-    async let macAnswer = session.expect(timeout: PairingInvite.lifetime) { if case .pairAccepted(let a) = $0 { return a }; return nil }
-    guard await confirm(code) else {
-      session.close()
-      _ = try? await macAnswer
-      throw PhoneLinkError.rejected(.pairingDeclined)
+    // Potvrzení na Macu a na iPhonu běží souběžně; chyba nebo odmítnutí jedné strany zruší druhou.
+    let accepted = try await withThrowingTaskGroup(of: PairStep.self) { group -> PairAccepted in
+      group.addTask { .phone(await confirm(code)) }
+      group.addTask { .mac(try await session.expect(timeout: PairingInvite.lifetime) { if case .pairAccepted(let a) = $0 { return a }; return nil }.0) }
+      var phoneConfirmed = false, macAccepted: PairAccepted?
+      do {
+        while let step = try await group.next() {
+          switch step {
+          case .phone(let ok):
+            guard ok else { throw PhoneLinkError.rejected(.pairingDeclined) }
+            phoneConfirmed = true
+          case .mac(let answer): macAccepted = answer
+          }
+          if phoneConfirmed, let macAccepted { return macAccepted }
+        }
+      } catch {
+        group.cancelAll()
+        session.close()
+        throw error
+      }
+      throw PhoneLinkError.closed
     }
-    let accepted = try await macAnswer.0
     guard accepted.macID == invite.macID else { throw PhoneLinkError.unexpected("mac mismatch") }
+    try await session.send(Frame(.pairConfirmed))
     return PairedMac(macID: accepted.macID, macName: accepted.macName, deviceKey: deviceKey)
   }
 

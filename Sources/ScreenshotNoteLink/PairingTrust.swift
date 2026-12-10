@@ -55,7 +55,9 @@ public enum PairingTrust {
   /// Dávku smí dostat jen Mac s klíčem, pro který vznikla. Dávka bez otisku (starší fronta) patří jen stejnému `macID`.
   public static func deliverable(batchMacID: UUID, batchKeyID: String?, to mac: PairedMac) -> Bool {
     guard batchMacID == mac.macID else { return false }
-    return batchKeyID.map { $0 == mac.keyID } ?? true
+    // Dávka bez otisku klíče nepatří žádnému ověřenému Macu; zůstane ve frontě k odebrání.
+    guard let batchKeyID else { return false }
+    return batchKeyID == mac.keyID
   }
 
   /// Všechny nalezené služby se shodným `macID` a podporovanou verzí; spojení je zkouší postupně.

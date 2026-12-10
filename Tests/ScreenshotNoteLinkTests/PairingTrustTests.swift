@@ -56,6 +56,7 @@ final class PairingTrustTests: XCTestCase {
     XCTAssertTrue(PairingTrust.deliverable(batchMacID: macID, batchKeyID: real.keyID, to: real))
     XCTAssertFalse(PairingTrust.deliverable(batchMacID: macID, batchKeyID: real.keyID, to: attacker))
     XCTAssertFalse(PairingTrust.deliverable(batchMacID: UUID(), batchKeyID: nil, to: real))
+    XCTAssertFalse(PairingTrust.deliverable(batchMacID: macID, batchKeyID: nil, to: real))
     XCTAssertNotEqual(real.keyID, attacker.keyID)
   }
 

@@ -130,6 +130,8 @@ public final class LinkConnection: @unchecked Sendable {
 
   public func cancel() {
     connection.cancel()
+    // Zrušení před `start()` nedá stavový callback; listener místo uvolní i tak.
+    queue.async { self.endHandshake() }
   }
 
   /// Příjemce zpracoval nejstarší předaný rámec; po poklesu pod limit se znovu čte.
@@ -263,8 +265,9 @@ public final class LinkListener: @unchecked Sendable {
     link.onHandshakeEnded = { [weak self] in self?.queue.async { self?.pending.removeAll { $0.id == id } } }
     queue.asyncAfter(deadline: .now() + limits.timeout) { [weak self, weak link] in
       guard let self, self.pending.contains(where: { $0.id == id }) else { return }
+      // Ověřené spojení, jehož odhlášení z fronty ještě nedoběhlo, se neruší.
+      if let link, case .ready = link.connection.state { self.pending.removeAll { $0.id == id }; return }
       self.evict(id)
-      _ = link
     }
   }
 
