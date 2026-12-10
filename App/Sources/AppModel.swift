@@ -52,6 +52,10 @@ final class AppModel: ObservableObject {
       syncLiveActivity()
     }
   }
+  /// Název relace na zamčené obrazovce; platí od dalšího nahrávání.
+  @Published var lockScreenTitle = LiveActivityController.showsTitle {
+    didSet { UserDefaults.standard.set(lockScreenTitle, forKey: LiveActivityController.titleKey) }
+  }
   @Published private(set) var queue: [QueuedBatch] = FileStore.load("queue.json", as: [QueuedBatch].self) ?? []
   @Published private(set) var sendProgress: (sent: Int64, total: Int64)?
   /// Změna znovu postaví navigaci a vrátí na úvod.
@@ -87,6 +91,10 @@ final class AppModel: ObservableObject {
   private var lastShot = CaptureThrottle()
 
   init() {
+    // Exporty z přerušeného odesílání se nenechávají ležet.
+    if let leftovers = try? FileManager.default.contentsOfDirectory(at: FileManager.default.temporaryDirectory, includingPropertiesForKeys: nil) {
+      for url in leftovers where UUID(uuidString: url.lastPathComponent) != nil { try? FileManager.default.removeItem(at: url) }
+    }
     if let raw = UserDefaults.standard.string(forKey: "deviceID"), let id = UUID(uuidString: raw) {
       deviceID = id
     } else {
@@ -537,7 +545,11 @@ final class AppModel: ObservableObject {
         continue
       }
       let exported: (URL, ItemHeader)
-      do { exported = try await CaptureLibrary.export(asset, to: tmp) } catch { throw ExportError.failed }
+      do { exported = try await CaptureLibrary.export(asset, to: tmp) } catch is CaptureLibrary.UnsupportedType {
+        // Formát, který Mac nepřijme, se vynechá jako chybějící.
+        missing.append(id)
+        continue
+      } catch { throw ExportError.failed }
       let (url, header) = exported
       files[id] = url
       items.append(header)

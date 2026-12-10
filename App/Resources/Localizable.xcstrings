@@ -287,6 +287,36 @@
         }
       }
     },
+    "Dokonči ho, nebo pokračuj dál." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finish it or keep going."
+          }
+        }
+      }
+    },
+    "Na zamčené obrazovce a v Dynamic Islandu ukáže běžící nahrávání s tlačítkem Ukončit. Název relace se tam a v připomínce ukáže, jen když ho zapneš." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shows the running recording with a Stop button on the Lock Screen and in the Dynamic Island. The session name appears there and in the reminder only if you turn it on."
+          }
+        }
+      }
+    },
+    "Název relace na zamčené obrazovce" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Session name on the Lock Screen"
+          }
+        }
+      }
+    },
     "−%lld min" : {
       "localizations" : {
         "en" : {
@@ -968,16 +998,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "There are no sessions on the Mac yet."
-          }
-        }
-      }
-    },
-    "Na zamčené obrazovce a v Dynamic Islandu ukáže běžící nahrávání s tlačítkem Ukončit." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Shows the running recording on the Lock Screen and in the Dynamic Island with a Stop button."
           }
         }
       }

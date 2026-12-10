@@ -80,9 +80,13 @@ enum FileStore {
     return try? JSONDecoder().decode(type, from: data)
   }
 
-  static func save<T: Encodable>(_ value: T?, as name: String) {
-    let url = directory.appendingPathComponent(name)
+  /// Fronta a stav série patří jen tomuto iPhonu: nejdou do zálohy. Náhledy obrazovky Macu se čtou jen odemčené.
+  static func save<T: Encodable>(_ value: T?, as name: String, protection: Data.WritingOptions = .completeFileProtectionUntilFirstUserAuthentication) {
+    var url = directory.appendingPathComponent(name)
     guard let value else { try? FileManager.default.removeItem(at: url); return }
-    try? JSONEncoder().encode(value).write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+    guard (try? JSONEncoder().encode(value).write(to: url, options: [.atomic, protection])) != nil else { return }
+    var values = URLResourceValues()
+    values.isExcludedFromBackup = true
+    try? url.setResourceValues(values)
   }
 }

@@ -41,6 +41,16 @@
         }
       }
     },
+    "Relace na Macu" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Session on the Mac"
+          }
+        }
+      }
+    },
     "Ukončeno" : {
       "localizations" : {
         "en" : {

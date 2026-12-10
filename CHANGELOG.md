@@ -2,6 +2,10 @@
 
 Releases of the `ScreenshotNoteLink` package, tagged `X.Y.Z` from `main`. Every protocol change gets an entry; an incompatible message change also raises `linkProtocolVersion`.
 
+## 0.2.1 (protocol 1)
+- `PhoneSession` reads with a receive budget: frames waiting in the inbox hold at most 8 MiB; past that the connection stops reading until frames are taken. A `chunk` frame from the Mac closes the session (the phone never receives batch data).
+- `LinkThumbnail.image(_:)`: thumbnails from the Mac are decoded only as PNG or JPEG up to 256 KiB, downscaled to at most 640 px.
+
 ## 0.2.0 (protocol 1)
 - Pairing invite is a universal link `https://screenshotnote.com/pair#…`; the secret stays in the fragment. `PairingInvite.legacyURL` and parsing of the old custom-scheme form remain for the in-app scanner.
 - `PhoneLink.pair(invite:endpoint:confirm:)`: the phone confirms the verification code too; the device key is returned only after both sides confirm. New `LinkMessage.pairConfirmed` (phone → Mac) and `pairFinished` (Mac → phone): the Mac stores the new key only after the phone confirms, the phone stores it only after `pairFinished`; otherwise both keep the previous key. Not compatible with 0.1 on either side (unknown message cases fail to decode); fine while the iOS app is unreleased, pair both with 0.2.

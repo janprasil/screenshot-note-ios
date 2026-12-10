@@ -285,7 +285,7 @@ struct RemoteView: View {
       // Série rozpracovaná před ukončením appky pokračuje.
       if shots == 0, !model.demo, let saved = RemoteSeriesState.load(macID: model.activeMacID) {
         seriesID = saved.seriesID; target = saved.target; targetTitle = saved.title; shots = saved.shots
-        thumbData = saved.thumbs; thumbs = saved.thumbs.compactMap(UIImage.init(data:))
+        thumbData = saved.thumbs; thumbs = saved.thumbs.compactMap { LinkThumbnail.image($0).map(UIImage.init(cgImage:)) }
       }
       if target == nil, let open = model.library.sessions.first(where: \.isOpenOnMac) ?? model.library.sessions.first {
         target = .existing(id: open.id)
@@ -319,7 +319,7 @@ struct RemoteView: View {
             // Pořadí drží Mac; iPhone ho jen ukazuje.
             shots = max(shots + 1, result.indexInSeries)
             // Dekóduje se jednou, ne při každém vykreslení.
-            if let data = result.thumbnail, let image = UIImage(data: data) {
+            if let data = result.thumbnail, let image = LinkThumbnail.image(data).map({ UIImage(cgImage: $0) }) {
               thumbs = Array((thumbs + [image]).suffix(4)); thumbData = Array((thumbData + [data]).suffix(4))
             }
             message = nil
@@ -343,7 +343,7 @@ struct RemoteView: View {
 
   func saveSeries() {
     guard !model.demo, let target, let macID = model.activeMacID else { return }
-    FileStore.save(RemoteSeriesState(seriesID: seriesID, macID: macID, target: target, title: targetTitle, shots: shots, thumbs: thumbData, updatedAt: Date()), as: RemoteSeriesState.file)
+    FileStore.save(RemoteSeriesState(seriesID: seriesID, macID: macID, target: target, title: targetTitle, shots: shots, thumbs: thumbData, updatedAt: Date()), as: RemoteSeriesState.file, protection: .completeFileProtection)
   }
 
   func text(for failure: CaptureFailure) -> String {
@@ -367,7 +367,7 @@ struct DisplayPreview: View {
   private var image: UIImage? {
     guard let data else { return nil }
     if let hit = Self.cache.object(forKey: data as NSData) { return hit }
-    guard let decoded = UIImage(data: data) else { return nil }
+    guard let decoded = LinkThumbnail.image(data).map({ UIImage(cgImage: $0) }) else { return nil }
     Self.cache.setObject(decoded, forKey: data as NSData)
     return decoded
   }

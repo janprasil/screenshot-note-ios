@@ -29,8 +29,9 @@ public enum PhoneLinkError: Error, Equatable {
 
 /// Doručené rámce a čekatelé na ně. Zámek místo actoru, aby se zachovalo pořadí rámců.
 final class Inbox: @unchecked Sendable {
-  /// Kolik nevyzvednutých rámců se drží; starší se zahodí.
+  /// Kolik nevyzvednutých rámců a bajtů se drží; starší se zahodí.
   static let maxPending = 64
+  static let maxPendingBytes = 8 << 20
 
   private struct Waiter {
     var id: UUID
@@ -38,6 +39,8 @@ final class Inbox: @unchecked Sendable {
     var c: CheckedContinuation<Frame, Error>
   }
 
+  /// Volá se pro každý rámec, který inbox předal nebo zahodil; spojení pak čte dál.
+  var released: (@Sendable () -> Void)?
   private let lock = NSLock()
   private var frames: [Frame] = []
   private var waiters: [Waiter] = []
@@ -49,11 +52,15 @@ final class Inbox: @unchecked Sendable {
       let w = waiters.remove(at: i)
       lock.unlock()
       w.c.resume(returning: frame)
+      released?()
       return
     }
     frames.append(frame)
-    if frames.count > Self.maxPending { frames.removeFirst(frames.count - Self.maxPending) }
+    var dropped = 0
+    if frames.count > Self.maxPending { dropped = frames.count - Self.maxPending; frames.removeFirst(dropped) }
+    while frames.count > 1, frames.reduce(0, { $0 + $1.body.count }) > Self.maxPendingBytes { frames.removeFirst(); dropped += 1 }
     lock.unlock()
+    for _ in 0..<dropped { released?() }
   }
 
   func close(_ error: Error) {
@@ -79,6 +86,7 @@ final class Inbox: @unchecked Sendable {
           let f = frames.remove(at: i)
           lock.unlock()
           c.resume(returning: f)
+          released?()
         } else if let closedError {
           lock.unlock()
           c.resume(throwing: closedError)
@@ -122,7 +130,14 @@ public final class PhoneSession: @unchecked Sendable {
 
   init(link: LinkConnection) {
     self.link = link
-    link.onFrame = { [inbox] f in inbox.push(f) }
+    // Mac iPhonu data dávky neposílá; takový rámec spojení ukončí.
+    // Nevyzvednuté rámce drží spojení pod limitem; nad ním přestane číst.
+    link.receiveBudget = Inbox.maxPendingBytes
+    inbox.released = { [weak link] in link?.processed() }
+    link.onFrame = { [inbox, weak link] f in
+      if case .chunk = f.message { link?.cancel(); return }
+      inbox.push(f)
+    }
     link.onReady = { [weak self] in self?.resolveOpen(nil) }
     link.onClose = { [weak self] e in
       guard let self else { return }

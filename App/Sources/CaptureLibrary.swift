@@ -57,6 +57,19 @@ enum CaptureLibrary {
   }
 
   /// Vyexportuje aktuální podobu položky (i po úpravě ve Fotkách) do dočasného souboru.
+  struct UnsupportedType: Error {}
+
+  static func fileExtension(for uti: String, kind: ItemKind) -> String? {
+    switch (kind, uti) {
+    case (.screenshot, "public.png"): "png"
+    case (.screenshot, "public.jpeg"): "jpg"
+    case (.screenshot, "public.heic"): "heic"
+    case (.screenRecording, "com.apple.quicktime-movie"): "mov"
+    case (.screenRecording, "public.mpeg-4"): "mp4"
+    default: nil
+    }
+  }
+
   static func export(_ asset: PHAsset, to directory: URL) async throws -> (URL, ItemHeader) {
     guard let kind = kind(of: asset) else { throw CocoaError(.fileReadUnsupportedScheme) }
     let resources = PHAssetResource.assetResources(for: asset)
@@ -64,9 +77,9 @@ enum CaptureLibrary {
     guard let resource = preferred.lazy.compactMap({ t in resources.first { $0.type == t } }).first else {
       throw CocoaError(.fileNoSuchFile)
     }
-    let ext = (resource.originalFilename as NSString).pathExtension.lowercased()
-    let safeExt = BatchHeader.allowedExtensions.contains(ext) ? ext : (kind == .screenshot ? "png" : "mov")
-    let url = directory.appendingPathComponent(UUID().uuidString).appendingPathExtension(safeExt)
+    // Typ určí obsah ve Fotkách, ne název souboru; jiný formát se neposílá.
+    guard let ext = fileExtension(for: resource.uniformTypeIdentifier, kind: kind) else { throw UnsupportedType() }
+    let url = directory.appendingPathComponent(UUID().uuidString).appendingPathExtension(ext)
     let options = PHAssetResourceRequestOptions()
     options.isNetworkAccessAllowed = true
     try await PHAssetResourceManager.default().writeData(for: resource, toFile: url, options: options)
