@@ -224,6 +224,7 @@ final class Demo: @unchecked Sendable {
     case .pairConfirmed:
       // Ukázka ukládá klíč hned; skutečný Mac ho nechá platit až teď.
       print("iPhone potvrdil kód")
+      c.send(Frame(.pairFinished))
 
     case .hello(let h):
       guard h.version == linkProtocolVersion else { reject(c, .versionMismatch); return }

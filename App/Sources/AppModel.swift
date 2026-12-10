@@ -28,6 +28,9 @@ final class AppModel: ObservableObject {
   @Published var pairingCode: String?
   /// Čeká na odpověď uživatele, jestli kód na iPhonu sedí s Macem.
   private var codeAnswer: CheckedContinuation<Bool, Never>?
+  private var codePrompt: UUID?
+  /// Kód už uživatel viděl: další kandidát by ho ukázal znovu, zkoušení končí.
+  private var codeShown = false
   /// Hláška o nesouhlasu verzí z odkazu pozvánky.
   @Published var versionNotice: String?
   /// Pozvánky, se kterými už proběhl pokus o párování.
@@ -285,6 +288,7 @@ final class AppModel: ObservableObject {
     if PairingTrust.existing(for: invite, in: pairedMacs) != nil && !allowReplace { throw PhoneLinkError.rejected(.pairingDeclined) }
     // Kód patří jen k tomuto pokusu.
     pairingCode = nil
+    codeShown = false
     defer { pairingCode = nil; answerCode(false) }
     usedInvites.insert(invite.inviteID)
     startBrowsing()
@@ -300,7 +304,7 @@ final class AppModel: ObservableObject {
       do {
         mac = try await phone.pair(invite: invite, endpoint: found.endpoint) { code in await self.askCode(code) }
         break
-      } catch let error where error is NWError || (error as? PhoneLinkError).map(Self.triesNextCandidate) == true {
+      } catch let error where !codeShown && (error is NWError || (error as? PhoneLinkError).map(Self.triesNextCandidate) == true) {
         last = error
       }
     }
@@ -327,16 +331,21 @@ final class AppModel: ObservableObject {
 
   /// Ukáže kód a počká, až ho uživatel na iPhonu potvrdí nebo odmítne; zrušené párování dotaz zavře.
   private func askCode(_ code: String) async -> Bool {
-    await withTaskCancellationHandler {
+    let prompt = UUID()
+    return await withTaskCancellationHandler {
       await withCheckedContinuation { c in
         answerCode(false)
         codeAnswer = c
+        codePrompt = prompt
+        codeShown = true
         pairingCode = code
       }
     } onCancel: {
+      // Zavře jen svůj dotaz, ne novější.
       Task { @MainActor [weak self] in
-        self?.pairingCode = nil
-        self?.answerCode(false)
+        guard let self, self.codePrompt == prompt else { return }
+        self.pairingCode = nil
+        self.answerCode(false)
       }
     }
   }

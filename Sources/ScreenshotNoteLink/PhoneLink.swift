@@ -267,7 +267,8 @@ public struct PhoneLink: Sendable {
   }
 
   /// Spáruje se s Macem. `confirm` ukáže ověřovací kód (stejný jako na Macu) a vrátí, jestli ho uživatel na iPhonu potvrdil.
-  /// Mac se vrátí, až potvrdí obě strany; jinak `rejected(.pairingDeclined)`.
+  /// Mac se vrátí, až potvrdí obě strany a Mac klíč uloží; jinak `rejected(.pairingDeclined)`.
+  /// `confirm` musí reagovat na zrušení úlohy (selhání na straně Macu ji zruší).
   public func pair(invite: PairingInvite, endpoint: NWEndpoint, confirm: @escaping @Sendable (String) async -> Bool) async throws -> PairedMac {
     guard !invite.isExpired() else { throw PhoneLinkError.rejected(.inviteExpired) }
     let session = PhoneSession(link: LinkConnection(endpoint: endpoint, parameters: LinkTransport.clientParameters(identity: invite.pskIdentity, key: invite.psk)))
@@ -307,6 +308,8 @@ public struct PhoneLink: Sendable {
     }
     guard accepted.macID == invite.macID else { throw PhoneLinkError.unexpected("mac mismatch") }
     try await session.send(Frame(.pairConfirmed))
+    // Klíč platí, až ho Mac uloží; bez potvrzení by každá strana měla jiný.
+    _ = try await session.expect(timeout: 15) { if case .pairFinished = $0 { return true }; return nil }
     return PairedMac(macID: accepted.macID, macName: accepted.macName, deviceKey: deviceKey)
   }
 

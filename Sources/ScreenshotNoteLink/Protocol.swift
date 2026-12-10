@@ -316,6 +316,8 @@ public enum LinkMessage: Codable, Equatable, Sendable {
   case pairAccepted(PairAccepted)
   /// iPhone potvrdil ověřovací kód; Mac teprve teď nechá nový klíč platit.
   case pairConfirmed
+  /// Mac uložil nový klíč; iPhone si ho teprve teď uloží taky.
+  case pairFinished
   case listDisplays
   case displays([DisplayInfo])
   case listLibrary
