@@ -3,8 +3,8 @@
 Releases of the `ScreenshotNoteLink` package, tagged `X.Y.Z` from `main`. Every protocol change gets an entry; an incompatible message change also raises `linkProtocolVersion`.
 
 ## 0.2.1 (protocol 1)
-- `PhoneSession` reads with a receive budget: frames waiting in the inbox hold at most 8 MiB; past that the connection stops reading until frames are taken. A `chunk` frame from the Mac closes the session (the phone never receives batch data).
-- `LinkThumbnail.image(_:)`: thumbnails from the Mac are decoded only as PNG or JPEG up to 256 KiB, downscaled to at most 640 px.
+- `PhoneSession` reads with a receive budget. Frames waiting in the inbox are counted by wire size and hold at most 8 MiB; older ones are dropped, and replies nobody took are dropped after a minute, so reading never stalls. New `LinkConnection.onSizedFrame` and `processed(size:)` release frames in any order. A `chunk` frame from the Mac closes the session (the phone never receives batch data).
+- `LinkThumbnail.image(_:)`: thumbnails from the Mac are decoded only as PNG or JPEG up to 256 KiB, downscaled to at most 640 px; images larger than 4096 px a side or 16 MP (read from the header) are rejected before decoding.
 
 ## 0.2.0 (protocol 1)
 - Pairing invite is a universal link `https://screenshotnote.com/pair#…`; the secret stays in the fragment. `PairingInvite.legacyURL` and parsing of the old custom-scheme form remain for the in-app scanner.

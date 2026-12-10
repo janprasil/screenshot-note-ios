@@ -63,7 +63,7 @@ enum CaptureLibrary {
     switch (kind, uti) {
     case (.screenshot, "public.png"): "png"
     case (.screenshot, "public.jpeg"): "jpg"
-    case (.screenshot, "public.heic"): "heic"
+    case (.screenshot, "public.heic"), (.screenshot, "public.heif"): "heic"
     case (.screenRecording, "com.apple.quicktime-movie"): "mov"
     case (.screenRecording, "public.mpeg-4"): "mp4"
     default: nil

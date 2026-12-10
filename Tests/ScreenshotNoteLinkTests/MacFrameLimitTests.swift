@@ -66,5 +66,34 @@ final class MacFrameLimitTests: XCTestCase {
     CGImageDestinationAddImage(dest, try XCTUnwrap(ctx.makeImage()), nil)
     XCTAssertTrue(CGImageDestinationFinalize(dest))
     XCTAssertNil(LinkThumbnail.image(tiff as Data))
+    // Malý soubor s obřími rozměry se nedekóduje.
+    let gray = try XCTUnwrap(CGContext(data: nil, width: 5000, height: 5000, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue))
+    let bomb = NSMutableData()
+    let bombDest = try XCTUnwrap(CGImageDestinationCreateWithData(bomb, "public.png" as CFString, 1, nil))
+    CGImageDestinationAddImage(bombDest, try XCTUnwrap(gray.makeImage()), nil)
+    XCTAssertTrue(CGImageDestinationFinalize(bombDest))
+    XCTAssertLessThanOrEqual(bomb.length, LinkThumbnail.maxBytes)
+    XCTAssertNil(LinkThumbnail.image(bomb as Data))
   }
+
+  func testInboxDropsByWireSizeAndAgeAndReleasesEachFrameOnce() {
+    let inbox = Inbox()
+    let released = Box()
+    inbox.released = { size in released.add(size) }
+    let start = Date()
+    // Malé tělo, velká hlavička: počítá se velikost na drátě.
+    for i in 0..<12 { inbox.push(Frame(.listDisplays), size: 1 << 20, now: start.addingTimeInterval(Double(i))) }
+    XCTAssertEqual(released.total, 4 << 20)
+    // Stará nevyzvednutá odpověď odejde po minutě.
+    inbox.push(Frame(.listDisplays), size: 10, now: start.addingTimeInterval(200))
+    XCTAssertEqual(released.total, 12 << 20)
+    XCTAssertLessThanOrEqual(Inbox.maxPendingBytes + FrameCodec.maxHeader + FrameCodec.maxBody, Inbox.receiveBudget)
+  }
+}
+
+private final class Box: @unchecked Sendable {
+  private let lock = NSLock()
+  private var sum = 0
+  func add(_ n: Int) { lock.lock(); sum += n; lock.unlock() }
+  var total: Int { lock.lock(); defer { lock.unlock() }; return sum }
 }
