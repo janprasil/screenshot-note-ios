@@ -8,6 +8,8 @@ final class FramingTests: XCTestCase {
       Frame(.listDisplays),
       Frame(.chunk(ChunkHeader(batchID: UUID(), itemID: "A/L0/001", offset: 4096)), body: Data((0..<5000).map { UInt8($0 % 251) })),
       Frame(.batchEnd(batchID: UUID())),
+      Frame(.pairConfirmed),
+      Frame(.pairFinished),
     ]
     var wire = Data()
     for f in frames { wire.append(try FrameCodec.encode(f)) }

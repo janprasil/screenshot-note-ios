@@ -295,9 +295,20 @@ public struct PhoneLink: Sendable {
           case .phone(let ok):
             guard ok else { throw PhoneLinkError.rejected(.pairingDeclined) }
             phoneConfirmed = true
-          case .mac(let answer): macAccepted = answer
+          case .mac(let answer):
+            macAccepted = answer
+            // Mac už čeká jen na iPhone; zavřené spojení nebo chyba od Macu ukončí výzvu s kódem.
+            if !phoneConfirmed {
+              group.addTask {
+                _ = try await session.expect(timeout: 180) { _ -> Bool? in nil }
+                throw PhoneLinkError.closed
+              }
+            }
           }
-          if phoneConfirmed, let macAccepted { return macAccepted }
+          if phoneConfirmed, let macAccepted {
+            group.cancelAll()
+            return macAccepted
+          }
         }
       } catch {
         group.cancelAll()
@@ -309,8 +320,19 @@ public struct PhoneLink: Sendable {
     guard accepted.macID == invite.macID else { throw PhoneLinkError.unexpected("mac mismatch") }
     try await session.send(Frame(.pairConfirmed))
     // Klíč platí, až ho Mac uloží; bez potvrzení by každá strana měla jiný.
-    _ = try await session.expect(timeout: 15) { if case .pairFinished = $0 { return true }; return nil }
-    return PairedMac(macID: accepted.macID, macName: accepted.macName, deviceKey: deviceKey)
+    let paired = PairedMac(macID: accepted.macID, macName: accepted.macName, deviceKey: deviceKey)
+    do {
+      _ = try await session.expect(timeout: 15) { if case .pairFinished = $0 { return true }; return nil }
+    } catch {
+      // Odmítnutí od Macu nebo zrušení platí; ztracené potvrzení ověří přihlášení novým klíčem.
+      if error is CancellationError { throw error }
+      if case PhoneLinkError.rejected = error { throw error }
+      if case PhoneLinkError.outdated = error { throw error }
+      session.close()
+      guard let check = try? await connect(to: paired, endpoint: endpoint) else { throw PhoneLinkError.closed }
+      check.close()
+    }
+    return paired
   }
 
   /// Zkusí všechny nalezené služby se stejným `macID`; podvržená služba tak nezablokuje skutečný Mac.
