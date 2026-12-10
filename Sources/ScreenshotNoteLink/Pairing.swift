@@ -29,11 +29,17 @@ public struct PairingInvite: Equatable, Sendable, Identifiable {
 
   public var psk: SymmetricKey { LinkCrypto.derive(secret, info: "sn-link-pair-psk") }
 
+  /// Universal link: tajemství je ve fragmentu, na server nejde; iOS ho předá jen appce ověřené přes AASA.
+  public static let linkHost = "screenshotnote.com"
+  public static let linkPath = "/pair"
+
   public var url: URL {
     var c = URLComponents()
-    c.scheme = Self.scheme
-    c.host = "pair"
-    c.queryItems = [
+    c.scheme = "https"
+    c.host = Self.linkHost
+    c.path = Self.linkPath
+    var q = URLComponents()
+    q.queryItems = [
       URLQueryItem(name: "v", value: String(linkProtocolVersion)),
       URLQueryItem(name: "id", value: inviteID.uuidString),
       URLQueryItem(name: "mac", value: macID.uuidString),
@@ -41,21 +47,50 @@ public struct PairingInvite: Equatable, Sendable, Identifiable {
       URLQueryItem(name: "s", value: LinkCrypto.base64url(secret)),
       URLQueryItem(name: "exp", value: String(Int(expiresAt.timeIntervalSince1970))),
     ]
+    c.percentEncodedFragment = q.percentEncodedQuery
     return c.url!
+  }
+
+  /// Odkaz s vlastním schématem: jen pro QR ze starší appky na Macu, čte ho vestavěný skener.
+  public var legacyURL: URL {
+    var c = URLComponents(url: url, resolvingAgainstBaseURL: false)!
+    c.scheme = Self.scheme
+    c.host = "pair"
+    c.path = ""
+    c.percentEncodedQuery = c.percentEncodedFragment
+    c.fragment = nil
+    return c.url!
+  }
+
+  /// Pozvánka jako universal link (https) se tajemstvím ve fragmentu.
+  public static func isUniversalLink(_ url: URL) -> Bool {
+    url.scheme == "https" && url.host?.lowercased() == linkHost && url.path == linkPath
+  }
+
+  /// Parametry pozvánky z universal linku i ze staršího vlastního schématu.
+  static func parameters(of url: URL) -> [String: String]? {
+    guard let c = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return nil }
+    var items: [URLQueryItem]?
+    if isUniversalLink(url), let fragment = c.percentEncodedFragment {
+      var f = URLComponents()
+      f.percentEncodedQuery = fragment
+      items = f.queryItems
+    } else if c.scheme == scheme, c.host == "pair" {
+      items = c.queryItems
+    }
+    guard let items else { return nil }
+    var q: [String: String] = [:]
+    for item in items { q[item.name] = item.value }
+    return q
   }
 
   /// Verze protokolu z odkazu pozvánky, i když jí tahle appka nerozumí.
   public static func protocolVersion(of url: URL) -> Int? {
-    guard let c = URLComponents(url: url, resolvingAgainstBaseURL: false),
-          c.scheme == scheme, c.host == "pair" else { return nil }
-    return c.queryItems?.first { $0.name == "v" }?.value.flatMap(Int.init)
+    parameters(of: url)?["v"].flatMap(Int.init)
   }
 
   public init?(url: URL) {
-    guard let c = URLComponents(url: url, resolvingAgainstBaseURL: false),
-          c.scheme == Self.scheme, c.host == "pair" else { return nil }
-    var q: [String: String] = [:]
-    for item in c.queryItems ?? [] { q[item.name] = item.value }
+    guard let q = Self.parameters(of: url) else { return nil }
     guard q["v"] == String(linkProtocolVersion),
           let id = q["id"].flatMap(UUID.init(uuidString:)),
           let mac = q["mac"].flatMap(UUID.init(uuidString:)),

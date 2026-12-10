@@ -69,6 +69,7 @@ struct FindMacView: View {
   @State private var scanning = false
   @State private var pasted = ""
   @State private var invite: PairingInvite?
+  @State private var source: PairingSource = .scanner
   @Environment(\.dismiss) private var dismissFind
   /// Kód z Macu jiné verze: kterou appku aktualizovat.
   @State private var notice: String?
@@ -86,6 +87,7 @@ struct FindMacView: View {
             if let outdated = LinkOutdated.of(inviteURL: url) { notice = outdated.message; return }
             guard let i = PairingInvite(url: url), !model.usedInvites.contains(i.inviteID) else { return }
             notice = nil
+            source = .scanner
             invite = i
           }
             .frame(height: 300).clipShape(RoundedRectangle(cornerRadius: 20))
@@ -94,11 +96,11 @@ struct FindMacView: View {
             VStack(alignment: .leading, spacing: 8) {
               Text("Skener tu není k dispozici").font(.headline)
               Text("Naskenuj kód Fotoaparátem, nebo vlož odkaz z Macu.").foregroundStyle(Color.snMuted)
-              TextField("screenshotnote-link://pair…", text: $pasted)
+              TextField("https://screenshotnote.com/pair#…", text: $pasted)
                 .textInputAutocapitalization(.never).autocorrectionDisabled()
               Button("Spárovat") {
                 guard let url = URL(string: pasted) else { return }
-                if let outdated = LinkOutdated.of(inviteURL: url) { notice = outdated.message } else { notice = nil; invite = PairingInvite(url: url) }
+                if let outdated = LinkOutdated.of(inviteURL: url) { notice = outdated.message } else { notice = nil; source = .link; invite = PairingInvite(url: url) }
               }
                 .disabled(URL(string: pasted).map { PairingInvite(url: $0) == nil && LinkOutdated.of(inviteURL: $0) == nil } ?? true)
             }
@@ -129,7 +131,7 @@ struct FindMacView: View {
     }
     .screen()
     // Po spárování se vrátí tam, odkud přidávání Macu začalo.
-    .sheet(item: $invite) { PairingView(invite: $0, onDone: { dismissFind() }) }
+    .sheet(item: $invite) { PairingView(invite: $0, source: source, onDone: { dismissFind() }) }
   }
 }
 
@@ -163,10 +165,19 @@ struct PairingView: View {
   @EnvironmentObject var model: AppModel
   @Environment(\.dismiss) private var dismiss
   let invite: PairingInvite
+  var source: PairingSource = .scanner
   var onDone: () -> Void = {}
   @State private var error: String?
   /// Název spárovaného Macu po úspěchu.
   @State private var paired: String?
+  /// Uživatel souhlasil s párováním (u odkazu a u Macu, který už je spárovaný).
+  @State private var consented = false
+  /// Kód na iPhonu potvrzený, čeká se na Mac.
+  @State private var codeConfirmed = false
+  /// Mac se stejným ID spárovaný už před otevřením; párování by ho nahradilo.
+  @State private var existing: PairedMac?
+
+  private var needsConsent: Bool { PairingTrust.needsConsent(source) || existing != nil }
 
   var body: some View {
     VStack(spacing: 18) {
@@ -176,12 +187,27 @@ struct PairingView: View {
         Text("iPhone se k Macu připojí sám, když jsou poblíž.")
           .multilineTextAlignment(.center).foregroundStyle(Color.snMuted)
         Button("Hotovo") { dismiss() }.buttonStyle(.borderedProminent)
+      } else if needsConsent && !consented {
+        Text("Spárovat s \(invite.macName)?").font(.title2.bold()).multilineTextAlignment(.center)
+        if let existing {
+          Text("Mac „\(existing.macName)“ už je spárovaný. Párování ho nahradí. Pokračuj, jen když jsi kód právě zobrazil na svém Macu.")
+            .multilineTextAlignment(.center).foregroundStyle(Color.snDanger)
+        } else {
+          Text("Pokračuj, jen když jsi kód právě zobrazil na svém Macu. Spárovaný Mac dostává screenshoty z tohoto iPhonu.")
+            .multilineTextAlignment(.center).foregroundStyle(Color.snMuted)
+        }
+        Button(existing == nil ? "Spárovat" : "Nahradit a spárovat") { consented = true }.buttonStyle(.borderedProminent)
+        Button("Zrušit", role: .cancel) { dismiss() }
       } else {
       Text("Párování s \(invite.macName)").font(.title2.bold())
       if let code = model.pairingCode {
-        Text("Zkontroluj, že Mac ukazuje stejný kód, a potvrď párování na Macu.")
+        Text(codeConfirmed ? "Potvrď párování i na Macu." : "Mac musí ukazovat stejný kód. Sedí?")
           .multilineTextAlignment(.center).foregroundStyle(Color.snMuted)
         Text(code).font(.system(size: 40, weight: .semibold).monospacedDigit()).tracking(4).foregroundStyle(Color.snAccent)
+        if !codeConfirmed {
+          Button("Kód se shoduje") { codeConfirmed = true; model.answerCode(true) }.buttonStyle(.borderedProminent)
+          Button("Neshoduje se", role: .destructive) { model.answerCode(false) }
+        }
       } else if let error {
         Text(error).foregroundStyle(Color.snDanger).multilineTextAlignment(.center)
       } else {
@@ -197,15 +223,18 @@ struct PairingView: View {
       Button("OK", role: .cancel) {}
     }
     // Úspěch platí i při zavření tažením; onboarding končí až po zavření, jinak by kořen appky sheet zrušil.
-    .onDisappear { if paired != nil { model.onboarded = true; onDone() } }
-    .task {
+    .onDisappear { if paired != nil { model.onboarded = true; onDone() } else { model.answerCode(false) } }
+    .onAppear { existing = PairingTrust.existing(for: invite, in: model.pairedMacs) }
+    .task(id: consented) {
+      let existing = PairingTrust.existing(for: invite, in: model.pairedMacs)
+      guard !(PairingTrust.needsConsent(source) || existing != nil) || consented else { return }
       // Stejná pozvánka podruhé: párování už proběhlo, nebo kód neplatí.
       guard !model.usedInvites.contains(invite.inviteID) else {
-        if model.pairedMacs.contains(where: { $0.macID == invite.macID }) { dismiss() } else { error = message(for: .inviteUsed) }
+        if model.pairedMacs.contains(where: { $0.macID == invite.macID }) && !consented { dismiss() } else { error = message(for: .inviteUsed) }
         return
       }
       do {
-        let mac = try await model.pair(with: invite)
+        let mac = try await model.pair(with: invite, allowReplace: consented && existing != nil)
         // Sheet mezitím zavřený: onDisappear už proběhl, onboarding dokončí tady.
         if Task.isCancelled { model.onboarded = true } else { paired = mac.macName }
       } catch PhoneLinkError.rejected(let code) {
@@ -226,7 +255,7 @@ struct PairingView: View {
     switch code {
     case .inviteExpired: return String(localized: "Kód vypršel. Na Macu zobraz nový.")
     case .inviteUsed: return String(localized: "Kód už byl použitý. Na Macu zobraz nový.")
-    case .pairingDeclined: return String(localized: "Párování na Macu odmítnuto.")
+    case .pairingDeclined: return String(localized: "Párování odmítnuto. Pokud kód nesouhlasil, na Macu zobraz nový a zkus to znovu.")
     default: return String(localized: "Párování se nepovedlo.")
     }
   }

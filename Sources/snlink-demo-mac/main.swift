@@ -221,6 +221,11 @@ final class Demo: @unchecked Sendable {
       c.send(Frame(.pairChallenge(macNonce: macNonce, macKey: macKey)))
       print("\nSpárovat \(r.phoneName)? Kód: \(code). Potvrď „y \(code.replacingOccurrences(of: " ", with: ""))“, odmítni „n“.")
 
+    case .pairConfirmed:
+      // Ukázka ukládá klíč hned; skutečný Mac ho nechá platit až teď.
+      print("iPhone potvrdil kód")
+      c.send(Frame(.pairFinished))
+
     case .hello(let h):
       guard h.version == linkProtocolVersion else { reject(c, .versionMismatch); return }
       guard let device = state.devices.first(where: { $0.id == h.deviceID }) else { reject(c, .notPaired); return }

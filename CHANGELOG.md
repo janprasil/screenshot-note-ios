@@ -2,7 +2,12 @@
 
 Releases of the `ScreenshotNoteLink` package, tagged `X.Y.Z` from `main`. Every protocol change gets an entry; an incompatible message change also raises `linkProtocolVersion`.
 
-## Unreleased
+## 0.2.0 (protocol 1)
+- Pairing invite is a universal link `https://screenshotnote.com/pair#…`; the secret stays in the fragment. `PairingInvite.legacyURL` and parsing of the old custom-scheme form remain for the in-app scanner.
+- `PhoneLink.pair(invite:endpoint:confirm:)`: the phone confirms the verification code too; the device key is returned only after both sides confirm. New `LinkMessage.pairConfirmed` (phone → Mac) and `pairFinished` (Mac → phone): the Mac stores the new key only after the phone confirms, the phone stores it only after `pairFinished`; otherwise both keep the previous key. Not compatible with 0.1 on either side (unknown message cases fail to decode); fine while the iOS app is unreleased, pair both with 0.2.
+- `PhoneLink.connect(to:candidates:)` tries every discovered service with the same Mac ID; `PhoneLinkError.unverified` when none passes TLS.
+- `PairingTrust`: consent for invites opened from a link, no silent replacement of a paired Mac, a new Mac is not activated over an active one, queued batches are bound to the Mac's key (`PairedMac.keyID`).
+- `LinkListener` limits connections that have not finished TLS (`HandshakeLimits`: per address, total, timeout), so idle connections cannot take slots of paired devices.
 - `LiveActivityPlan`: which Live Activity to end, update or start for the current recording (replaces one ended by the iOS 8-hour limit), unit-tested.
 - `RecordingReminder`: when to remind about a long recording (every 2 hours from the start, never sooner than a minute ahead), unit-tested.
 - `RewindDialMath`: the start-point dial's drag and VoiceOver math (0–60 minutes back, no jump across zero), now unit-tested.

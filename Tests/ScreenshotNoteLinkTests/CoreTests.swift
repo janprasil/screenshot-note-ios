@@ -8,6 +8,8 @@ final class FramingTests: XCTestCase {
       Frame(.listDisplays),
       Frame(.chunk(ChunkHeader(batchID: UUID(), itemID: "A/L0/001", offset: 4096)), body: Data((0..<5000).map { UInt8($0 % 251) })),
       Frame(.batchEnd(batchID: UUID())),
+      Frame(.pairConfirmed),
+      Frame(.pairFinished),
     ]
     var wire = Data()
     for f in frames { wire.append(try FrameCodec.encode(f)) }
@@ -57,9 +59,10 @@ final class PairingTests: XCTestCase {
 
   func testInviteRejectsForeignOrBrokenURL() {
     XCTAssertNil(PairingInvite(url: URL(string: "https://example.com/pair?v=1")!))
-    var c = URLComponents(url: PairingInvite(macID: UUID(), macName: "M").url, resolvingAgainstBaseURL: false)!
-    c.queryItems = c.queryItems!.map { $0.name == "s" ? URLQueryItem(name: "s", value: "abc") : $0 }
-    XCTAssertNil(PairingInvite(url: c.url!))
+    for url in [PairingInvite(macID: UUID(), macName: "M").url, PairingInvite(macID: UUID(), macName: "M").legacyURL] {
+      let broken = url.absoluteString.replacingOccurrences(of: #"s=[A-Za-z0-9_-]+"#, with: "s=abc", options: .regularExpression)
+      XCTAssertNil(PairingInvite(url: URL(string: broken)!))
+    }
   }
 
   func testInviteExpiry() {

@@ -27,11 +27,11 @@ final class VersionTests: XCTestCase {
     let invite = PairingInvite(macID: UUID(), macName: "Mac")
     XCTAssertEqual(PairingInvite.protocolVersion(of: invite.url), linkProtocolVersion)
 
-    var c = try XCTUnwrap(URLComponents(url: invite.url, resolvingAgainstBaseURL: false))
-    c.queryItems = c.queryItems?.map { $0.name == "v" ? URLQueryItem(name: "v", value: String(linkProtocolVersion + 1)) : $0 }
-    let future = try XCTUnwrap(c.url)
-    XCTAssertNil(PairingInvite(url: future))
-    XCTAssertEqual(PairingInvite.protocolVersion(of: future), linkProtocolVersion + 1)
+    for url in [invite.url, invite.legacyURL] {
+      let future = try XCTUnwrap(URL(string: url.absoluteString.replacingOccurrences(of: "v=\(linkProtocolVersion)&", with: "v=\(linkProtocolVersion + 1)&")))
+      XCTAssertNil(PairingInvite(url: future))
+      XCTAssertEqual(PairingInvite.protocolVersion(of: future), linkProtocolVersion + 1)
+    }
     XCTAssertNil(PairingInvite.protocolVersion(of: URL(string: "https://example.com/pair?v=1")!))
   }
 
