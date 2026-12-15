@@ -230,7 +230,7 @@ struct PairingView: View {
       guard !(PairingTrust.needsConsent(source) || existing != nil) || consented else { return }
       // Stejná pozvánka podruhé: párování už proběhlo, nebo kód neplatí.
       guard !model.usedInvites.contains(invite.inviteID) else {
-        if model.pairedMacs.contains(where: { $0.macID == invite.macID }) && !consented { dismiss() } else { error = message(for: .inviteUsed) }
+        if model.pairedMacs.contains(where: { $0.macID == invite.macID }) && !consented { dismiss() } else { error = LinkErrorCode.inviteUsed.message }
         return
       }
       do {
@@ -238,7 +238,7 @@ struct PairingView: View {
         // Sheet mezitím zavřený: onDisappear už proběhl, onboarding dokončí tady.
         if Task.isCancelled { model.onboarded = true } else { paired = mac.macName }
       } catch PhoneLinkError.rejected(let code) {
-        error = message(for: code)
+        error = code.message
       } catch PhoneLinkError.outdated(let outdated) {
         error = outdated.message
       } catch PhoneLinkError.timeout {
@@ -248,15 +248,6 @@ struct PairingView: View {
         // TLS odmítnutí: Mac už tuhle pozvánku nezná.
         self.error = String(localized: "Kód už neplatí. Na Macu zobraz nový.")
       }
-    }
-  }
-
-  func message(for code: LinkErrorCode) -> String {
-    switch code {
-    case .inviteExpired: return String(localized: "Kód vypršel. Na Macu zobraz nový.")
-    case .inviteUsed: return String(localized: "Kód už byl použitý. Na Macu zobraz nový.")
-    case .pairingDeclined: return String(localized: "Párování odmítnuto. Pokud kód nesouhlasil, na Macu zobraz nový a zkus to znovu.")
-    default: return String(localized: "Párování se nepovedlo.")
     }
   }
 }

@@ -1422,6 +1422,16 @@
         }
       }
     },
+    "podsložka chybí, položky čekají v kořeni složky" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "the subfolder no longer exists, the items wait in the folder root"
+          }
+        }
+      }
+    },
     "Pokračovat" : {
       "localizations" : {
         "en" : {

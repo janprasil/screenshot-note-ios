@@ -501,7 +501,7 @@ struct QueueView: View {
       ForEach(model.queue.reversed()) { b in
         VStack(alignment: .leading, spacing: 6) {
           Text(verbatim: b.targetTitle + " · " + String(localized: "\(b.assetIDs.count) položek")).font(.headline)
-          Text(describe(b)).font(.footnote).foregroundStyle(b.result?.notices.isEmpty == false || b.status == .failed ? Color.snWarning : Color.snMuted)
+          Text(describe(b)).font(.footnote).foregroundStyle(b.result?.showsNotices == true || b.status == .failed ? Color.snWarning : Color.snMuted)
           if let mac = model.connectedMac, b.status == .failed || (b.status == .waiting && b.macID != mac.macID) {
             // Jiná relace nebo jiný Mac: vybírá se na Macu, který je teď připojený.
             Button(b.macID != mac.macID ? "Poslat do Macu \(mac.macName)" : "Vybrat jinou relaci") {
@@ -558,20 +558,10 @@ struct QueueView: View {
     case .waiting: return model.activeMac?.macID == b.macID ? String(localized: "Čeká, až bude Mac nablízku a appka otevřená.") : String(localized: "Pro jiný Mac, ten teď není připojený.")
     case .sending: return String(localized: "Odesílá se…")
     case .failed:
-      switch b.result?.failure {
-      case .unknownSession: return String(localized: "Mac relaci nezná. Vyber jinou.")
-      case .noAccess: return String(localized: "K relaci už nemáš přístup. Vyber jinou.")
-      case .diskFull: return String(localized: "Na Macu dochází místo. Uvolni ho a zkus to znovu.")
-      case .checksumMismatch: return String(localized: "Přenos se poškodil. Zkus to znovu.")
-      default: return String(localized: "Nepodařilo se doručit.")
-      }
+      return b.result?.failure?.message ?? String(localized: "Nepodařilo se doručit.")
     case .delivered:
       guard let r = b.result else { return String(localized: "Doručeno.") }
-      var parts = [String(localized: "Doručeno \(r.delivered)")]
-      if r.notices.contains(.sessionWasTrashed) { parts.append(String(localized: "relace byla v koši, Mac založil novou")) }
-      if r.notices.contains(.folderMissing) { parts.append(String(localized: "složka chybí, relace je v kořeni")) }
-      if r.skippedDuplicates > 0 { parts.append(String(localized: "\(r.skippedDuplicates) už na Macu bylo")) }
-      if r.notices.contains(.itemsMissingOnPhone) { parts.append(String(localized: "některé položky už ve Fotkách nejsou")) }
+      let parts = [String(localized: "Doručeno \(r.delivered)")] + r.noticeMessages
       return parts.joined(separator: ", ") + "."
     }
   }
