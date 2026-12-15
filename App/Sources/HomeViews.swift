@@ -311,7 +311,7 @@ struct RemoteView: View {
         // Mezitím jiná relace: odpověď patří staré sérii.
         if let result, series == seriesID {
           if let failure = result.failure {
-            message = text(for: failure)
+            message = failure.message
             // Odpojený displej: výběr přejde na displej, který Mac pořád má.
             if failure == .displayGone, !model.displays.contains(where: { $0.id == displayID }) { self.displayID = model.displays.first?.id }
             if failure == .targetUnavailable { targetLost = true }
@@ -344,18 +344,6 @@ struct RemoteView: View {
   func saveSeries() {
     guard !model.demo, let target, let macID = model.activeMacID else { return }
     FileStore.save(RemoteSeriesState(seriesID: seriesID, macID: macID, target: target, title: targetTitle, shots: shots, thumbs: thumbData, updatedAt: Date()), as: RemoteSeriesState.file, protection: .completeFileProtection)
-  }
-
-  func text(for failure: CaptureFailure) -> String {
-    switch failure {
-    case .tooSoon: return String(localized: "Mac je zaneprázdněný nebo snímky šly moc rychle po sobě. Zkus to znovu.")
-    case .macLocked: return String(localized: "Mac je zamčený nebo spí. Odemkni ho a zkus to znovu.")
-    case .noScreenPermission: return String(localized: "Mac nemá oprávnění k nahrávání obrazovky. Povol ho v Nastavení systému › Soukromí a zabezpečení.")
-    case .displayGone: return String(localized: "Displej se odpojil nebo změnil. Seznam displejů je obnovený.")
-    case .declinedOnMac: return String(localized: "Snímek byl na Macu odmítnut.")
-    case .targetUnavailable: return String(localized: "Relace na Macu není dostupná. Vyber jinou.")
-    case .internalError: return String(localized: "Snímek se na Macu nepovedl. Zkus to znovu.")
-    }
   }
 }
 

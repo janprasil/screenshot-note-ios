@@ -1422,6 +1422,16 @@
         }
       }
     },
+    "podsložka chybí, relace je v kořeni složky" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "the subfolder is missing, the session is at the top of the folder"
+          }
+        }
+      }
+    },
     "Pokračovat" : {
       "localizations" : {
         "en" : {
