@@ -297,6 +297,16 @@
         }
       }
     },
+    "Mac se nepodařilo ověřit. Zkus kód znovu, nebo na Macu zobraz nový." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Mac could not be verified. Try the code again, or show a new one on your Mac."
+          }
+        }
+      }
+    },
     "Na zamčené obrazovce a v Dynamic Islandu ukáže běžící nahrávání s tlačítkem Ukončit. Název relace se tam a v připomínce ukáže, jen když ho zapneš." : {
       "localizations" : {
         "en" : {

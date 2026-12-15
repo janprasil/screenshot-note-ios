@@ -60,8 +60,13 @@ public enum PairingTrust {
     return batchKeyID == mac.keyID
   }
 
-  /// Všechny nalezené služby se shodným `macID` a podporovanou verzí; spojení je zkouší postupně.
+  /// Nejvýš tolik služeb se shodným `macID` zkusí jedno párování (každá může čekat až `openTimeout`).
+  public static let maxPairingCandidates = 6
+
+  /// Všechny nalezené služby se shodným `macID`; spojení je zkouší postupně. Verze z Bonjour TXT není ověřená,
+  /// proto jen řadí: služby s podporovanou verzí jdou první, ostatní po nich. O jiné verzi rozhodne až odpověď Macu po TLS.
   public static func candidates(for macID: UUID, in discovered: [DiscoveredMac]) -> [DiscoveredMac] {
-    discovered.filter { $0.macID == macID && $0.outdated == nil }
+    let same = discovered.filter { $0.macID == macID }
+    return same.filter { $0.outdated == nil } + same.filter { $0.outdated != nil }
   }
 }

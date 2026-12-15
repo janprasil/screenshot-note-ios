@@ -2,6 +2,14 @@
 
 Releases of the `ScreenshotNoteLink` package, tagged `X.Y.Z` from `main`. Every protocol change gets an entry; an incompatible message change also raises `linkProtocolVersion`.
 
+## 0.3.0 (protocol 1)
+- `LinkTiming`: the timing contract between the phone and the Mac (`requestTimeout` 15 s, `captureTimeout` 20 s, `batchEndTimeout` 120 s, `pairConfirmTimeout` 120 s, `remoteSeriesLifetime` 30 min). The phone uses the values directly; the Mac derives its budgets from them (`captureTimeout - 3`). Other limits (`openTimeout`, inbox age, invite lifetime) stay with their types. The phone forgets a remote series 5 min before the Mac stores it (`phoneSeriesLifetime`, unchanged 25 min).
+- `Error.linkDisposition` (`LinkFailureDisposition`: `terminal`, `tryNextCandidate`, `unverifiedTLS`, `cancelled`) is the one rule for "final answer or try the next service with the same Mac ID", used by `connect(to:candidates:)`, `pair` and the app. Only an answer a service could send after TLS with the phone's key is final, so a spoofed service never stops the search for the real Mac.
+- `connect(to:candidates:)` throws `unverified` only when every service failed TLS; otherwise the last error of a service that did not refuse TLS (previously the last error, which could be a TLS error).
+- `PairingTrust.candidates` returns every service with the Mac ID: the version from Bonjour TXT is not verified, so it only orders candidates (supported version first). A different protocol version is reported by the Mac after TLS. The app no longer shows an update prompt from TXT alone.
+- `LinkTiming.pairDiscoveryTimeout` (15 s): how long pairing looks for and tries services with the invite's Mac ID, including ones found during an attempt; one pairing tries at most `PairingTrust.maxPairingCandidates` services, each even past the discovery deadline. `pairConfirmGuard`: the phone ends the code prompt one minute after `pairConfirmTimeout`.
+- After a lost `pairFinished`, a verified rejection of the new key is reported as such instead of `closed`.
+
 ## 0.2.1 (protocol 1)
 - `PhoneSession` reads with a receive budget. Frames waiting in the inbox are counted by wire size and hold at most 8 MiB; older ones are dropped, and replies nobody took are dropped after a minute, so reading never stalls. New `LinkConnection.onSizedFrame` and `processed(size:)` release frames in any order. A `chunk` frame from the Mac closes the session (the phone never receives batch data).
 - `LinkThumbnail.image(_:)`: thumbnails from the Mac are decoded only as PNG or JPEG up to 256 KiB, downscaled to at most 640 px; images larger than 4096 px a side or 16 MP (read from the header) are rejected before decoding.

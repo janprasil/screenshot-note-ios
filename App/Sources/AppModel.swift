@@ -150,14 +150,10 @@ final class AppModel: ObservableObject {
 
   func connectIfPossible() async {
     guard !demo, session == nil, !connecting, let mac = activeMac else { return }
+    // I služba s jinou ohlášenou verzí se zkusí: verze z Bonjour není ověřená, rozhodne odpověď Macu po TLS.
     let found = PairingTrust.candidates(for: mac.macID, in: discovered)
     guard !found.isEmpty else {
-      // Mac ohlašuje jinou verzi protokolu; spojení by stejně odmítl.
-      if let outdated = discovered.first(where: { $0.macID == mac.macID })?.outdated {
-        connection = .unavailable(outdated.message)
-      } else {
-        connection = .unavailable(String(localized: "Mimo dosah"))
-      }
+      connection = .unavailable(String(localized: "Mimo dosah"))
       return
     }
     connecting = true
@@ -200,8 +196,20 @@ final class AppModel: ObservableObject {
       connecting = false
       session?.close()
       session = nil
+      switch error.linkDisposition {
+      case .cancelled: return
+      case .terminal:
+        // Jiné ověřené odmítnutí než odebrání: opakování nepomůže.
+        switch error as? PhoneLinkError {
+        case .rejected(let code)?: connection = .unavailable(code.message)
+        case .outdated(let outdated)?: connection = .unavailable(outdated.message)
+        default: connection = .unavailable(String(localized: "Screenshot Note na Macu neběží"))
+        }
+        return
+      case .tryNextCandidate, .unverifiedTLS: break
+      }
       // Selhání TLS neříká, kdo odmítl: Mac, který iPhone nezná, nebo cizí služba se stejným ID. Zkouší se dál.
-      if case PhoneLinkError.unverified = error {
+      if error.linkDisposition == .unverifiedTLS {
         connection = .unavailable(String(localized: "Mac se nepodařilo ověřit. Pokud jsi iPhone na Macu odebral, spáruj ho znovu."))
       } else {
         connection = .unavailable(String(localized: "Screenshot Note na Macu neběží"))
@@ -300,21 +308,33 @@ final class AppModel: ObservableObject {
     defer { pairingCode = nil; answerCode(false) }
     usedInvites.insert(invite.inviteID)
     startBrowsing()
-    let deadline = Date().addingTimeInterval(15)
-    while PairingTrust.candidates(for: invite.macID, in: discovered).isEmpty {
-      guard Date() < deadline else { throw PhoneLinkError.timeout }
-      try await Task.sleep(nanoseconds: 300_000_000)
-    }
-    // Podvržená služba se stejným ID neprojde TLS s tajemstvím pozvánky; zkusí se další.
+    // Podvržená služba se stejným ID neprojde TLS s tajemstvím pozvánky; zkusí se další, i nalezená až během pokusu.
+    let deadline = Date().addingTimeInterval(LinkTiming.pairDiscoveryTimeout)
+    var tried: Set<NWEndpoint> = []
     var mac: PairedMac?
     var last: Error = PhoneLinkError.timeout
-    for found in PairingTrust.candidates(for: invite.macID, in: discovered) {
-      do {
-        mac = try await phone.pair(invite: invite, endpoint: found.endpoint) { code in await self.askCode(code) }
-        break
-      } catch let error where !codeShown && (error is NWError || (error as? PhoneLinkError).map(Self.triesNextCandidate) == true) {
-        last = error
+    do {
+      while mac == nil {
+        // Každá nalezená služba se zkusí, i když pokus o pomalý podvrh přesáhne termín hledání. Počet je omezený,
+        // aby stále nové podvrhy párování neprotáhly až do vypršení pozvánky.
+        guard tried.count < PairingTrust.maxPairingCandidates,
+              let found = PairingTrust.candidates(for: invite.macID, in: discovered).first(where: { !tried.contains($0.endpoint) }) else {
+          guard Date() < deadline else { throw last }
+          try await Task.sleep(nanoseconds: 300_000_000)
+          continue
+        }
+        tried.insert(found.endpoint)
+        do {
+          mac = try await phone.pair(invite: invite, endpoint: found.endpoint) { code in await self.askCode(code) }
+        } catch let error where !codeShown && error.linkDisposition.triesNext {
+          // Po zobrazení kódu už jde o skutečný Mac a rozhodnutí uživatele; nic dalšího se nezkouší.
+          last = error
+        }
       }
+    } catch let error where !codeShown && (error.linkDisposition.triesNext || error.linkDisposition == .cancelled) {
+      // Žádná služba pozvánku neověřila: stejný kód jde zkusit znovu.
+      usedInvites.remove(invite.inviteID)
+      throw error
     }
     guard let mac else { throw last }
     let result = PairingTrust.apply(mac, to: pairedMacs, active: activeMacID, allowReplace: allowReplace)
@@ -327,14 +347,6 @@ final class AppModel: ObservableObject {
     resetRetries()
     Task { await connectIfPossible() }
     return mac
-  }
-
-  /// Služba, která nedokončí spojení, nezastaví zkoušení dalších se stejným ID.
-  private nonisolated static func triesNextCandidate(_ error: PhoneLinkError) -> Bool {
-    switch error {
-    case .timeout, .closed: return true
-    default: return false
-    }
   }
 
   /// Ukáže kód a počká, až ho uživatel na iPhonu potvrdí nebo odmítne; zrušené párování dotaz zavře.
