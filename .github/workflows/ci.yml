@@ -8,6 +8,11 @@ on:
 permissions:
   contents: read
 
+# Výchozí Xcode runneru macos-15 je 16.4 (iOS 18 SDK); appka potřebuje iOS 26 SDK
+# (PHAssetMediaSubtype.videoScreenRecording). 26.2 odpovídá lokálnímu buildu.
+env:
+  DEVELOPER_DIR: /Applications/Xcode_26.2.app/Contents/Developer
+
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
