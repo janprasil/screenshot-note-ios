@@ -9,10 +9,20 @@ extension DeliveryNotice {
     switch self {
     case .sessionWasTrashed: return String(localized: "relace byla v koši, Mac založil novou")
     case .folderMissing: return String(localized: "složka chybí, relace je v kořeni")
-    case .subfolderMissing: return String(localized: "podsložka chybí, relace je v kořeni složky")
+    case .subfolderMissing: return String(localized: "podsložka chybí, položky čekají v kořeni složky")
     case .duplicatesSkipped: return String(localized: "\(skipped) už na Macu bylo")
     case .itemsMissingOnPhone: return String(localized: "některé položky už ve Fotkách nejsou")
     }
+  }
+}
+
+extension BatchResult {
+  /// Upozornění bez opakování; přeskočené položky podle počtu, ne jen podle notice.
+  var noticeMessages: [String] {
+    var shown: [DeliveryNotice] = []
+    for notice in notices where !shown.contains(notice) && (notice != .duplicatesSkipped || skippedDuplicates > 0) { shown.append(notice) }
+    if skippedDuplicates > 0, !shown.contains(.duplicatesSkipped) { shown.append(.duplicatesSkipped) }
+    return shown.map { $0.message(skipped: skippedDuplicates) }
   }
 }
 

@@ -561,7 +561,7 @@ struct QueueView: View {
       return b.result?.failure?.message ?? String(localized: "Nepodařilo se doručit.")
     case .delivered:
       guard let r = b.result else { return String(localized: "Doručeno.") }
-      let parts = [String(localized: "Doručeno \(r.delivered)")] + r.notices.map { $0.message(skipped: r.skippedDuplicates) }
+      let parts = [String(localized: "Doručeno \(r.delivered)")] + r.noticeMessages
       return parts.joined(separator: ", ") + "."
     }
   }
