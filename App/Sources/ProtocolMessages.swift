@@ -18,12 +18,17 @@ extension DeliveryNotice {
 
 extension BatchResult {
   /// Upozornění bez opakování; přeskočené položky podle počtu, ne jen podle notice.
+  /// Současný Mac posílá notices v souladu s počty; odstranění opakování a sladění s `skippedDuplicates`
+  /// chrání před staršími nebo jinými verzemi Macu, u kterých notices a počty nesedí.
   var noticeMessages: [String] {
     var shown: [DeliveryNotice] = []
     for notice in notices where !shown.contains(notice) && (notice != .duplicatesSkipped || skippedDuplicates > 0) { shown.append(notice) }
     if skippedDuplicates > 0, !shown.contains(.duplicatesSkipped) { shown.append(.duplicatesSkipped) }
     return shown.map { $0.message(skipped: skippedDuplicates) }
   }
+
+  /// Řádek fronty má barvu upozornění, jen když text upozornění opravdu ukáže.
+  var showsNotices: Bool { !noticeMessages.isEmpty }
 }
 
 extension DeliveryFailure {
