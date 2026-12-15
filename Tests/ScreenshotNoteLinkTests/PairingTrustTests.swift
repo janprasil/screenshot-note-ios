@@ -67,6 +67,16 @@ final class PairingTrustTests: XCTestCase {
     XCTAssertEqual(PairingTrust.candidates(for: macID, in: [a, other, b]).map(\.name), [" Fake", "Real"])
   }
 
+  /// Verze z Bonjour TXT není ověřená: služba s jinou ohlášenou verzí zůstane kandidátem, jen až za ostatními.
+  /// Podvrh tak nemůže sám vyvolat výzvu k aktualizaci; o verzi rozhodne odpověď Macu po TLS.
+  func testAdvertisedVersionOnlyOrdersCandidates() {
+    let spoof = DiscoveredMac(name: "Spoof", macID: macID, endpoint: .hostPort(host: "10.0.0.2", port: 1), version: linkProtocolVersion + 1)
+    let real = DiscoveredMac(name: "Real", macID: macID, endpoint: .hostPort(host: "10.0.0.3", port: 1), version: linkProtocolVersion)
+    XCTAssertNotNil(spoof.outdated)
+    XCTAssertEqual(PairingTrust.candidates(for: macID, in: [spoof, real]).map(\.name), ["Real", "Spoof"])
+    XCTAssertEqual(PairingTrust.candidates(for: macID, in: [spoof]).map(\.name), ["Spoof"])
+  }
+
   /// Podvržená služba se stejným macID (cizí klíč) nezablokuje skutečný Mac.
   func testConnectSkipsAFakeServiceAndReachesTheRealMac() async throws {
     let phoneID = UUID()

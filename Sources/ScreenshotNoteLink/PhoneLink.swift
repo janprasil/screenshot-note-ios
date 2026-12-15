@@ -208,7 +208,7 @@ public final class PhoneSession: @unchecked Sendable {
   func send(_ frame: Frame) async throws { try await link.send(frame) }
 
   /// Čeká na odpověď; chybová zpráva od Macu se vyhodí.
-  func expect<T>(timeout: TimeInterval = 15, _ pick: @escaping (LinkMessage) -> T?) async throws -> (T, Frame) {
+  func expect<T>(timeout: TimeInterval = LinkTiming.requestTimeout, _ pick: @escaping (LinkMessage) -> T?) async throws -> (T, Frame) {
     let frame = try await inbox.next(timeout: timeout) { f in
       if case .error = f.message { return true }
       return pick(f.message) != nil
@@ -232,7 +232,7 @@ public final class PhoneSession: @unchecked Sendable {
 
   public func capture(_ request: CaptureRequest) async throws -> CaptureResult {
     try await send(Frame(.capture(request)))
-    return try await expect(timeout: 20) { if case .captureResult(let r) = $0, r.requestID == request.requestID { return r }; return nil }.0
+    return try await expect(timeout: LinkTiming.captureTimeout) { if case .captureResult(let r) = $0, r.requestID == request.requestID { return r }; return nil }.0
   }
 
   public func finishSeries(_ seriesID: UUID) async throws {
@@ -270,7 +270,7 @@ public final class PhoneSession: @unchecked Sendable {
       }
     }
     try await send(Frame(.batchEnd(batchID: batch.batchID)))
-    return try await expect(timeout: 120) { if case .batchResult(let r) = $0, r.batchID == batch.batchID { return r }; return nil }.0
+    return try await expect(timeout: LinkTiming.batchEndTimeout) { if case .batchResult(let r) = $0, r.batchID == batch.batchID { return r }; return nil }.0
   }
 
   public func close() { link.cancel() }
@@ -325,7 +325,7 @@ public struct PhoneLink: Sendable {
             // Mac už čeká jen na iPhone; zavřené spojení nebo chyba od Macu ukončí výzvu s kódem.
             if !phoneConfirmed {
               group.addTask {
-                _ = try await session.expect(timeout: 180) { _ -> Bool? in nil }
+                _ = try await session.expect(timeout: LinkTiming.pairConfirmGuard) { _ -> Bool? in nil }
                 throw PhoneLinkError.closed
               }
             }
@@ -347,15 +347,14 @@ public struct PhoneLink: Sendable {
     // Klíč platí, až ho Mac uloží; bez potvrzení by každá strana měla jiný.
     let paired = PairedMac(macID: accepted.macID, macName: accepted.macName, deviceKey: deviceKey)
     do {
-      _ = try await session.expect(timeout: 15) { if case .pairFinished = $0 { return true }; return nil }
+      _ = try await session.expect { if case .pairFinished = $0 { return true }; return nil }
     } catch {
       // Odmítnutí od Macu nebo zrušení platí; ztracené potvrzení ověří přihlášení novým klíčem.
-      if error is CancellationError { throw error }
-      if case PhoneLinkError.rejected = error { throw error }
-      if case PhoneLinkError.outdated = error { throw error }
+      if [.terminal, .cancelled].contains(error.linkDisposition) { throw error }
       session.close()
       do { try await connect(to: paired, endpoint: endpoint).close() } catch {
-        if error is CancellationError { throw error }
+        // Ověřené odmítnutí novým klíčem platí s přesným důvodem; ostatní znamená nepotvrzené párování.
+        if [.terminal, .cancelled].contains(error.linkDisposition) { throw error }
         throw PhoneLinkError.closed
       }
     }
@@ -363,26 +362,22 @@ public struct PhoneLink: Sendable {
   }
 
   /// Zkusí všechny nalezené služby se stejným `macID`; podvržená služba tak nezablokuje skutečný Mac.
-  /// Odmítnutí od Macu, který prošel TLS s klíčem tohoto iPhonu, platí hned; samá selhání TLS dají `unverified`.
+  /// Odmítnutí od Macu, který prošel TLS s klíčem tohoto iPhonu, platí hned (`linkDisposition`); samá selhání TLS
+  /// dají `unverified`, jinak poslední chyba služby, která TLS neodmítla.
   public func connect(to mac: PairedMac, candidates: [NWEndpoint]) async throws -> PhoneSession {
-    var last: Error = PhoneLinkError.timeout
-    var onlyTLS = !candidates.isEmpty
+    var last: Error?
+    var sawTLS = false
     for endpoint in candidates {
       do { return try await connect(to: mac, endpoint: endpoint) } catch {
-        if case PhoneLinkError.rejected = error { throw error }
-        if case PhoneLinkError.outdated = error { throw error }
-        if error is CancellationError { throw error }
-        if !Self.isTLSFailure(error) { onlyTLS = false }
-        last = error
+        switch error.linkDisposition {
+        case .terminal, .cancelled: throw error
+        case .unverifiedTLS: sawTLS = true
+        case .tryNextCandidate: last = error
+        }
       }
     }
-    throw onlyTLS ? PhoneLinkError.unverified : last
-  }
-
-  /// Handshake odmítnutý kvůli klíči (cizí služba nebo Mac, který iPhone nezná).
-  static func isTLSFailure(_ error: Error) -> Bool {
-    if let nw = error as? NWError, case .tls = nw { return true }
-    return false
+    if let last { throw last }
+    throw sawTLS ? PhoneLinkError.unverified : PhoneLinkError.timeout
   }
 
   public func connect(to mac: PairedMac, endpoint: NWEndpoint) async throws -> PhoneSession {

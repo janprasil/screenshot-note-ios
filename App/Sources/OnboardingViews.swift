@@ -243,10 +243,12 @@ struct PairingView: View {
         error = outdated.message
       } catch PhoneLinkError.timeout {
         self.error = String(localized: "Mac se nepodařilo najít. Měj obě zařízení blízko u sebe a appku na Macu spuštěnou.")
-      } catch is CancellationError {
+      } catch let error where error.linkDisposition == .cancelled {
       } catch {
-        // TLS odmítnutí: Mac už tuhle pozvánku nezná.
-        self.error = String(localized: "Kód už neplatí. Na Macu zobraz nový.")
+        // Bez zobrazeného kódu pozvánka zůstává platná (žádná služba ji neověřila); po kódu je spotřebovaná.
+        self.error = model.usedInvites.contains(invite.inviteID)
+          ? String(localized: "Kód už neplatí. Na Macu zobraz nový.")
+          : String(localized: "Mac se nepodařilo ověřit. Zkus kód znovu, nebo na Macu zobraz nový.")
       }
     }
   }

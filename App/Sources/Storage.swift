@@ -58,8 +58,8 @@ struct RemoteSeriesState: Codable {
   var shots: Int
   var thumbs: [Data]
   var updatedAt: Date
-  /// Mac drží sérii 30 min bez snímku, pak ji uloží sám; starší stav nemá smysl obnovovat.
-  static let lifetime: TimeInterval = 25 * 60
+  /// Mac sérii bez snímku po `LinkTiming.remoteSeriesLifetime` uloží sám; starší stav nemá smysl obnovovat.
+  static let lifetime = LinkTiming.phoneSeriesLifetime
   static let file = "remote-series.json"
 
   static func load(macID: UUID?, now: Date = Date()) -> RemoteSeriesState? {
