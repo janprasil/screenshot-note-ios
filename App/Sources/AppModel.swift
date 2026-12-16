@@ -12,7 +12,10 @@ final class AppModel: ObservableObject {
   @Published var onboarded = UserDefaults.standard.bool(forKey: "onboarded") {
     didSet { UserDefaults.standard.set(onboarded, forKey: "onboarded") }
   }
-  @Published var demo = false
+  /// Ukázka přežije ukončení appky systémem; skončí v Nastavení nebo spárováním Macu.
+  @Published var demo = RecordingStore.demoMode {
+    didSet { RecordingStore.demoMode = demo }
+  }
   @Published private(set) var pairedMacs: [PairedMac] = PairedMacStore.load()
   @Published var activeMacID: UUID? = UserDefaults.standard.string(forKey: "activeMac").flatMap(UUID.init(uuidString:)) {
     didSet {
@@ -37,10 +40,10 @@ final class AppModel: ObservableObject {
   @Published private(set) var usedInvites: Set<UUID> = []
   @Published private(set) var recording: RecordingState? = AppModel.storedRecording()
 
-  /// Ukázkové nahrávání ze starší verze nepatří do skutečné appky.
+  /// Ukázkové nahrávání ze starší verze nepatří do skutečné appky. V ukázce se čte její vlastní soubor.
   private static func storedRecording() -> RecordingState? {
     guard let stored = RecordingStore.load() else { return nil }
-    if stored.macID == DemoData.mac.macID { RecordingStore.save(nil); return nil }
+    if !RecordingStore.demoMode, stored.macID == DemoData.mac.macID { RecordingStore.save(nil); return nil }
     return stored
   }
   /// Synchronizace Live Activity běží po jedné, jinak by vznikly dvě aktivity.
@@ -110,6 +113,10 @@ final class AppModel: ObservableObject {
     for i in unbound { queue[i].macKeyID = pairedMacs.first { $0.macID == queue[i].macID }?.keyID }
     // Vazba platí hned; po pozdější výměně Macu by se jinak navázala na nový klíč.
     if !unbound.isEmpty { saveQueue() }
+    if demo {
+      displays = DemoData.displays
+      library = DemoData.library
+    }
     ReminderCenter.shared.onAction = { [weak self] action in self?.openRecording(review: action == .finish) }
     // Ukončit v Live Activity zapisuje stav mimo model.
     NotificationCenter.default.addObserver(forName: .recordingStoreChanged, object: nil, queue: .main) { [weak self] _ in
@@ -341,6 +348,8 @@ final class AppModel: ObservableObject {
     guard result.saved else { throw PhoneLinkError.rejected(.pairingDeclined) }
     pairedMacs = result.paired
     PairedMacStore.save(pairedMacs)
+    // Skutečný Mac ukázku ukončí.
+    exitDemo(resetNavigation: false)
     // Dávky pro nahrazený klíč nikam neodejdou; uživatel je uvidí ve frontě.
     if activeMacID == mac.macID { dropSession() } else if result.active != activeMacID { activeMacID = result.active }
     // Párování je hotové hned; Mac po něm restartuje listener, připojení doběhne na pozadí.
@@ -425,10 +434,9 @@ final class AppModel: ObservableObject {
     let start = max(startedAt, Date().addingTimeInterval(-Self.maxRewind))
     let state = RecordingState(startedAt: start, macID: mac.macID, target: target, targetTitle: title)
     recording = state
-    // Ukázka nic neukládá ani neplánuje; o oprávnění se žádá až u prvního nahrávání.
-    guard !demo else { return }
+    // Ukázka ukládá do vlastního souboru a připomínky neplánuje; o oprávnění se žádá až u prvního nahrávání.
     RecordingStore.save(recording)
-    Task { await ReminderCenter.shared.schedule(for: state) { [weak self] in self?.recording == state } }
+    if !demo { Task { await ReminderCenter.shared.schedule(for: state) { [weak self] in self?.recording == state } } }
     syncLiveActivity()
   }
 
@@ -436,8 +444,8 @@ final class AppModel: ObservableObject {
     if let recording, !demo { ReminderCenter.shared.cancel(for: recording) }
     recording = nil
     recordingRoute = nil
-    // Ukázka nesmaže skutečné nahrávání.
-    if !demo { RecordingStore.save(nil) }
+    // V ukázce se maže jen její soubor, skutečné nahrávání zůstane.
+    RecordingStore.save(nil)
     syncLiveActivity()
   }
 
@@ -446,15 +454,13 @@ final class AppModel: ObservableObject {
     guard var state = recording, state.endedAt != nil else { return }
     state.endedAt = nil
     recording = state
-    guard !demo else { return }
     RecordingStore.save(state)
-    Task { await ReminderCenter.shared.schedule(for: state) { [weak self] in self?.recording == state } }
+    if !demo { Task { await ReminderCenter.shared.schedule(for: state) { [weak self] in self?.recording == state } } }
     syncLiveActivity()
   }
 
   /// Stav ze sdíleného souboru; mohla ho změnit akce z Live Activity.
   func reloadRecording() {
-    guard !demo else { return }
     let stored = Self.storedRecording()
     if stored != recording { recording = stored }
   }
@@ -466,7 +472,7 @@ final class AppModel: ObservableObject {
       await previous?.value
       // Stav se čte až při běhu, ne při volání.
       guard let self else { return }
-      await LiveActivityController.sync(self.demo ? nil : self.recording)
+      await LiveActivityController.sync(self.recording)
     }
   }
 
@@ -620,8 +626,27 @@ final class AppModel: ObservableObject {
     onboarded = true
     displays = DemoData.displays
     library = DemoData.library
+    // Nahrávání ukázky z jejího souboru; skutečné zůstane ve svém.
+    recording = Self.storedRecording()
+    syncLiveActivity()
     // Otevřené párování nebo Nastavení by zůstaly nahoře; ukázka začne na domovské obrazovce.
     rootID = UUID()
+  }
+
+  /// Konec ukázky: zahodí její nahrávání a vrátí skutečný stav.
+  /// Po párování zůstane navigace, jinak by zmizelo potvrzení párování.
+  func exitDemo(resetNavigation: Bool = true) {
+    guard demo else { return }
+    RecordingStore.save(nil)
+    demo = false
+    recording = Self.storedRecording()
+    recordingRoute = nil
+    displays = []
+    library = LibrarySnapshot(sessions: [], folders: [])
+    syncLiveActivity()
+    if resetNavigation { rootID = UUID() }
+    startBrowsing()
+    Task { await connectIfPossible() }
   }
 }
 

@@ -70,7 +70,9 @@ struct SettingsView: View {
       }
       Section("O aplikaci") {
         // Během nahrávání by se ukázka smíchala se skutečným nahráváním.
-        if !model.demo && model.recording == nil {
+        if model.demo {
+          Button { model.exitDemo() } label: { SettingsRow(title: "Ukončit ukázku", symbol: nil) }
+        } else if model.recording == nil {
           Button { model.enterDemo() } label: { SettingsRow(title: "Vyzkoušet ukázku", symbol: nil) }
         }
         Link(destination: WebLinks.privacy) { SettingsRow(title: "Ochrana osobních údajů", symbol: "arrow.up.right") }
