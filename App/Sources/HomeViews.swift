@@ -27,13 +27,12 @@ struct HomeView: View {
         }
         NavigationLink { RemoteView() } label: {
           ActionCard(symbol: "viewfinder", title: "Vyfotit obrazovku Macu",
-                     text: model.isConnected ? "Vyber displej a zmáčkni spoušť. Snímek pořídí Mac." : "Spoušť potřebuje připojený Mac.",
-                     prominent: model.isConnected)
+                     text: model.isConnected ? "Vyber displej a zmáčkni spoušť. Snímek pořídí Mac." : "Spoušť potřebuje připojený Mac.")
         }
         .disabled(!model.isConnected)
         NavigationLink { RecordSetupView() } label: {
           ActionCard(symbol: "iphone.radiowaves.left.and.right", title: "Nahrát obrazovku iPhonu",
-                     text: "Zapni nahrávání a pořizuj screenshoty i záznamy obrazovky. Na konci je pošleš do jedné relace.", prominent: false)
+                     text: "Zapni nahrávání a pořizuj screenshoty i záznamy obrazovky. Na konci je pošleš do jedné relace.")
         }
         .disabled(model.recording != nil || (model.activeMac == nil && !model.demo))
         QueueSummary()
@@ -115,25 +114,26 @@ struct MacStatusCard: View {
   }
 }
 
+/// Obě akce vypadají stejně; žádná není hlavní. Nedostupná je ztlumená.
 struct ActionCard: View {
+  @Environment(\.isEnabled) private var isEnabled
   var symbol: String
   var title: LocalizedStringKey
   var text: LocalizedStringKey
-  var prominent: Bool
 
   var body: some View {
     VStack(alignment: .leading, spacing: 10) {
-      Image(systemName: symbol).font(.system(size: 32)).foregroundStyle(prominent ? Color.white : Color.snAccent)
+      Image(systemName: symbol).font(.system(size: 32)).foregroundStyle(Color.snAccent)
       Spacer(minLength: 24)
       Text(title).font(.system(size: 22, weight: .bold)).multilineTextAlignment(.leading)
-      Text(text).font(.system(size: 15)).multilineTextAlignment(.leading).opacity(prominent ? 0.85 : 1)
-        .foregroundStyle(prominent ? Color.white : Color.snMuted)
+      Text(text).font(.system(size: 15)).multilineTextAlignment(.leading).foregroundStyle(Color.snMuted)
     }
     .padding(24)
     .frame(maxWidth: .infinity, minHeight: 170, alignment: .leading)
-    .foregroundStyle(prominent ? Color.white : Color.snText)
-    .background(prominent ? Color.snPrimary : Color.snSurface, in: RoundedRectangle(cornerRadius: 20))
-    .overlay(RoundedRectangle(cornerRadius: 20).stroke(prominent ? Color.clear : Color.snBorder))
+    .foregroundStyle(Color.snText)
+    .background(Color.snSurface, in: RoundedRectangle(cornerRadius: 20))
+    .overlay(RoundedRectangle(cornerRadius: 20).stroke(Color.snBorder))
+    .opacity(isEnabled ? 1 : 0.55)
   }
 }
 
