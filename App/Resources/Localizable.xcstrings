@@ -347,6 +347,16 @@
         }
       }
     },
+    "Zapni nahrávání a pořizuj screenshoty i záznamy obrazovky. Na konci je pošleš do jedné relace." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start recording and take screenshots and screen recordings. At the end, send them all to one session."
+          }
+        }
+      }
+    },
     "−%lld min" : {
       "localizations" : {
         "en" : {
@@ -2364,16 +2374,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No Mac"
-          }
-        }
-      }
-    },
-    "Zapni nahrávání, testuj svou appku a na konci pošli screenshoty i záznamy do jedné relace." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Start recording, test your app and at the end send screenshots and recordings into one session."
           }
         }
       }
