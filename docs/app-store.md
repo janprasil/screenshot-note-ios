@@ -17,7 +17,7 @@ Podklady pro záznam appky a TestFlight (ios #13). Texty jsou návrh, před odes
 | Copyright | 2026 Jan Prášil |
 | Podpora | https://screenshotnote.com/help |
 | Marketing | https://screenshotnote.com |
-| Zásady ochrany osobních údajů | https://screenshotnote.com/legal/apps_privacy (článek pro iPhone čeká na schválení, viz web `docs/legal-drafts/NOTES.md`) |
+| Zásady ochrany osobních údajů | https://screenshotnote.com/legal/apps_privacy (iPhone je článek 3, účinný od v4 z 15. 12. 2026) |
 
 ## Texty (cs)
 

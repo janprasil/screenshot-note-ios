@@ -31,7 +31,7 @@
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Screenshot Note hledá v okolí tvůj Mac a posílá mu snímky napřímo, bez internetu.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Po ukončení nahrávání vybereme z Fotek screenshoty a záznamy obrazovky z té doby a pošleme je do tvého Macu.</string>
+	<string>Po ukončení nahrávání najdeme ve Fotkách screenshoty a záznamy obrazovky z té doby. Zkontroluješ je a vybrané pošleme do tvého Macu.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Fotoaparát načte párovací QR kód z Macu.</string>
 	<key>NSSupportsLiveActivities</key>
