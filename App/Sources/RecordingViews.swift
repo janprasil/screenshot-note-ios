@@ -359,7 +359,7 @@ struct RecordingView: View {
         }
         Text(model.recording?.endedAt != nil
              ? "Nahrávání jsi ukončil na zamčené obrazovce. Zkontroluj, co poslat do Macu. Když budeš pokračovat, započítají se i snímky pořízené mezitím."
-             : "Teď přepni do své appky. Screenshot: boční tlačítko + zvýšení hlasitosti. Záznam obrazovky: Ovládací centrum. Tahle appka nemusí běžet.")
+             : "Teď můžeš appku zavřít a pořizovat screenshoty nebo záznamy obrazovky. Až skončíš, vrať se sem a nahrávání ukonči.")
           .font(.subheadline).opacity(0.8)
           .padding(16).background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 14))
         Spacer()
@@ -408,7 +408,6 @@ struct ReviewView: View {
         Button("Pokračovat v nahrávání") { model.resumeRecording(); dismiss() }.buttonStyle(PrimaryButton())
         Button("Ukončit bez odeslání") { model.cancelRecording(); popToRoot() }.frame(maxWidth: .infinity, minHeight: 44)
       } else {
-        Text("Odškrtni, co do relace nepatří, třeba soukromou zprávu.").foregroundStyle(Color.snMuted)
         ScrollView {
           LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 8) {
             ForEach(assets, id: \.localIdentifier) { a in

@@ -347,6 +347,16 @@
         }
       }
     },
+    "Teď můžeš appku zavřít a pořizovat screenshoty nebo záznamy obrazovky. Až skončíš, vrať se sem a nahrávání ukonči." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You can close the app now and take screenshots or screen recordings. When you're done, come back here and end the recording."
+          }
+        }
+      }
+    },
     "Ukončit ukázku" : {
       "localizations" : {
         "en" : {
@@ -1372,16 +1382,6 @@
         }
       }
     },
-    "Odškrtni, co do relace nepatří, třeba soukromou zprávu." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Uncheck anything that doesn't belong in the session, like a private message."
-          }
-        }
-      }
-    },
     "OK" : {
       "localizations" : {
         "en" : {
@@ -1986,16 +1986,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Not now"
-          }
-        }
-      }
-    },
-    "Teď přepni do své appky. Screenshot: boční tlačítko + zvýšení hlasitosti. Záznam obrazovky: Ovládací centrum. Tahle appka nemusí běžet." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Now switch to your app. Screenshot: side button + volume up. Screen recording: Control Center. This app doesn't need to stay open."
           }
         }
       }
