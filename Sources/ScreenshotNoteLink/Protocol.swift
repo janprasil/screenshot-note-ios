@@ -169,12 +169,15 @@ public struct CaptureRequest: Codable, Equatable, Sendable {
   public var seriesID: UUID
   public var displayID: UInt32
   public var target: SessionRef
+  /// Jen výřez displeje; nil = celý displej. Starší Mac pole ignoruje.
+  public var region: CaptureRegion?
 
-  public init(requestID: UUID = UUID(), seriesID: UUID, displayID: UInt32, target: SessionRef) {
+  public init(requestID: UUID = UUID(), seriesID: UUID, displayID: UInt32, target: SessionRef, region: CaptureRegion? = nil) {
     self.requestID = requestID
     self.seriesID = seriesID
     self.displayID = displayID
     self.target = target
+    self.region = region
   }
 }
 

@@ -414,11 +414,11 @@ final class AppModel: ObservableObject {
   // MARK: Vzdálená spoušť
 
   /// Vrátí nil, když je snímek moc brzy po předchozím. Bez odpovědi Macu vyhodí chybu.
-  func capture(displayID: UInt32, seriesID: UUID, target: SessionRef, index: Int = 0) async throws -> CaptureResult? {
+  func capture(displayID: UInt32, seriesID: UUID, target: SessionRef, index: Int = 0, region: CaptureRegion? = nil) async throws -> CaptureResult? {
     guard lastShot.allow() else { return nil }
     if demo { return CaptureResult(requestID: UUID(), indexInSeries: index + 1) }
     guard let session else { throw PhoneLinkError.timeout }
-    let result = try await session.capture(CaptureRequest(seriesID: seriesID, displayID: displayID, target: target))
+    let result = try await session.capture(CaptureRequest(seriesID: seriesID, displayID: displayID, target: target, region: region))
     // Displej zmizel nebo cíl neplatí: seznamy na iPhonu jsou zastaralé.
     if result.failure == .displayGone || result.failure == .targetUnavailable { await refreshLibrary() }
     return result
