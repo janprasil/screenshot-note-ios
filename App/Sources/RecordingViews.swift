@@ -122,8 +122,9 @@ struct SessionPicker: View {
       .labelStyle(.titleAndIcon)
       .font(.caption2.weight(.semibold))
       .padding(.horizontal, 6).padding(.vertical, 2)
-      .background(kind == .team ? Color.snAccent.opacity(0.14) : Color.snSecondary, in: Capsule())
-      .foregroundStyle(kind == .team ? Color.snAccent : Color.snMuted)
+      // Všechny knihovny stejně šedě; fialová patří vybrané složce.
+      .background(Color.snSecondary, in: Capsule())
+      .foregroundStyle(Color.snMuted)
   }
 
   func row(_ f: FolderInfo?, depth: Int, selected: Bool) -> some View {
