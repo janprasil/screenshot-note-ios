@@ -2,71 +2,66 @@ import Photos
 import ScreenshotNoteLink
 import SwiftUI
 
-/// Výběr existující relace, nebo nové relace ve složce.
+/// Výběr relace: nová (název a složku nastaví Mac), nebo existující. Relace otevřená na Macu je nahoře.
 struct SessionPicker: View {
   @EnvironmentObject var model: AppModel
   @Environment(\.dismiss) private var dismiss
   var dismissOnPick = true
+  /// Právě vybraný cíl; zvýrazní se.
+  var selected: SessionRef?
   var onPick: (SessionRef, String) -> Void
-  @State private var mode = 0
-  @State private var title = "Test \(Date().formatted(date: .abbreviated, time: .omitted))"
-  @State private var folder: FolderInfo?
   @State private var query = ""
 
   var body: some View {
     List {
-      // Vlastní sekce: seznam relací pod ní má zaoblené i horní rohy.
-      Section {
-        Picker("Typ relace", selection: $mode) {
-          Text("Existující relace").tag(0)
-          Text("Nová relace").tag(1)
-        }
-        .pickerStyle(.segmented)
-        .listRowBackground(Color.clear)
-      }
-      .listSectionSpacing(8)
-
-      if mode == 0 {
-        let sessions = filteredSessions()
+      if query.isEmpty {
         Section {
-          if sessions.isEmpty { Text(query.isEmpty ? "Na Macu zatím nejsou žádné relace." : "Nic nenalezeno.").foregroundStyle(Color.snMuted) }
-          ForEach(sessions) { s in
-            Button {
-              onPick(.existing(id: s.id), s.title)
-              if dismissOnPick { dismiss() }
-            } label: {
+          Button { pick(SessionRef.newSession(), String(localized: "Nová relace")) } label: {
+            HStack(spacing: 12) {
+              Image(systemName: "plus.circle.fill").font(.title3).foregroundStyle(Color.snAccent)
               VStack(alignment: .leading, spacing: 4) {
-                Text(s.title).font(.headline).foregroundStyle(Color.snText)
-                HStack(spacing: 6) {
-                  badge(for: folderOf(s))
-                  Text(path(s) + (s.isOpenOnMac ? " · " + String(localized: "otevřená na Macu") : "")).font(.footnote).foregroundStyle(Color.snMuted).lineLimit(1)
-                }
+                Text("Nová relace").font(.headline).foregroundStyle(isSelected(nil) ? Color.snAccent : Color.snText)
+                Text("Název a složku nastavíš na Macu.").font(.footnote).foregroundStyle(Color.snMuted)
               }
             }
           }
+          .accessibilityAddTraits(isSelected(nil) ? .isSelected : [])
         }
-      } else {
-        Section("Název relace") { TextField("Název", text: $title) }
-        Section("Složka") {
-          if query.isEmpty {
-            Button { folder = nil } label: { row(nil, depth: 0, selected: folder == nil) }
+      }
+      let sessions = filteredSessions()
+      Section {
+        if sessions.isEmpty && !query.isEmpty { Text("Nic nenalezeno.").foregroundStyle(Color.snMuted) }
+        ForEach(sessions) { s in
+          Button { pick(.existing(id: s.id), s.title) } label: {
+            VStack(alignment: .leading, spacing: 4) {
+              Text(s.title).font(.headline).foregroundStyle(isSelected(s.id) ? Color.snAccent : Color.snText)
+              HStack(spacing: 6) {
+                badge(for: folderOf(s))
+                Text(path(s) + (s.isOpenOnMac ? " · " + String(localized: "otevřená na Macu") : "")).font(.footnote).foregroundStyle(Color.snMuted).lineLimit(1)
+              }
+            }
           }
-          ForEach(orderedFolders(), id: \.0.id) { f, depth in
-            Button { folder = f } label: { row(f, depth: depth, selected: folder?.id == f.id) }
-          }
+          .accessibilityAddTraits(isSelected(s.id) ? .isSelected : [])
         }
-        Button("Použít") {
-          let top = folder.map { $0.parentFolderID ?? $0.id }
-          let sub = folder?.parentFolderID == nil ? nil : folder?.id
-          onPick(.new(id: UUID().uuidString, title: title, folderID: top, subfolderID: sub), title)
-          if dismissOnPick { dismiss() }
-        }
-        .disabled(title.trimmingCharacters(in: .whitespaces).isEmpty)
       }
     }
-    .searchable(text: $query, prompt: mode == 0 ? "Hledat relaci, složku, tým" : "Hledat složku, tým")
+    .searchable(text: $query, prompt: "Hledat relaci, složku, tým")
     .navigationTitle("Kam nahrávat?")
     .task { await model.refreshLibrary() }
+  }
+
+  func pick(_ ref: SessionRef, _ title: String) {
+    onPick(ref, title)
+    if dismissOnPick { dismiss() }
+  }
+
+  /// nil = nová relace.
+  func isSelected(_ id: LibraryID?) -> Bool {
+    switch selected {
+    case .new?: return id == nil
+    case .existing(let current)?: return id?.lowercased() == current.lowercased()
+    case nil: return false
+    }
   }
 
   // MARK: Data
@@ -75,23 +70,12 @@ struct SessionPicker: View {
 
   func folderOf(_ s: SessionInfo) -> FolderInfo? { (s.subfolderID ?? s.folderID).flatMap { folders[$0] } }
 
-  /// Relace ze všech knihoven v jednom seznamu, jen tam, kam se smí přidávat.
+  /// Relace ze všech knihoven v jednom seznamu, jen tam, kam se smí přidávat. Otevřená na Macu první.
   func filteredSessions() -> [SessionInfo] {
     model.library.sessions
       .filter { folderOf($0)?.writable ?? true }
       .filter { matches([$0.title, path($0), label(for: folderOf($0))]) }
-      .sorted { $0.updatedAt > $1.updatedAt }
-  }
-
-  func orderedFolders() -> [(FolderInfo, Int)] {
-    let writable = model.library.folders.filter(\.writable)
-    let tops = writable.filter { $0.parentFolderID == nil }.sorted { ($0.kind.order, $0.ownerName ?? "", $0.name) < ($1.kind.order, $1.ownerName ?? "", $1.name) }
-    let tree = tops.flatMap { top in
-      [(top, 0)] + writable.filter { $0.parentFolderID == top.id }.sorted { $0.name < $1.name }.map { ($0, 1) }
-    }
-    guard !query.isEmpty else { return tree }
-    // Při hledání ploše; podsložka nese název nadřazené složky v cestě.
-    return tree.filter { f, _ in matches([f.name, f.parentFolderID.flatMap { folders[$0]?.name } ?? "", label(for: f)]) }.map { ($0.0, 0) }
+      .sorted { ($0.isOpenOnMac ? 1 : 0, $0.updatedAt) > ($1.isOpenOnMac ? 1 : 0, $1.updatedAt) }
   }
 
   func matches(_ fields: [String]) -> Bool {
@@ -123,28 +107,18 @@ struct SessionPicker: View {
       .labelStyle(.titleAndIcon)
       .font(.caption2.weight(.semibold))
       .padding(.horizontal, 6).padding(.vertical, 2)
-      // Všechny knihovny stejně šedě; fialová patří vybrané složce.
+      // Všechny knihovny stejně šedě; fialová patří vybrané relaci.
       .background(Color.snSecondary, in: Capsule())
       .foregroundStyle(Color.snMuted)
   }
+}
 
-  func row(_ f: FolderInfo?, depth: Int, selected: Bool) -> some View {
-    // Výběr barvou a tučným písmem, bez fajfky: štítky vpravo se neposouvají.
-    HStack {
-      Image(systemName: selected ? "folder.fill" : "folder").foregroundStyle(Color.snAccent)
-      Text(f?.name ?? String(localized: "Bez složky"))
-        .fontWeight(selected ? .semibold : .regular)
-        .foregroundStyle(selected ? Color.snAccent : Color.snText)
-      Spacer()
-      if depth == 0 { badge(for: f) }
-    }
-    .padding(.leading, CGFloat(depth) * 24)
-    .accessibilityAddTraits(selected ? .isSelected : [])
-  }
+extension SessionRef {
+  /// Nová relace bez názvu a složky; obojí nastaví uživatel na Macu.
+  static func newSession() -> SessionRef { .new(id: UUID().uuidString, title: "", folderID: nil, subfolderID: nil) }
 }
 
 extension FolderKind {
-  var order: Int { switch self { case .cloud: 0; case .team: 1; case .local: 2 } }
   var symbol: String { switch self { case .local: "internaldrive"; case .cloud: "icloud"; case .team: "person.2" } }
 }
 

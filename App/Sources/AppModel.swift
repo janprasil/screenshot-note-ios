@@ -303,6 +303,15 @@ final class AppModel: ObservableObject {
     displays = d ?? displays
   }
 
+  /// Jen knihovna, bez náhledů displejů; obrazovka Vyfotit Mac ji obnovuje průběžně.
+  func refreshLibraryOnly() async {
+    if demo { library = DemoData.library; return }
+    guard let session else { return }
+    let gen = generation
+    guard let l = try? await session.library(), gen == generation else { return }
+    if l != library { library = l }
+  }
+
   // MARK: Párování
 
   /// Spáruje iPhone s Macem z pozvánky. Mac se stejným ID nahradí jen s `allowReplace`; nový Mac se aktivním stane,

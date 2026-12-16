@@ -172,23 +172,31 @@ struct RemoteView: View {
   @State private var target: SessionRef?
   @State private var targetTitle = ""
 
+  /// Relace převzatá z Macu; po jejím zavření se cíl vrátí na novou relaci.
+  @State private var followedOpenID: String?
+  /// Relace otevřená na Macu; dokud je otevřená, fotí se do ní a cíl nejde změnit.
+  var openOnMac: SessionInfo? { model.library.sessions.first(where: \.isOpenOnMac) }
+  var lockedToOpen: Bool { openOnMac.map { $0.id.lowercased() == target?.id.lowercased() } ?? false }
+
   var body: some View {
     VStack(alignment: .leading, spacing: 16) {
       Card {
         HStack {
           Image(systemName: "folder").foregroundStyle(Color.snAccent)
           VStack(alignment: .leading) {
-            Text("Do relace").font(.caption).foregroundStyle(Color.snMuted)
+            Text(lockedToOpen ? "Do relace otevřené na Macu" : "Do relace").font(.caption).foregroundStyle(Color.snMuted)
             (targetTitle.isEmpty ? Text("Vyber relaci") : Text(verbatim: targetTitle)).font(.headline)
           }
           Spacer()
-          NavigationLink("Změnit") {
-            SessionPicker { ref, title in
-              target = ref; targetTitle = title; resetSeries()
-              finished = false; targetLost = false; message = nil
+          if !lockedToOpen {
+            NavigationLink("Změnit") {
+              SessionPicker(selected: target) { ref, title in
+                target = ref; targetTitle = title; resetSeries()
+                finished = false; targetLost = false; message = nil
+              }
             }
+            .disabled(shots > 0 && !targetLost)
           }
-          .disabled(shots > 0 && !targetLost)
         }
       }
       LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
@@ -248,6 +256,8 @@ struct RemoteView: View {
             // Mezitím vybraná jiná relace už má vlastní sérii.
             guard seriesID == done else { return }
             resetSeries(); finished = true
+            // Mac sérii otevře v okně; další snímky půjdou do ní.
+            await model.refreshLibraryOnly()
           } else {
             // Série zůstává; Dokončit jde zkusit znovu.
             message = String(localized: "Mac Dokončit nepřevzal. Zkontroluj spojení a zkus to znovu.")
@@ -282,6 +292,14 @@ struct RemoteView: View {
         try? await Task.sleep(nanoseconds: 30_000_000_000)
       }
     }
+    // Otevřená relace na Macu se mění často; knihovna se obnovuje po pár sekundách.
+    .task {
+      while !Task.isCancelled {
+        if !cooling && !finishing { await model.refreshLibraryOnly() }
+        try? await Task.sleep(nanoseconds: 4_000_000_000)
+      }
+    }
+    .onChange(of: model.library) { _, _ in followOpenSession() }
     .onChange(of: model.displays) { _, displays in
       // Prázdný seznam při výpadku spojení výběr nemaže.
       guard !displays.isEmpty else { return }
@@ -294,10 +312,25 @@ struct RemoteView: View {
         seriesID = saved.seriesID; target = saved.target; targetTitle = saved.title; shots = saved.shots
         thumbData = saved.thumbs; thumbs = saved.thumbs.compactMap { LinkThumbnail.image($0).map(UIImage.init(cgImage:)) }
       }
-      if target == nil, let open = model.library.sessions.first(where: \.isOpenOnMac) ?? model.library.sessions.first {
-        target = .existing(id: open.id)
-        targetTitle = open.title
+      followOpenSession()
+      // Bez otevřené relace na Macu je výchozí nová relace.
+      if target == nil { target = .newSession(); targetTitle = String(localized: "Nová relace") }
+    }
+  }
+
+  /// Otevřená relace na Macu je cíl, dokud je otevřená; rozfocená série si svůj cíl nechá.
+  func followOpenSession() {
+    guard shots == 0 || targetLost else { return }
+    if let open = openOnMac {
+      if target?.id.lowercased() != open.id.lowercased() || targetTitle != open.title {
+        target = .existing(id: open.id); targetTitle = open.title
+        if targetLost { targetLost = false; resetSeries() }
       }
+      followedOpenID = open.id.lowercased()
+    } else if let followed = followedOpenID {
+      followedOpenID = nil
+      // Relace se na Macu zavřela: výchozí je zase nová relace.
+      if target?.id.lowercased() == followed { target = .newSession(); targetTitle = String(localized: "Nová relace") }
     }
   }
 

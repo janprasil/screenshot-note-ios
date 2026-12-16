@@ -287,6 +287,16 @@
         }
       }
     },
+    "Do relace otevřené na Macu" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Into the session open on the Mac"
+          }
+        }
+      }
+    },
     "Dokonči ho, nebo pokračuj dál." : {
       "localizations" : {
         "en" : {
@@ -333,6 +343,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Record the iPhone screen"
+          }
+        }
+      }
+    },
+    "Název a složku nastavíš na Macu." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You set the name and folder on the Mac."
           }
         }
       }
@@ -642,16 +662,6 @@
         }
       }
     },
-    "Existující relace" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Existing session"
-          }
-        }
-      }
-    },
     "Externí monitor" : {
       "localizations" : {
         "en" : {
@@ -718,16 +728,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Search sessions, folders, teams"
-          }
-        }
-      }
-    },
-    "Hledat složku, tým" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Search folders, teams"
           }
         }
       }
@@ -1062,16 +1062,6 @@
         }
       }
     },
-    "Na Macu zatím nejsou žádné relace." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "There are no sessions on the Mac yet."
-          }
-        }
-      }
-    },
     "Nablízku" : {
       "localizations" : {
         "en" : {
@@ -1178,16 +1168,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Name"
-          }
-        }
-      }
-    },
-    "Název relace" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Session name"
           }
         }
       }
@@ -1558,16 +1538,6 @@
         }
       }
     },
-    "Použít" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Use"
-          }
-        }
-      }
-    },
     "Používat tento Mac" : {
       "localizations" : {
         "en" : {
@@ -1840,16 +1810,6 @@
         }
       }
     },
-    "Složka" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Folder"
-          }
-        }
-      }
-    },
     "složka chybí, relace je v kořeni" : {
       "localizations" : {
         "en" : {
@@ -2036,16 +1996,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "QA team"
-          }
-        }
-      }
-    },
-    "Typ relace" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Session type"
           }
         }
       }
