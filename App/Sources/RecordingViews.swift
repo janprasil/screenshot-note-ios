@@ -15,26 +15,31 @@ struct SessionPicker: View {
 
   var body: some View {
     List {
-      Picker("Typ relace", selection: $mode) {
-        Text("Existující relace").tag(0)
-        Text("Nová relace").tag(1)
+      // Vlastní sekce: seznam relací pod ní má zaoblené i horní rohy.
+      Section {
+        Picker("Typ relace", selection: $mode) {
+          Text("Existující relace").tag(0)
+          Text("Nová relace").tag(1)
+        }
+        .pickerStyle(.segmented)
+        .listRowBackground(Color.clear)
       }
-      .pickerStyle(.segmented)
-      .listRowBackground(Color.clear)
 
       if mode == 0 {
         let sessions = filteredSessions()
-        if sessions.isEmpty { Text(query.isEmpty ? "Na Macu zatím nejsou žádné relace." : "Nic nenalezeno.").foregroundStyle(Color.snMuted) }
-        ForEach(sessions) { s in
-          Button {
-            onPick(.existing(id: s.id), s.title)
-            if dismissOnPick { dismiss() }
-          } label: {
-            VStack(alignment: .leading, spacing: 4) {
-              Text(s.title).font(.headline).foregroundStyle(Color.snText)
-              HStack(spacing: 6) {
-                badge(for: folderOf(s))
-                Text(path(s) + (s.isOpenOnMac ? " · " + String(localized: "otevřená na Macu") : "")).font(.footnote).foregroundStyle(Color.snMuted).lineLimit(1)
+        Section {
+          if sessions.isEmpty { Text(query.isEmpty ? "Na Macu zatím nejsou žádné relace." : "Nic nenalezeno.").foregroundStyle(Color.snMuted) }
+          ForEach(sessions) { s in
+            Button {
+              onPick(.existing(id: s.id), s.title)
+              if dismissOnPick { dismiss() }
+            } label: {
+              VStack(alignment: .leading, spacing: 4) {
+                Text(s.title).font(.headline).foregroundStyle(Color.snText)
+                HStack(spacing: 6) {
+                  badge(for: folderOf(s))
+                  Text(path(s) + (s.isOpenOnMac ? " · " + String(localized: "otevřená na Macu") : "")).font(.footnote).foregroundStyle(Color.snMuted).lineLimit(1)
+                }
               }
             }
           }
