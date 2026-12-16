@@ -101,7 +101,7 @@ struct MacStatusCard: View {
   var status: String {
     if model.demo { return String(localized: "Ukázka, nic se neposílá") }
     switch model.connection {
-    case .noMac: return String(localized: "Klikni pro spárování")
+    case .noMac: return String(localized: "Klepni pro spárování")
     case .searching: return String(localized: "Hledám v okolí…")
     case .connecting: return String(localized: "Připojuji…")
     case .connected: return String(localized: "Připojeno, přímé spojení")

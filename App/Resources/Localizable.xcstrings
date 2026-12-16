@@ -297,7 +297,7 @@
         }
       }
     },
-    "Klikni pro spárování" : {
+    "Klepni pro spárování" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -782,12 +782,12 @@
         }
       }
     },
-    "iPhone zapomene klíč k tomuto Macu a smaže frontu, protože dávky už nebude kam poslat." : {
+    "iPhone zapomene klíč k tomuto Macu. Dávky ve frontě zůstanou a odejdou, až tento Mac znovu spáruješ. Frontu můžeš i smazat." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "iPhone forgets the key for this Mac and clears the queue, since there is nowhere left to send the batches."
+            "value" : "This iPhone will forget the key for this Mac. Queued batches stay and are sent when you pair this Mac again. You can also clear the queue."
           }
         }
       }
@@ -1328,6 +1328,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Remove"
+          }
+        }
+      }
+    },
+    "Odebrat a smazat frontu" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove and clear the queue"
           }
         }
       }

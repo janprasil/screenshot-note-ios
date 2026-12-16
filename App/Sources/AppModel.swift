@@ -386,13 +386,14 @@ final class AppModel: ObservableObject {
     c?.resume(returning: matches)
   }
 
-  func forget(_ mac: PairedMac) {
+  /// `clearQueue` smaže dávky, které se právě neposílají. Bez něj fronta zůstane:
+  /// po novém spárování téhož Macu (stejný klíč) dávky odejdou.
+  func forget(_ mac: PairedMac, clearQueue: Bool = false) {
     pairedMacs.removeAll { $0.macID == mac.macID }
     PairedMacStore.save(pairedMacs)
     if activeMacID == mac.macID { activeMacID = pairedMacs.first?.macID }
-    // Bez Macu fronta nemá kam odejít.
-    if pairedMacs.isEmpty, !queue.isEmpty {
-      queue.removeAll()
+    if clearQueue {
+      queue.removeAll { $0.status != .sending }
       saveQueue()
     }
     // Rozpracovaná série odebraného Macu už nemá kam jít.
@@ -604,6 +605,8 @@ final class AppModel: ObservableObject {
   func retarget(_ id: UUID, macID: UUID, target: SessionRef, title: String) {
     guard let i = queue.firstIndex(where: { $0.id == id }), queue[i].status != .sending, queue[i].status != .delivered else { return }
     queue[i].macID = macID
+    // Klíč nového cíle, jinak by dávka pro jiný Mac zůstala nedoručitelná.
+    queue[i].macKeyID = pairedMacs.first { $0.macID == macID }?.keyID
     queue[i].target = target
     queue[i].targetTitle = title
     queue[i].status = .waiting

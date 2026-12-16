@@ -182,10 +182,16 @@ struct MacDetailView: View {
         if let mac { model.forget(mac) }
         dismiss()
       }
+      if lastMac, pending > 0 {
+        Button("Odebrat a smazat frontu", role: .destructive) {
+          if let mac { model.forget(mac, clearQueue: true) }
+          dismiss()
+        }
+      }
       Button("Zrušit", role: .cancel) {}
     } message: {
-      if model.pairedMacs.count == 1, !model.queue.isEmpty {
-        Text("iPhone zapomene klíč k tomuto Macu a smaže frontu, protože dávky už nebude kam poslat.")
+      if lastMac, pending > 0 || recordingHere {
+        Text("iPhone zapomene klíč k tomuto Macu. Dávky ve frontě zůstanou a odejdou, až tento Mac znovu spáruješ. Frontu můžeš i smazat.")
       } else if waiting > 0 || recordingHere {
         Text("iPhone zapomene klíč k tomuto Macu. Dávky ve frontě i z běžícího nahrávání zůstanou a půjde je poslat do jiného Macu.")
       } else {
@@ -197,4 +203,7 @@ struct MacDetailView: View {
   var mac: PairedMac? { model.pairedMacs.first { $0.macID == macID } }
   var recordingHere: Bool { model.recording?.macID == macID }
   var waiting: Int { model.queue.filter { $0.macID == macID && $0.status != .delivered }.count }
+  var lastMac: Bool { model.pairedMacs.count == 1 }
+  /// Nedoručené dávky, které jde smazat (ne ty, co se právě posílají).
+  var pending: Int { model.queue.filter { $0.status != .delivered && $0.status != .sending }.count }
 }
