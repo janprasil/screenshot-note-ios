@@ -32,7 +32,7 @@ struct HomeView: View {
         }
         .disabled(!model.isConnected)
         NavigationLink { RecordSetupView() } label: {
-          ActionCard(symbol: "iphone.radiowaves.left.and.right", title: "Nahrávat do relace",
+          ActionCard(symbol: "iphone.radiowaves.left.and.right", title: "Nahrát obrazovku iPhonu",
                      text: "Zapni nahrávání, testuj svou appku a na konci pošli screenshoty i záznamy do jedné relace.", prominent: false)
         }
         .disabled(model.recording != nil || (model.activeMac == nil && !model.demo))

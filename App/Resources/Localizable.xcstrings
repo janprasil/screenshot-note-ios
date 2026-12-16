@@ -327,6 +327,16 @@
         }
       }
     },
+    "Nahrát obrazovku iPhonu" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Record the iPhone screen"
+          }
+        }
+      }
+    },
     "Název relace na zamčené obrazovce" : {
       "localizations" : {
         "en" : {
@@ -1088,16 +1098,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "You stopped recording on the Lock Screen. Review what to send to your Mac. If you continue, captures taken in the meantime count too."
-          }
-        }
-      }
-    },
-    "Nahrávat do relace" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Record into a session"
           }
         }
       }
