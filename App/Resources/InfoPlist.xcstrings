@@ -62,13 +62,13 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Screenshot Note hledá v okolí tvůj Mac a posílá mu snímky napřímo, bez internetu."
+            "value" : "Screenshot Note hledá v okolí tvůj Mac, posílá mu snímky napřímo bez internetu a na tvůj pokyn nechá Mac vyfotit jeho obrazovku."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Screenshot Note finds your Mac nearby and sends it captures directly, without the internet."
+            "value" : "Screenshot Note finds your Mac nearby, sends it captures directly without the internet and takes screenshots on it when you ask."
           }
         }
       }
@@ -80,13 +80,13 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Po ukončení nahrávání vybereme z Fotek screenshoty a záznamy obrazovky z té doby a pošleme je do tvého Macu."
+            "value" : "Po ukončení nahrávání najdeme ve Fotkách nové screenshoty a záznamy obrazovky ze zvoleného času (i až hodinu zpátky), abys je nemusel vybírat ručně. Zkontroluješ je a vybrané pošleme do tvého Macu."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "When recording ends, we pick the screenshots and screen recordings from that time in Photos and send them to your Mac."
+            "value" : "When recording ends, we find new screenshots and screen recordings from the chosen time (up to an hour back) in Photos, so you don't have to pick them by hand. You review them, and we send the ones you keep to your Mac."
           }
         }
       }
