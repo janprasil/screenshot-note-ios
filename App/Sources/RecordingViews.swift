@@ -24,6 +24,7 @@ struct SessionPicker: View {
         .pickerStyle(.segmented)
         .listRowBackground(Color.clear)
       }
+      .listSectionSpacing(8)
 
       if mode == 0 {
         let sessions = filteredSessions()
