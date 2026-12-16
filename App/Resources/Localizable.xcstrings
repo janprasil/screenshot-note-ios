@@ -287,6 +287,16 @@
         }
       }
     },
+    "Do relace otevřené na Macu" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Into the session open on the Mac"
+          }
+        }
+      }
+    },
     "Dokonči ho, nebo pokračuj dál." : {
       "localizations" : {
         "en" : {
@@ -337,12 +347,84 @@
         }
       }
     },
+    "Název a složku nastavíš na Macu." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You set the name and folder on the Mac."
+          }
+        }
+      }
+    },
     "Název relace na zamčené obrazovce" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Session name on the Lock Screen"
+          }
+        }
+      }
+    },
+    "Rozfocená série" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Series in progress"
+          }
+        }
+      }
+    },
+    "Série má %lld snímků v relaci %@. Dokonči ji, nebo ji zahoď a vyber jinou relaci." : {
+      "localizations" : {
+        "cs" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Série má %lld snímek v relaci %@. Dokonči ji, nebo ji zahoď a vyber jinou relaci."
+                }
+              },
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Série má %lld snímky v relaci %@. Dokonči ji, nebo ji zahoď a vyber jinou relaci."
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Série má %lld snímků v relaci %@. Dokonči ji, nebo ji zahoď a vyber jinou relaci."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Série má %lld snímků v relaci %@. Dokonči ji, nebo ji zahoď a vyber jinou relaci."
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "The series has %lld shot in %@. Finish it, or discard it and choose another session."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "The series has %lld shots in %@. Finish it, or discard it and choose another session."
+                }
+              }
+            }
           }
         }
       }
@@ -363,6 +445,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "End demo"
+          }
+        }
+      }
+    },
+    "Zahodit sérii" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Discard series"
           }
         }
       }
@@ -642,16 +734,6 @@
         }
       }
     },
-    "Existující relace" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Existing session"
-          }
-        }
-      }
-    },
     "Externí monitor" : {
       "localizations" : {
         "en" : {
@@ -718,16 +800,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Search sessions, folders, teams"
-          }
-        }
-      }
-    },
-    "Hledat složku, tým" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Search folders, teams"
           }
         }
       }
@@ -1062,16 +1134,6 @@
         }
       }
     },
-    "Na Macu zatím nejsou žádné relace." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "There are no sessions on the Mac yet."
-          }
-        }
-      }
-    },
     "Nablízku" : {
       "localizations" : {
         "en" : {
@@ -1178,16 +1240,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Name"
-          }
-        }
-      }
-    },
-    "Název relace" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Session name"
           }
         }
       }
@@ -1558,16 +1610,6 @@
         }
       }
     },
-    "Použít" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Use"
-          }
-        }
-      }
-    },
     "Používat tento Mac" : {
       "localizations" : {
         "en" : {
@@ -1840,16 +1882,6 @@
         }
       }
     },
-    "Složka" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Folder"
-          }
-        }
-      }
-    },
     "složka chybí, relace je v kořeni" : {
       "localizations" : {
         "en" : {
@@ -2036,16 +2068,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "QA team"
-          }
-        }
-      }
-    },
-    "Typ relace" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Session type"
           }
         }
       }
