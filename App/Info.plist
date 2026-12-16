@@ -29,7 +29,7 @@
 		<string>_snlink._tcp</string>
 	</array>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Screenshot Note hledá v okolí tvůj Mac, posílá mu snímky napřímo bez internetu a na tvůj pokyn s ním fotí jeho obrazovku.</string>
+	<string>Screenshot Note hledá v okolí tvůj Mac, posílá mu snímky napřímo bez internetu a na tvůj pokyn nechá Mac vyfotit jeho obrazovku.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Po ukončení nahrávání najdeme ve Fotkách nové screenshoty a záznamy obrazovky ze zvoleného času (i až hodinu zpátky), abys je nemusel vybírat ručně. Zkontroluješ je a vybrané pošleme do tvého Macu.</string>
 	<key>NSCameraUsageDescription</key>
