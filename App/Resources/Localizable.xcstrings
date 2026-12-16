@@ -1084,6 +1084,16 @@
         }
       }
     },
+    "Mac vyfotil celou obrazovku. Výřez umí novější Screenshot Note na Macu." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Mac captured the whole screen. A newer Screenshot Note on the Mac can capture a region."
+          }
+        }
+      }
+    },
     "Mac neodpověděl. Zkontroluj, že je zapnutý a ve stejné síti." : {
       "localizations" : {
         "en" : {

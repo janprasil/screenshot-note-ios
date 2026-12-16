@@ -75,7 +75,11 @@ struct RegionPicker: View {
             if value.translation == .zero || region != nil { stroke = []; region = nil }
             stroke.append(CGPoint(x: value.location.x / size.width, y: value.location.y / size.height))
           }
-          .onEnded { _ in region = CaptureRegion.enclosing(stroke) }
+          .onEnded { _ in
+            region = CaptureRegion.enclosing(stroke)
+            // Neplatný tah se nespojí s dalším.
+            if region == nil { stroke = [] }
+          }
       )
       .accessibilityElement()
       .accessibilityLabel("Náhled displeje")

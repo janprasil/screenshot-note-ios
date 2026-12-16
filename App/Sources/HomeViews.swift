@@ -262,7 +262,7 @@ struct RemoteView: View {
     .screen()
     .navigationTitle("Vyfotit Mac")
     .fullScreenCover(item: $regionDisplay) { display in
-      RegionPicker(display: display) { region in shoot(region: region) }
+      RegionPicker(display: display) { region in shoot(region: region, on: display.id) }
     }
     .navigationDestination(isPresented: $picking) {
       SessionPicker(selected: target) { ref, title in
@@ -350,8 +350,9 @@ struct RemoteView: View {
     regionDisplay = display
   }
 
-  func shoot(region: CaptureRegion? = nil) {
-    guard canShoot, let displayID, let target else { return }
+  /// `on`: displej, na kterém se výřez kreslil; výběr displeje se mezitím mohl změnit.
+  func shoot(region: CaptureRegion? = nil, on regionDisplayID: UInt32? = nil) {
+    guard canShoot, let displayID = regionDisplayID ?? displayID, let target else { return }
     // Série a cíl platí od stisku; výběr během odpočtu je nezmění.
     let series = seriesID
     cooling = true
@@ -378,7 +379,9 @@ struct RemoteView: View {
             if let data = result.thumbnail, let image = LinkThumbnail.image(data).map({ UIImage(cgImage: $0) }) {
               thumbs = Array((thumbs + [image]).suffix(4)); thumbData = Array((thumbData + [data]).suffix(4))
             }
-            message = nil
+            // Starší Mac výřez nezná a vyfotí celý displej.
+            message = region != nil && result.region == nil && !model.demo
+              ? String(localized: "Mac vyfotil celou obrazovku. Výřez umí novější Screenshot Note na Macu.") : nil
             finished = false
             saveSeries()
           }

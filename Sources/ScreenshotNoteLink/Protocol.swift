@@ -190,12 +190,15 @@ public struct CaptureResult: Codable, Equatable, Sendable {
   public var failure: CaptureFailure?
   public var indexInSeries: Int
   public var thumbnail: Data?
+  /// Výřez, který Mac opravdu vyfotil. Nil: celý displej (i starší Mac, který výřez nezná).
+  public var region: CaptureRegion?
 
-  public init(requestID: UUID, failure: CaptureFailure? = nil, indexInSeries: Int = 0, thumbnail: Data? = nil) {
+  public init(requestID: UUID, failure: CaptureFailure? = nil, indexInSeries: Int = 0, thumbnail: Data? = nil, region: CaptureRegion? = nil) {
     self.requestID = requestID
     self.failure = failure
     self.indexInSeries = indexInSeries
     self.thumbnail = thumbnail
+    self.region = region
   }
 }
 

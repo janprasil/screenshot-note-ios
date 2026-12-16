@@ -55,4 +55,13 @@ final class CaptureRegionTests: XCTestCase {
     XCTAssertNil(legacy.region)
     XCTAssertEqual(legacy.displayID, 7)
   }
+
+  func testCaptureResultRegionIsOptionalBothWays() throws {
+    // Odpověď staršího Macu pole nemá: celý displej.
+    let old = #"{"requestID":"8E9A9C55-2D5D-4B47-9F0A-3C7A1D9E2B10","indexInSeries":1}"#
+    XCTAssertNil(try JSONDecoder().decode(CaptureResult.self, from: Data(old.utf8)).region)
+    let region = CaptureRegion(x: 0.1, y: 0.2, width: 0.3, height: 0.4)
+    let result = CaptureResult(requestID: UUID(), indexInSeries: 2, region: region)
+    XCTAssertEqual(try JSONDecoder().decode(CaptureResult.self, from: JSONEncoder().encode(result)).region, region)
+  }
 }
