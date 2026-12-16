@@ -12,7 +12,11 @@ struct HomeView: View {
   var body: some View {
     ScrollView {
       VStack(alignment: .leading, spacing: 20) {
-        MacStatusCard()
+        if model.activeMac == nil, !model.demo {
+          NavigationLink { FindMacView() } label: { MacStatusCard() }.buttonStyle(.plain)
+        } else {
+          MacStatusCard()
+        }
         if let recording = model.recording {
           NavigationLink { RecordingView() } label: {
             Label(recording.endedAt != nil ? "Nahrávání do \(recording.targetTitle) je ukončené, zkontroluj ho" : "Nahrávání do \(recording.targetTitle) běží",
@@ -85,6 +89,9 @@ struct MacStatusCard: View {
           Text(status).font(.footnote).foregroundStyle(color)
         }
         Spacer()
+        if !model.demo, model.activeMac == nil {
+          Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Color.snMuted)
+        }
         if !model.demo, case .unavailable = model.connection {
           Button("Zkusit znovu") { Task { await model.retryConnect() } }.font(.subheadline.weight(.semibold))
         }
@@ -95,7 +102,7 @@ struct MacStatusCard: View {
   var status: String {
     if model.demo { return String(localized: "Ukázka, nic se neposílá") }
     switch model.connection {
-    case .noMac: return String(localized: "Spáruj Mac v Nastavení")
+    case .noMac: return String(localized: "Klikni pro spárování")
     case .searching: return String(localized: "Hledám v okolí…")
     case .connecting: return String(localized: "Připojuji…")
     case .connected: return String(localized: "Připojeno, přímé spojení")

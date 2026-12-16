@@ -381,6 +381,11 @@ final class AppModel: ObservableObject {
     pairedMacs.removeAll { $0.macID == mac.macID }
     PairedMacStore.save(pairedMacs)
     if activeMacID == mac.macID { activeMacID = pairedMacs.first?.macID }
+    // Bez Macu fronta nemá kam odejít.
+    if pairedMacs.isEmpty, !queue.isEmpty {
+      queue.removeAll()
+      saveQueue()
+    }
     // Rozpracovaná série odebraného Macu už nemá kam jít.
     if FileStore.load(RemoteSeriesState.file, as: RemoteSeriesState.self)?.macID == mac.macID {
       FileStore.save(Optional<RemoteSeriesState>.none, as: RemoteSeriesState.file)

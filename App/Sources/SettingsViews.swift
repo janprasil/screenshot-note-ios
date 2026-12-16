@@ -182,9 +182,13 @@ struct MacDetailView: View {
       }
       Button("Zrušit", role: .cancel) {}
     } message: {
-      Text(waiting > 0 || recordingHere
-           ? "iPhone zapomene klíč k tomuto Macu. Dávky ve frontě i z běžícího nahrávání zůstanou a půjde je poslat do jiného Macu."
-           : "iPhone zapomene klíč k tomuto Macu. Pro další spojení bude potřeba nové párování.")
+      if model.pairedMacs.count == 1, !model.queue.isEmpty {
+        Text("iPhone zapomene klíč k tomuto Macu a smaže frontu, protože dávky už nebude kam poslat.")
+      } else if waiting > 0 || recordingHere {
+        Text("iPhone zapomene klíč k tomuto Macu. Dávky ve frontě i z běžícího nahrávání zůstanou a půjde je poslat do jiného Macu.")
+      } else {
+        Text("iPhone zapomene klíč k tomuto Macu. Pro další spojení bude potřeba nové párování.")
+      }
     }
   }
 

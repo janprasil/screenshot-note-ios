@@ -297,6 +297,16 @@
         }
       }
     },
+    "Klikni pro spárování" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap to pair"
+          }
+        }
+      }
+    },
     "Mac se nepodařilo ověřit. Zkus kód znovu, nebo na Macu zobraz nový." : {
       "localizations" : {
         "en" : {
@@ -728,6 +738,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Your iPhone connects to the Mac directly, over Wi‑Fi or without it, when they are close. Nothing goes over the internet."
+          }
+        }
+      }
+    },
+    "iPhone zapomene klíč k tomuto Macu a smaže frontu, protože dávky už nebude kam poslat." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhone forgets the key for this Mac and clears the queue, since there is nowhere left to send the batches."
           }
         }
       }
@@ -1866,16 +1886,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pair with a Mac"
-          }
-        }
-      }
-    },
-    "Spáruj Mac v Nastavení" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pair a Mac in Settings"
           }
         }
       }
