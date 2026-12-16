@@ -124,8 +124,11 @@ struct FindMacView: View {
               .padding(14).background(Color.snSurface, in: RoundedRectangle(cornerRadius: 12))
           }
         }
+        // Hlavně pro App Review; běžný uživatel páruje.
         Button("Vyzkoušet ukázku bez Macu") { model.enterDemo() }
+          .font(.footnote).foregroundStyle(Color.snMuted)
           .frame(maxWidth: .infinity, minHeight: 44)
+          .padding(.top, 24)
       }
       .padding(.top, 8)
     }
@@ -186,7 +189,7 @@ struct PairingView: View {
         Text("Spárováno s \(paired)").font(.title2.bold()).multilineTextAlignment(.center)
         Text("iPhone se k Macu připojí sám, když jsou poblíž.")
           .multilineTextAlignment(.center).foregroundStyle(Color.snMuted)
-        Button("Hotovo") { dismiss() }.buttonStyle(.borderedProminent)
+        Button("Hotovo") { dismiss() }.buttonStyle(PrimaryButton())
       } else if needsConsent && !consented {
         Text("Spárovat s \(invite.macName)?").font(.title2.bold()).multilineTextAlignment(.center)
         if let existing {
@@ -196,8 +199,8 @@ struct PairingView: View {
           Text("Pokračuj, jen když jsi kód právě zobrazil na svém Macu. Spárovaný Mac dostává screenshoty z tohoto iPhonu.")
             .multilineTextAlignment(.center).foregroundStyle(Color.snMuted)
         }
-        Button(existing == nil ? "Spárovat" : "Nahradit a spárovat") { consented = true }.buttonStyle(.borderedProminent)
-        Button("Zrušit", role: .cancel) { dismiss() }
+        Button(existing == nil ? "Spárovat" : "Nahradit a spárovat") { consented = true }.buttonStyle(PrimaryButton())
+        Button("Zrušit", role: .cancel) { dismiss() }.frame(maxWidth: .infinity, minHeight: 44)
       } else {
       Text("Párování s \(invite.macName)").font(.title2.bold())
       if let code = model.pairingCode {
@@ -205,19 +208,23 @@ struct PairingView: View {
           .multilineTextAlignment(.center).foregroundStyle(Color.snMuted)
         Text(code).font(.system(size: 40, weight: .semibold).monospacedDigit()).tracking(4).foregroundStyle(Color.snAccent)
         if !codeConfirmed {
-          Button("Kód se shoduje") { codeConfirmed = true; model.answerCode(true) }.buttonStyle(.borderedProminent)
-          Button("Neshoduje se", role: .destructive) { model.answerCode(false) }
+          // Velká tlačítka s odstupem: překlep tady páruje nebo ruší.
+          VStack(spacing: 12) {
+            Button("Kód se shoduje") { codeConfirmed = true; model.answerCode(true) }.buttonStyle(PrimaryButton())
+            Button("Neshoduje se", role: .destructive) { model.answerCode(false) }.buttonStyle(SecondaryButton(tint: .snDanger))
+          }
         }
       } else if let error {
         Text(error).foregroundStyle(Color.snDanger).multilineTextAlignment(.center)
       } else {
         ProgressView("Hledám Mac…")
       }
-      Button("Zrušit") { dismiss() }
+      Button("Zrušit") { dismiss() }.frame(maxWidth: .infinity, minHeight: 44).padding(.top, 4)
       }
     }
     .padding(24)
-    .presentationDetents([.medium])
+    // Velká tlačítka se do poloviny obrazovky nevejdou.
+    .presentationDetents([.fraction(0.65), .large])
     // Pod otevřeným sheetem by se upozornění z kořene appky neukázalo.
     .alert(model.versionNotice ?? "", isPresented: Binding(get: { model.versionNotice != nil }, set: { if !$0 { model.versionNotice = nil } })) {
       Button("OK", role: .cancel) {}

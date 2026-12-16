@@ -15,26 +15,32 @@ struct SessionPicker: View {
 
   var body: some View {
     List {
-      Picker("Typ relace", selection: $mode) {
-        Text("Existující relace").tag(0)
-        Text("Nová relace").tag(1)
+      // Vlastní sekce: seznam relací pod ní má zaoblené i horní rohy.
+      Section {
+        Picker("Typ relace", selection: $mode) {
+          Text("Existující relace").tag(0)
+          Text("Nová relace").tag(1)
+        }
+        .pickerStyle(.segmented)
+        .listRowBackground(Color.clear)
       }
-      .pickerStyle(.segmented)
-      .listRowBackground(Color.clear)
+      .listSectionSpacing(8)
 
       if mode == 0 {
         let sessions = filteredSessions()
-        if sessions.isEmpty { Text(query.isEmpty ? "Na Macu zatím nejsou žádné relace." : "Nic nenalezeno.").foregroundStyle(Color.snMuted) }
-        ForEach(sessions) { s in
-          Button {
-            onPick(.existing(id: s.id), s.title)
-            if dismissOnPick { dismiss() }
-          } label: {
-            VStack(alignment: .leading, spacing: 4) {
-              Text(s.title).font(.headline).foregroundStyle(Color.snText)
-              HStack(spacing: 6) {
-                badge(for: folderOf(s))
-                Text(path(s) + (s.isOpenOnMac ? " · " + String(localized: "otevřená na Macu") : "")).font(.footnote).foregroundStyle(Color.snMuted).lineLimit(1)
+        Section {
+          if sessions.isEmpty { Text(query.isEmpty ? "Na Macu zatím nejsou žádné relace." : "Nic nenalezeno.").foregroundStyle(Color.snMuted) }
+          ForEach(sessions) { s in
+            Button {
+              onPick(.existing(id: s.id), s.title)
+              if dismissOnPick { dismiss() }
+            } label: {
+              VStack(alignment: .leading, spacing: 4) {
+                Text(s.title).font(.headline).foregroundStyle(Color.snText)
+                HStack(spacing: 6) {
+                  badge(for: folderOf(s))
+                  Text(path(s) + (s.isOpenOnMac ? " · " + String(localized: "otevřená na Macu") : "")).font(.footnote).foregroundStyle(Color.snMuted).lineLimit(1)
+                }
               }
             }
           }
@@ -117,19 +123,23 @@ struct SessionPicker: View {
       .labelStyle(.titleAndIcon)
       .font(.caption2.weight(.semibold))
       .padding(.horizontal, 6).padding(.vertical, 2)
-      .background(kind == .team ? Color.snAccent.opacity(0.14) : Color.snSecondary, in: Capsule())
-      .foregroundStyle(kind == .team ? Color.snAccent : Color.snMuted)
+      // Všechny knihovny stejně šedě; fialová patří vybrané složce.
+      .background(Color.snSecondary, in: Capsule())
+      .foregroundStyle(Color.snMuted)
   }
 
   func row(_ f: FolderInfo?, depth: Int, selected: Bool) -> some View {
+    // Výběr barvou a tučným písmem, bez fajfky: štítky vpravo se neposouvají.
     HStack {
-      Image(systemName: "folder").foregroundStyle(Color.snAccent)
-      Text(f?.name ?? String(localized: "Bez složky")).foregroundStyle(Color.snText)
+      Image(systemName: selected ? "folder.fill" : "folder").foregroundStyle(Color.snAccent)
+      Text(f?.name ?? String(localized: "Bez složky"))
+        .fontWeight(selected ? .semibold : .regular)
+        .foregroundStyle(selected ? Color.snAccent : Color.snText)
       Spacer()
       if depth == 0 { badge(for: f) }
-      if selected { Image(systemName: "checkmark").foregroundStyle(Color.snAccent) }
     }
     .padding(.leading, CGFloat(depth) * 24)
+    .accessibilityAddTraits(selected ? .isSelected : [])
   }
 }
 
@@ -349,7 +359,7 @@ struct RecordingView: View {
         }
         Text(model.recording?.endedAt != nil
              ? "Nahrávání jsi ukončil na zamčené obrazovce. Zkontroluj, co poslat do Macu. Když budeš pokračovat, započítají se i snímky pořízené mezitím."
-             : "Teď přepni do své appky. Screenshot: boční tlačítko + zvýšení hlasitosti. Záznam obrazovky: Ovládací centrum. Tahle appka nemusí běžet.")
+             : "Teď můžeš appku zavřít a pořizovat screenshoty nebo záznamy obrazovky. Až skončíš, vrať se sem a nahrávání ukonči.")
           .font(.subheadline).opacity(0.8)
           .padding(16).background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 14))
         Spacer()
@@ -398,7 +408,6 @@ struct ReviewView: View {
         Button("Pokračovat v nahrávání") { model.resumeRecording(); dismiss() }.buttonStyle(PrimaryButton())
         Button("Ukončit bez odeslání") { model.cancelRecording(); popToRoot() }.frame(maxWidth: .infinity, minHeight: 44)
       } else {
-        Text("Odškrtni, co do relace nepatří, třeba soukromou zprávu.").foregroundStyle(Color.snMuted)
         ScrollView {
           LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 8) {
             ForEach(assets, id: \.localIdentifier) { a in

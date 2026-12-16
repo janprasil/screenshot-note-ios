@@ -70,7 +70,9 @@ struct SettingsView: View {
       }
       Section("O aplikaci") {
         // Během nahrávání by se ukázka smíchala se skutečným nahráváním.
-        if !model.demo && model.recording == nil {
+        if model.demo {
+          Button { model.exitDemo() } label: { SettingsRow(title: "Ukončit ukázku", symbol: nil) }
+        } else if model.recording == nil {
           Button { model.enterDemo() } label: { SettingsRow(title: "Vyzkoušet ukázku", symbol: nil) }
         }
         Link(destination: WebLinks.privacy) { SettingsRow(title: "Ochrana osobních údajů", symbol: "arrow.up.right") }
@@ -180,15 +182,28 @@ struct MacDetailView: View {
         if let mac { model.forget(mac) }
         dismiss()
       }
+      if lastMac, pending > 0 {
+        Button("Odebrat a smazat frontu", role: .destructive) {
+          if let mac { model.forget(mac, clearQueue: true) }
+          dismiss()
+        }
+      }
       Button("Zrušit", role: .cancel) {}
     } message: {
-      Text(waiting > 0 || recordingHere
-           ? "iPhone zapomene klíč k tomuto Macu. Dávky ve frontě i z běžícího nahrávání zůstanou a půjde je poslat do jiného Macu."
-           : "iPhone zapomene klíč k tomuto Macu. Pro další spojení bude potřeba nové párování.")
+      if lastMac, pending > 0 || recordingHere {
+        Text("iPhone zapomene klíč k tomuto Macu. Dávky ve frontě zůstanou a odejdou, až tento Mac znovu spáruješ. Frontu můžeš i smazat.")
+      } else if waiting > 0 || recordingHere {
+        Text("iPhone zapomene klíč k tomuto Macu. Dávky ve frontě i z běžícího nahrávání zůstanou a půjde je poslat do jiného Macu.")
+      } else {
+        Text("iPhone zapomene klíč k tomuto Macu. Pro další spojení bude potřeba nové párování.")
+      }
     }
   }
 
   var mac: PairedMac? { model.pairedMacs.first { $0.macID == macID } }
   var recordingHere: Bool { model.recording?.macID == macID }
   var waiting: Int { model.queue.filter { $0.macID == macID && $0.status != .delivered }.count }
+  var lastMac: Bool { model.pairedMacs.count == 1 }
+  /// Nedoručené dávky, které jde smazat (ne ty, co se právě posílají).
+  var pending: Int { model.queue.filter { $0.status != .delivered && $0.status != .sending }.count }
 }

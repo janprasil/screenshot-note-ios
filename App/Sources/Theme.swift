@@ -41,6 +41,20 @@ struct PrimaryButton: ButtonStyle {
   }
 }
 
+/// Druhá volba vedle PrimaryButton: stejně velká, jen obrys.
+struct SecondaryButton: ButtonStyle {
+  var tint: Color = .snAccent
+
+  func makeBody(configuration: Configuration) -> some View {
+    configuration.label
+      .font(.system(size: 17, weight: .semibold))
+      .frame(maxWidth: .infinity, minHeight: 54)
+      .background(tint.opacity(configuration.isPressed ? 0.12 : 0.06), in: RoundedRectangle(cornerRadius: 14))
+      .overlay(RoundedRectangle(cornerRadius: 14).stroke(tint.opacity(0.5)))
+      .foregroundStyle(tint)
+  }
+}
+
 struct Card<Content: View>: View {
   @ViewBuilder var content: Content
 

@@ -297,6 +297,16 @@
         }
       }
     },
+    "Klepni pro spárování" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap to pair"
+          }
+        }
+      }
+    },
     "Mac se nepodařilo ověřit. Zkus kód znovu, nebo na Macu zobraz nový." : {
       "localizations" : {
         "en" : {
@@ -317,12 +327,52 @@
         }
       }
     },
+    "Nahrát obrazovku iPhonu" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Record the iPhone screen"
+          }
+        }
+      }
+    },
     "Název relace na zamčené obrazovce" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Session name on the Lock Screen"
+          }
+        }
+      }
+    },
+    "Teď můžeš appku zavřít a pořizovat screenshoty nebo záznamy obrazovky. Až skončíš, vrať se sem a nahrávání ukonči." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You can close the app now and take screenshots or screen recordings. When you're done, come back here and end the recording."
+          }
+        }
+      }
+    },
+    "Ukončit ukázku" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "End demo"
+          }
+        }
+      }
+    },
+    "Zapni nahrávání a pořizuj screenshoty i záznamy obrazovky. Na konci je pošleš do jedné relace." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start recording and take screenshots and screen recordings. At the end, send them all to one session."
           }
         }
       }
@@ -732,6 +782,16 @@
         }
       }
     },
+    "iPhone zapomene klíč k tomuto Macu. Dávky ve frontě zůstanou a odejdou, až tento Mac znovu spáruješ. Frontu můžeš i smazat." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This iPhone will forget the key for this Mac. Queued batches stay and are sent when you pair this Mac again. You can also clear the queue."
+          }
+        }
+      }
+    },
     "iPhone zapomene klíč k tomuto Macu. Dávky ve frontě i z běžícího nahrávání zůstanou a půjde je poslat do jiného Macu." : {
       "localizations" : {
         "en" : {
@@ -1072,16 +1132,6 @@
         }
       }
     },
-    "Nahrávat do relace" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Record into a session"
-          }
-        }
-      }
-    },
     "Nahrávej testování" : {
       "localizations" : {
         "en" : {
@@ -1282,6 +1332,16 @@
         }
       }
     },
+    "Odebrat a smazat frontu" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove and clear the queue"
+          }
+        }
+      }
+    },
     "Odebrat %@?" : {
       "localizations" : {
         "en" : {
@@ -1328,16 +1388,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sending"
-          }
-        }
-      }
-    },
-    "Odškrtni, co do relace nepatří, třeba soukromou zprávu." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Uncheck anything that doesn't belong in the session, like a private message."
           }
         }
       }
@@ -1870,16 +1920,6 @@
         }
       }
     },
-    "Spáruj Mac v Nastavení" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pair a Mac in Settings"
-          }
-        }
-      }
-    },
     "Spojení je šifrované a jde jen mezi tímto iPhonem a Macem. Do cloudu nahrává až Mac." : {
       "localizations" : {
         "en" : {
@@ -1956,16 +1996,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Not now"
-          }
-        }
-      }
-    },
-    "Teď přepni do své appky. Screenshot: boční tlačítko + zvýšení hlasitosti. Záznam obrazovky: Ovládací centrum. Tahle appka nemusí běžet." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Now switch to your app. Screenshot: side button + volume up. Screen recording: Control Center. This app doesn't need to stay open."
           }
         }
       }
@@ -2354,16 +2384,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No Mac"
-          }
-        }
-      }
-    },
-    "Zapni nahrávání, testuj svou appku a na konci pošli screenshoty i záznamy do jedné relace." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Start recording, test your app and at the end send screenshots and recordings into one session."
           }
         }
       }

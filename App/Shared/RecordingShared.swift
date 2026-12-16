@@ -22,6 +22,16 @@ struct RecordingState: Codable, Equatable {
 enum RecordingStore {
   static let appGroup = "group.cz.janprasil.screenshotnote"
   static let file = "recording.json"
+  /// Nahrávání v ukázce: vlastní soubor, skutečné nahrávání se nepřepíše.
+  static let demoFile = "demo-recording.json"
+  private static let demoKey = "demo"
+
+  /// Ukázka běží; sdílené, aby akce Ukončit z Live Activity sáhla na správný soubor.
+  static var demoMode: Bool {
+    get { UserDefaults(suiteName: appGroup)?.bool(forKey: demoKey) ?? false }
+    set { UserDefaults(suiteName: appGroup)?.set(newValue, forKey: demoKey) }
+  }
+  private static var currentFile: String { demoMode ? demoFile : file }
 
   /// Bez nároku na App Group (nepodepsaný build) zůstává stav v Application Support appky.
   static var directory: URL {
@@ -32,17 +42,21 @@ enum RecordingStore {
   }
 
   static func load() -> RecordingState? {
+    if demoMode {
+      guard let data = try? Data(contentsOf: directory.appendingPathComponent(demoFile)) else { return nil }
+      return try? JSONDecoder().decode(RecordingState.self, from: data)
+    }
     migrateOnce()
     guard let data = (try? Data(contentsOf: directory.appendingPathComponent(file))) ?? (try? Data(contentsOf: legacyURL)) else { return nil }
     return try? JSONDecoder().decode(RecordingState.self, from: data)
   }
 
   static func save(_ state: RecordingState?) {
-    let url = directory.appendingPathComponent(file)
+    let url = directory.appendingPathComponent(currentFile)
     guard let state else {
       try? FileManager.default.removeItem(at: url)
       // Starý soubor po nepovedeném přesunu by nahrávání vrátil.
-      if legacyURL != url { try? FileManager.default.removeItem(at: legacyURL) }
+      if !demoMode, legacyURL != url { try? FileManager.default.removeItem(at: legacyURL) }
       return
     }
     try? JSONEncoder().encode(state).write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
