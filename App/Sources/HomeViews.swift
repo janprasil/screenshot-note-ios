@@ -173,6 +173,9 @@ struct RemoteView: View {
   @State private var targetTitle = ""
 
   @State private var picking = false
+  /// Displej, na kterém se vybírá výřez.
+  @State private var regionDisplay: DisplayInfo?
+  var canShoot: Bool { !cooling && !finishing && displayID != nil && target != nil }
   @State private var askSeries = false
   /// Relace převzatá z Macu; po jejím zavření se cíl vrátí na novou relaci.
   @State private var followedOpenID: String?
@@ -214,15 +217,22 @@ struct RemoteView: View {
         }
       }
       Spacer()
-      Button(action: shoot) {
-        Image(systemName: "viewfinder").font(.system(size: 44)).foregroundStyle(.white)
-          .frame(width: 132, height: 132).background(Color.snPrimary, in: Circle())
-          .overlay(Circle().stroke(Color.snHeroCTA, lineWidth: 6))
-      }
-      .disabled(cooling || finishing || displayID == nil || target == nil)
-      .opacity(cooling ? 0.55 : 1)
-      .frame(maxWidth: .infinity)
-      .accessibilityLabel("Vyfotit vybraný displej")
+      // Klepnutí fotí celý displej, dlouhý stisk otevře výběr výřezu.
+      Image(systemName: "viewfinder").font(.system(size: 44)).foregroundStyle(.white)
+        .frame(width: 132, height: 132).background(Color.snPrimary, in: Circle())
+        .overlay(Circle().stroke(Color.snHeroCTA, lineWidth: 6))
+        .contentShape(Circle())
+        .onTapGesture { shoot() }
+        .onLongPressGesture(minimumDuration: 0.45) { pickRegion() }
+        .allowsHitTesting(canShoot)
+        .opacity(cooling || !canShoot ? 0.55 : 1)
+        .frame(maxWidth: .infinity)
+        .accessibilityElement()
+        .accessibilityAddTraits(.isButton)
+        .accessibilityLabel("Vyfotit vybraný displej")
+        .accessibilityAction { shoot() }
+        .accessibilityAction(named: "Vyfotit výřez") { pickRegion() }
+      Text("Podrž pro výřez").font(.caption).foregroundStyle(Color.snMuted).frame(maxWidth: .infinity)
       if let message {
         Text(message).font(.footnote).foregroundStyle(Color.snMuted).multilineTextAlignment(.center).frame(maxWidth: .infinity)
       }
@@ -251,6 +261,9 @@ struct RemoteView: View {
     .padding(.bottom, 12)
     .screen()
     .navigationTitle("Vyfotit Mac")
+    .fullScreenCover(item: $regionDisplay) { display in
+      RegionPicker(display: display) { region in shoot(region: region, on: display.id) }
+    }
     .navigationDestination(isPresented: $picking) {
       SessionPicker(selected: target) { ref, title in
         target = ref; targetTitle = title; resetSeries()
@@ -332,8 +345,14 @@ struct RemoteView: View {
     }
   }
 
-  func shoot() {
-    guard let displayID, let target else { return }
+  func pickRegion() {
+    guard canShoot, let display = model.displays.first(where: { $0.id == displayID }) else { return }
+    regionDisplay = display
+  }
+
+  /// `on`: displej, na kterém se výřez kreslil; výběr displeje se mezitím mohl změnit.
+  func shoot(region: CaptureRegion? = nil, on regionDisplayID: UInt32? = nil) {
+    guard canShoot, let displayID = regionDisplayID ?? displayID, let target else { return }
     // Série a cíl platí od stisku; výběr během odpočtu je nezmění.
     let series = seriesID
     cooling = true
@@ -345,7 +364,7 @@ struct RemoteView: View {
       }
       async let cooldown: Void = { try? await Task.sleep(nanoseconds: UInt64(minimumCaptureInterval * 1_000_000_000)) }()
       do {
-        let result = try await model.capture(displayID: displayID, seriesID: series, target: target, index: shots)
+        let result = try await model.capture(displayID: displayID, seriesID: series, target: target, index: shots, region: region)
         // Mezitím jiná relace: odpověď patří staré sérii.
         if let result, series == seriesID {
           if let failure = result.failure {
@@ -360,7 +379,9 @@ struct RemoteView: View {
             if let data = result.thumbnail, let image = LinkThumbnail.image(data).map({ UIImage(cgImage: $0) }) {
               thumbs = Array((thumbs + [image]).suffix(4)); thumbData = Array((thumbData + [data]).suffix(4))
             }
-            message = nil
+            // Starší Mac výřez nezná a vyfotí celý displej.
+            message = region != nil && result.region == nil && !model.demo
+              ? String(localized: "Mac vyfotil celou obrazovku. Výřez umí novější Screenshot Note na Macu.") : nil
             finished = false
             saveSeries()
           }

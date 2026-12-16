@@ -2,6 +2,10 @@
 
 Releases of the `ScreenshotNoteLink` package, tagged `X.Y.Z` from `main`. Every protocol change gets an entry; an incompatible message change also raises `linkProtocolVersion`.
 
+## 0.4.0 (protocol 1)
+- `CaptureRequest.region` (`CaptureRegion`, optional): only a part of the display, as fractions 0–1 from the top left. Compatible both ways: an older Mac ignores the field and captures the whole display; a request from an older phone has no region. `CaptureRegion.enclosing(_:)` turns a finger stroke into the bounding box (clamped to the screen, nil for a tap or a line, each side at least `minimumFraction`); `rect(in:)` maps it to display points rounded outward, nil for a malformed region (the Mac then captures the whole display).
+- `CaptureResult.region` (optional): the region the Mac actually captured; nil means the whole display. A phone that asked for a region and gets nil tells the user the Mac captured the whole screen (an older Mac, or a malformed region).
+
 ## 0.3.0 (protocol 1)
 - `LinkTiming`: the timing contract between the phone and the Mac (`requestTimeout` 15 s, `captureTimeout` 20 s, `batchEndTimeout` 120 s, `pairConfirmTimeout` 120 s, `remoteSeriesLifetime` 30 min). The phone uses the values directly; the Mac derives its budgets from them (`captureTimeout - 3`). Other limits (`openTimeout`, inbox age, invite lifetime) stay with their types. The phone forgets a remote series 5 min before the Mac stores it (`phoneSeriesLifetime`, unchanged 25 min).
 - `Error.linkDisposition` (`LinkFailureDisposition`: `terminal`, `tryNextCandidate`, `unverifiedTLS`, `cancelled`) is the one rule for "final answer or try the next service with the same Mac ID", used by `connect(to:candidates:)`, `pair` and the app. Only an answer a service could send after TLS with the phone's key is final, so a spoofed service never stops the search for the real Mac.
