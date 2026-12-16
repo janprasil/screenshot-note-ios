@@ -259,7 +259,12 @@ struct RemoteView: View {
     }
     .confirmationDialog("Rozfocená série", isPresented: $askSeries, titleVisibility: .visible) {
       Button("Dokončit a ukázat na Macu") { finish() }
-      Button("Zahodit sérii", role: .destructive) { resetSeries(); picking = true }
+      Button("Zahodit sérii", role: .destructive) {
+        resetSeries()
+        // Otevřená relace na Macu je cíl i po zahození; výběr by ho hned přepsal zpět.
+        followOpenSession()
+        if !lockedToOpen { picking = true }
+      }
       Button("Zrušit", role: .cancel) {}
     } message: {
       Text("Série má \(shots) snímků v relaci \(targetTitle). Dokonči ji, nebo ji zahoď a vyber jinou relaci.")

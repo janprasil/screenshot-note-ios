@@ -511,7 +511,7 @@ struct QueueView: View {
       if model.queue.isEmpty { Text("Fronta je prázdná.").foregroundStyle(Color.snMuted) }
     }
     .navigationDestination(item: $picking) { pick in
-      SessionPicker { ref, title in
+      SessionPicker(selected: model.queue.first { $0.id == pick.batchID }?.target) { ref, title in
         // Mezitím se mohl připojit jiný Mac; relace z jeho knihovny by na původní nedošla.
         guard model.connectedMac?.macID == pick.macID else { return }
         model.retarget(pick.batchID, macID: pick.macID, target: ref, title: title)
