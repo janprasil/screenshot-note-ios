@@ -124,8 +124,11 @@ struct FindMacView: View {
               .padding(14).background(Color.snSurface, in: RoundedRectangle(cornerRadius: 12))
           }
         }
+        // Hlavně pro App Review; běžný uživatel páruje.
         Button("Vyzkoušet ukázku bez Macu") { model.enterDemo() }
+          .font(.footnote).foregroundStyle(Color.snMuted)
           .frame(maxWidth: .infinity, minHeight: 44)
+          .padding(.top, 24)
       }
       .padding(.top, 8)
     }

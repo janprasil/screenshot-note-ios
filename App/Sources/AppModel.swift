@@ -620,6 +620,8 @@ final class AppModel: ObservableObject {
     onboarded = true
     displays = DemoData.displays
     library = DemoData.library
+    // Otevřené párování nebo Nastavení by zůstaly nahoře; ukázka začne na domovské obrazovce.
+    rootID = UUID()
   }
 }
 
