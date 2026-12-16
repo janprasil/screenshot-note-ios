@@ -367,6 +367,68 @@
         }
       }
     },
+    "Rozfocená série" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Series in progress"
+          }
+        }
+      }
+    },
+    "Série má %lld snímků v relaci %@. Dokonči ji, nebo ji zahoď a vyber jinou relaci." : {
+      "localizations" : {
+        "cs" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Série má %lld snímek v relaci %@. Dokonči ji, nebo ji zahoď a vyber jinou relaci."
+                }
+              },
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Série má %lld snímky v relaci %@. Dokonči ji, nebo ji zahoď a vyber jinou relaci."
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Série má %lld snímků v relaci %@. Dokonči ji, nebo ji zahoď a vyber jinou relaci."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Série má %lld snímků v relaci %@. Dokonči ji, nebo ji zahoď a vyber jinou relaci."
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "The series has %lld shot in %@. Finish it, or discard it and choose another session."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "The series has %lld shots in %@. Finish it, or discard it and choose another session."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "Teď můžeš appku zavřít a pořizovat screenshoty nebo záznamy obrazovky. Až skončíš, vrať se sem a nahrávání ukonči." : {
       "localizations" : {
         "en" : {
@@ -383,6 +445,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "End demo"
+          }
+        }
+      }
+    },
+    "Zahodit sérii" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Discard series"
           }
         }
       }

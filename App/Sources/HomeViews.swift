@@ -172,6 +172,8 @@ struct RemoteView: View {
   @State private var target: SessionRef?
   @State private var targetTitle = ""
 
+  @State private var picking = false
+  @State private var askSeries = false
   /// Relace převzatá z Macu; po jejím zavření se cíl vrátí na novou relaci.
   @State private var followedOpenID: String?
   /// Relace otevřená na Macu; dokud je otevřená, fotí se do ní a cíl nejde změnit.
@@ -189,13 +191,9 @@ struct RemoteView: View {
           }
           Spacer()
           if !lockedToOpen {
-            NavigationLink("Změnit") {
-              SessionPicker(selected: target) { ref, title in
-                target = ref; targetTitle = title; resetSeries()
-                finished = false; targetLost = false; message = nil
-              }
-            }
-            .disabled(shots > 0 && !targetLost)
+            // Rozfocená série patří jedné relaci; před změnou ji jde dokončit, nebo zahodit.
+            Button("Změnit") { if shots > 0 && !targetLost { askSeries = true } else { picking = true } }
+              .disabled(cooling || finishing)
           }
         }
       }
@@ -245,25 +243,7 @@ struct RemoteView: View {
       if finished {
         Text("Série čeká na Macu na kontrolu a uložení.").font(.subheadline).foregroundStyle(Color.snSuccess).frame(maxWidth: .infinity)
       }
-      Button("Dokončit a ukázat na Macu") {
-        // ID se zachytí teď; Task by jinak přečetl už nové ID série.
-        let done = seriesID
-        message = nil
-        finishing = true
-        Task {
-          defer { finishing = false }
-          if await model.finishSeries(done) {
-            // Mezitím vybraná jiná relace už má vlastní sérii.
-            guard seriesID == done else { return }
-            resetSeries(); finished = true
-            // Mac sérii otevře v okně; další snímky půjdou do ní.
-            await model.refreshLibraryOnly()
-          } else {
-            // Série zůstává; Dokončit jde zkusit znovu.
-            message = String(localized: "Mac Dokončit nepřevzal. Zkontroluj spojení a zkus to znovu.")
-          }
-        }
-      }
+      Button("Dokončit a ukázat na Macu") { finish() }
       .buttonStyle(PrimaryButton(fill: shots > 0 ? .snHero : .snSecondary, text: shots > 0 ? .white : .snMuted))
       // Snímek v letu patří do téhle série; Dokončit počká na něj.
       .disabled(shots == 0 || cooling || finishing)
@@ -271,6 +251,19 @@ struct RemoteView: View {
     .padding(.bottom, 12)
     .screen()
     .navigationTitle("Vyfotit Mac")
+    .navigationDestination(isPresented: $picking) {
+      SessionPicker(selected: target) { ref, title in
+        target = ref; targetTitle = title; resetSeries()
+        finished = false; targetLost = false; message = nil
+      }
+    }
+    .confirmationDialog("Rozfocená série", isPresented: $askSeries, titleVisibility: .visible) {
+      Button("Dokončit a ukázat na Macu") { finish() }
+      Button("Zahodit sérii", role: .destructive) { resetSeries(); picking = true }
+      Button("Zrušit", role: .cancel) {}
+    } message: {
+      Text("Série má \(shots) snímků v relaci \(targetTitle). Dokonči ji, nebo ji zahoď a vyber jinou relaci.")
+    }
     .toolbar {
       Menu {
         Picker("Časovač", selection: $delay) {
@@ -372,6 +365,26 @@ struct RemoteView: View {
       }
       await cooldown
       cooling = false
+    }
+  }
+
+  func finish() {
+    // ID se zachytí teď; Task by jinak přečetl už nové ID série.
+    let done = seriesID
+    message = nil
+    finishing = true
+    Task {
+      defer { finishing = false }
+      if await model.finishSeries(done) {
+        // Mezitím vybraná jiná relace už má vlastní sérii.
+        guard seriesID == done else { return }
+        resetSeries(); finished = true
+        // Mac sérii otevře v okně; další snímky půjdou do ní.
+        await model.refreshLibraryOnly()
+      } else {
+        // Série zůstává; Dokončit jde zkusit znovu.
+        message = String(localized: "Mac Dokončit nepřevzal. Zkontroluj spojení a zkus to znovu.")
+      }
     }
   }
 
