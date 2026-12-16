@@ -127,14 +127,17 @@ struct SessionPicker: View {
   }
 
   func row(_ f: FolderInfo?, depth: Int, selected: Bool) -> some View {
+    // Výběr barvou a tučným písmem, bez fajfky: štítky vpravo se neposouvají.
     HStack {
-      Image(systemName: "folder").foregroundStyle(Color.snAccent)
-      Text(f?.name ?? String(localized: "Bez složky")).foregroundStyle(Color.snText)
+      Image(systemName: selected ? "folder.fill" : "folder").foregroundStyle(Color.snAccent)
+      Text(f?.name ?? String(localized: "Bez složky"))
+        .fontWeight(selected ? .semibold : .regular)
+        .foregroundStyle(selected ? Color.snAccent : Color.snText)
       Spacer()
       if depth == 0 { badge(for: f) }
-      if selected { Image(systemName: "checkmark").foregroundStyle(Color.snAccent) }
     }
     .padding(.leading, CGFloat(depth) * 24)
+    .accessibilityAddTraits(selected ? .isSelected : [])
   }
 }
 
