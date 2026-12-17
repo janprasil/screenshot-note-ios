@@ -2,7 +2,7 @@ import Network
 import XCTest
 @testable import ScreenshotNoteLink
 
-/// Nesouhlas verzí protokolu: kterou appku aktualizovat a kompatibilita chybové zprávy.
+/// Protocol version mismatch: which app to update, and compatibility of the error message.
 final class VersionTests: XCTestCase {
   func testOutdatedSide() {
     XCTAssertNil(LinkOutdated.between(phone: 2, mac: 2))
@@ -12,7 +12,7 @@ final class VersionTests: XCTestCase {
     XCTAssertEqual(LinkOutdated.between(phone: 2, mac: nil), .macApp)
   }
 
-  /// Chyba bez verze (starší Mac) se přečte; starší dekodér novou verzi ignoruje.
+  /// An error without a version (older Mac) is read; an older decoder ignores the new version.
   func testErrorFrameStaysCompatible() throws {
     let legacy = Data(#"{"error":{"_0":"versionMismatch"}}"#.utf8)
     XCTAssertEqual(try JSONDecoder().decode(LinkMessage.self, from: legacy), .error(.versionMismatch))
@@ -46,7 +46,7 @@ final class VersionTests: XCTestCase {
     XCTAssertNil(DiscoveredMac(name: "C", macID: nil, endpoint: endpoint).outdated)
   }
 
-  /// Mac odmítne hello pro nesouhlas verzí; iPhone dostane, kterou appku aktualizovat.
+  /// The Mac rejects hello for a version mismatch; the iPhone learns which app to update.
   func testPhoneReportsWhichAppToUpdate() async throws {
     for (macVersion, expected) in [
       (linkProtocolVersion + 1, LinkOutdated.phoneApp), (linkProtocolVersion - 1, .macApp), (nil, .unknown),

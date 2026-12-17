@@ -2,7 +2,7 @@ import ScreenshotNoteLink
 import UIKit
 import UserNotifications
 
-/// Lokální připomínka dlouhého nahrávání s volbou Dokončit nebo Pokračovat.
+/// Local reminder of a long recording with Finish or Continue.
 @MainActor
 final class ReminderCenter: NSObject, UNUserNotificationCenterDelegate {
   static let shared = ReminderCenter()
@@ -14,13 +14,13 @@ final class ReminderCenter: NSObject, UNUserNotificationCenterDelegate {
   private static let continueID = "continue"
 
   private let center = UNUserNotificationCenter.current()
-  /// Akce z oznámení, než se k ní přihlásí model.
+  /// Action from a notification before the model subscribes to it.
   private var pending: Action?
   var onAction: ((Action) -> Void)? {
     didSet { if let pending, let onAction { self.pending = nil; onAction(pending) } }
   }
 
-  /// Volá se při spuštění, aby akce z oznámení došla i do zavřené appky.
+  /// Called at launch so that a notification action reaches a closed app too.
   func register() {
     center.delegate = self
     center.setNotificationCategories([
@@ -38,7 +38,7 @@ final class ReminderCenter: NSObject, UNUserNotificationCenterDelegate {
     ])
   }
 
-  /// O oprávnění žádá jen poprvé, až když nahrávání začne.
+  /// Asks for permission only the first time, when recording starts.
   func schedule(for recording: RecordingState, stillCurrent: @escaping @MainActor () -> Bool) async {
     var status = await center.notificationSettings().authorizationStatus
     if status == .notDetermined {
@@ -47,11 +47,11 @@ final class ReminderCenter: NSObject, UNUserNotificationCenterDelegate {
     }
     guard status == .authorized || status == .provisional || status == .ephemeral, stillCurrent() else { return }
     await add(for: recording)
-    // Nahrávání mezitím skončilo: připomínka už nemá smysl.
+    // The recording ended meanwhile: the reminder makes no sense anymore.
     if !stillCurrent() { cancel(for: recording) }
   }
 
-  /// Ruší jen připomínku daného nahrávání; novější nahrávání má vlastní.
+  /// Cancels only this recording's reminder; a newer recording has its own.
   func cancel(for recording: RecordingState) {
     center.removePendingNotificationRequests(withIdentifiers: [recording.reminderID])
     center.removeDeliveredNotifications(withIdentifiers: [recording.reminderID])
@@ -75,12 +75,12 @@ final class ReminderCenter: NSObject, UNUserNotificationCenterDelegate {
   }
 
   private func handle(_ actionID: String) async {
-    // Stav se čte ze souboru; appka mohla být spuštěná jen kvůli této akci.
+    // The state is read from the file; the app may have been launched only for this action.
     guard let recording = RecordingStore.load() else { return }
-    // Další připomínka za 2 h po každé reakci; ukončení nahrávání ji zruší. Ukončené nahrávání už nepřipomíná.
+    // Next reminder 2 h after each response; stopping the recording cancels it. A stopped recording is not reminded.
     if actionID != UNNotificationDismissActionIdentifier && recording.endedAt == nil {
       await add(for: recording)
-      // Nahrávání mezitím skončilo: nová připomínka se hned zruší.
+      // The recording ended meanwhile: the new reminder is cancelled right away.
       if RecordingStore.load() != recording { cancel(for: recording); return }
     }
     switch actionID {
@@ -111,7 +111,7 @@ final class ReminderCenter: NSObject, UNUserNotificationCenterDelegate {
   }
 }
 
-/// Delegát oznámení musí být nastavený dřív, než appka doběhne spuštění.
+/// The notification delegate must be set before the app finishes launching.
 final class AppDelegate: NSObject, UIApplicationDelegate {
   func application(
     _ application: UIApplication,

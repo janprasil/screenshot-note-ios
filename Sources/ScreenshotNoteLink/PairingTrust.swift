@@ -1,47 +1,47 @@
 import Foundation
 
-/// Odkud pozvánka přišla. Odkaz z jiné appky nebo webu se před párováním vždy potvrzuje.
+/// Where the invite came from. A link from another app or the web is always confirmed before pairing.
 public enum PairingSource: Sendable, Equatable {
-  /// Vestavěný skener QR v appce.
+  /// The built-in QR scanner in the app.
   case scanner
-  /// Otevřený odkaz (universal link) nebo vložený text.
+  /// An opened link (universal link) or pasted text.
   case link
 }
 
-/// Co párování udělá se seznamem spárovaných Maců.
+/// What pairing does to the list of paired Macs.
 public enum PairingOutcome: Equatable, Sendable {
-  /// Nový Mac; aktivní se stane jen tehdy, když žádný aktivní není.
+  /// A new Mac; it becomes active only when none is active.
   case add(activate: Bool)
-  /// Mac se stejným `macID` už je spárovaný s jiným klíčem; nahradit ho smí jen výslovný souhlas.
+  /// A Mac with the same `macID` is already paired with another key; only explicit consent may replace it.
   case replace(PairedMac, activate: Bool)
 }
 
 extension PairedMac {
-  /// Otisk klíče: dávka ve frontě patří jen Macu s tímto klíčem.
+  /// Key fingerprint: a queued batch belongs only to the Mac with this key.
   public var keyID: String { LinkCrypto.sha256(deviceKey).prefix(16).map { String(format: "%02x", $0) }.joined() }
 }
 
-/// Pravidla důvěry pro párování a doručení; appka je jen zobrazuje.
+/// Trust rules for pairing and delivery; the app only shows them.
 public enum PairingTrust {
-  /// Pozvánka z odkazu potřebuje souhlas ještě před připojením k Macu.
+  /// An invite from a link needs consent before connecting to the Mac.
   public static func needsConsent(_ source: PairingSource) -> Bool { source == .link }
 
-  /// Už spárovaný Mac se stejným `macID` jako pozvánka.
+  /// An already paired Mac with the same `macID` as the invite.
   public static func existing(for invite: PairingInvite, in paired: [PairedMac]) -> PairedMac? {
     paired.first { $0.macID == invite.macID }
   }
 
-  /// Výsledek uložení nově spárovaného Macu.
+  /// Result of saving a newly paired Mac.
   public static func outcome(for mac: PairedMac, paired: [PairedMac], active: UUID?) -> PairingOutcome {
     let hasActive = active.map { id in paired.contains { $0.macID == id } } ?? false
     if let old = paired.first(where: { $0.macID == mac.macID }) {
-      // Nahrazený Mac zůstane aktivní, jen když aktivní byl.
+      // A replaced Mac stays active only if it was active.
       return .replace(old, activate: active == old.macID || !hasActive)
     }
     return .add(activate: !hasActive)
   }
 
-  /// Uloží Mac podle výsledku. Nahrazení bez `allowReplace` seznam nezmění.
+  /// Saves the Mac according to the result. Replacing without `allowReplace` does not change the list.
   public static func apply(_ mac: PairedMac, to paired: [PairedMac], active: UUID?, allowReplace: Bool) -> (
     paired: [PairedMac], active: UUID?, saved: Bool
   ) {
@@ -54,19 +54,22 @@ public enum PairingTrust {
     }
   }
 
-  /// Dávku smí dostat jen Mac s klíčem, pro který vznikla. Dávka bez otisku (starší fronta) patří jen stejnému `macID`.
+  /// Only the Mac with the key a batch was made for may get it. A batch without a fingerprint (older queue) belongs
+  /// only to the same `macID`.
   public static func deliverable(batchMacID: UUID, batchKeyID: String?, to mac: PairedMac) -> Bool {
     guard batchMacID == mac.macID else { return false }
-    // Dávka bez otisku klíče nepatří žádnému ověřenému Macu; zůstane ve frontě k odebrání.
+    // A batch without a key fingerprint belongs to no verified Mac; it stays in the queue to be removed.
     guard let batchKeyID else { return false }
     return batchKeyID == mac.keyID
   }
 
-  /// Nejvýš tolik služeb se shodným `macID` zkusí jedno párování (každá může čekat až `openTimeout`).
+  /// One pairing tries at most this many services with a matching `macID` (each may wait up to `openTimeout`).
   public static let maxPairingCandidates = 6
 
-  /// Všechny nalezené služby se shodným `macID`; spojení je zkouší postupně. Verze z Bonjour TXT není ověřená,
-  /// proto jen řadí: služby s podporovanou verzí jdou první, ostatní po nich. O jiné verzi rozhodne až odpověď Macu po TLS.
+  /// All services found with a matching `macID`; connecting tries them in turn. The version from Bonjour TXT is not
+  /// verified,
+  /// so it only orders them: services with a supported version first, the others after. The Mac's answer after TLS
+  /// decides about another version.
   public static func candidates(for macID: UUID, in discovered: [DiscoveredMac]) -> [DiscoveredMac] {
     let same = discovered.filter { $0.macID == macID }
     return same.filter { $0.outdated == nil } + same.filter { $0.outdated != nil }

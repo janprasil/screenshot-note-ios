@@ -3,25 +3,25 @@ import Foundation
 import Network
 import Security
 
-/// Šifrované spojení iPhone ↔ Mac: TCP + TLS 1.2 ECDHE-PSK (forward secrecy), Bonjour i bez společné Wi‑Fi.
-/// TLS 1.3 s PSK Network.framework neumí, proto 1.2 s efemérní výměnou klíčů.
+/// Encrypted iPhone ↔ Mac connection: TCP + TLS 1.2 ECDHE-PSK (forward secrecy), Bonjour even without shared Wi‑Fi.
+/// Network.framework cannot do TLS 1.3 with PSK, hence 1.2 with an ephemeral key exchange.
 public enum LinkTransport {
   public static let serviceType = "_snlink._tcp"
 
-  /// Parametry pro iPhone: jedna identita a jeden klíč.
+  /// Parameters for the iPhone: one identity and one key.
   public static func clientParameters(identity: String, key: SymmetricKey) -> NWParameters {
     parameters(tls: tls(keys: [(identity, key)]))
   }
 
-  /// Parametry pro Mac: všechny spárované klíče a aktivní pozvánka. Po změně klíčů se listener restartuje.
+  /// Parameters for the Mac: all paired keys and the active invite. The listener restarts after the keys change.
   public static func serverParameters(keys: [String: SymmetricKey]) -> NWParameters {
     let p = parameters(tls: tls(keys: keys.sorted { $0.key < $1.key }.map { ($0.key, $0.value) }))
-    // Restart listeneru po změně klíčů zůstane na stejném portu.
+    // A listener restart after the keys change stays on the same port.
     p.allowLocalEndpointReuse = true
     return p
   }
 
-  /// Parametry pro hledání Maců v okolí.
+  /// Parameters for browsing Macs nearby.
   public static func browseParameters() -> NWParameters {
     let p = NWParameters()
     p.includePeerToPeer = true
@@ -59,28 +59,28 @@ public enum LinkConnectionError: Error, Equatable {
   case failed(String)
 }
 
-/// Rámcované spojení. Zpětná volání běží na vlastní sériové frontě.
+/// Framed connection. Callbacks run on its own serial queue.
 public final class LinkConnection: @unchecked Sendable {
   public let connection: NWConnection
   public let queue = DispatchQueue(label: "screenshotnote.link.connection")
   private var decoder = FrameDecoder()
   private var finished = false
-  /// Bajty rámců předaných ke zpracování a dosud nevrácených přes `processed()`.
+  /// Bytes of frames handed over for processing and not yet returned via `processed()`.
   private var pending = 0
-  /// Velikosti předaných rámců na drátě, nejstarší první.
+  /// Wire sizes of handed-over frames, oldest first.
   private var sizes: [Int] = []
   private var paused = false
 
-  /// Kolik bajtů rozpracovaných rámců spojení snese, než přestane číst. Nil: bez limitu.
-  /// S limitem musí příjemce po každém rámci zavolat `processed()`. Nastavit před `start()`.
+  /// How many bytes of frames in progress the connection tolerates before it stops reading. Nil: no limit.
+  /// With a limit the receiver must call `processed()` after each frame. Set before `start()`.
   public var receiveBudget: Int?
 
   public var onReady: (() -> Void)?
   public var onFrame: ((Frame) -> Void)?
-  /// Jako `onFrame`, navíc s velikostí rámce na drátě pro `processed(size:)`; má přednost.
+  /// Like `onFrame`, plus the frame's wire size for `processed(size:)`; takes precedence.
   public var onSizedFrame: ((Frame, Int) -> Void)?
   public var onClose: ((Error?) -> Void)?
-  /// Pro listener: handshake skončil (TLS hotové, nebo spojení zavřené).
+  /// For the listener: the handshake ended (TLS done, or the connection closed).
   var onHandshakeEnded: (() -> Void)?
 
   public init(_ connection: NWConnection) {
@@ -102,7 +102,7 @@ public final class LinkConnection: @unchecked Sendable {
       case .failed(let error):
         self.finish(error)
       case .waiting(let error):
-        // TLS s jiným klíčem končí ve stavu waiting; neopakujeme ho.
+        // TLS with another key ends in the waiting state; we do not retry it.
         self.finish(error)
       case .cancelled:
         self.finish(nil)
@@ -132,15 +132,15 @@ public final class LinkConnection: @unchecked Sendable {
 
   public func cancel() {
     connection.cancel()
-    // Zrušení před `start()` nedá stavový callback; listener místo uvolní i tak.
+    // Cancelling before `start()` gives no state callback; the listener frees the slot anyway.
     queue.async { self.endHandshake() }
   }
 
-  /// Příjemce zpracoval nejstarší předaný rámec; po poklesu pod limit se znovu čte.
-  /// Rámce se vrací v pořadí, v jakém přišly, každý jednou.
+  /// The receiver processed the oldest handed-over frame; reading resumes below the limit.
+  /// Frames are returned in the order they arrived, each once.
   public func processed() { release(nil) }
 
-  /// Příjemce vrátil rámec dané velikosti z `onSizedFrame`, v libovolném pořadí.
+  /// The receiver returned a frame of the given size from `onSizedFrame`, in any order.
   public func processed(size: Int) { release(size) }
 
   private func release(_ size: Int?) {
@@ -169,8 +169,8 @@ public final class LinkConnection: @unchecked Sendable {
       }
       if let error { self.finish(error); return }
       if isComplete { self.connection.cancel(); return }
-      // Nad limitem se další data nečtou; TCP pak přibrzdí odesílatele.
-      // Bez nevrácených rámců se čte vždy, i s nulovým limitem.
+      // Above the limit no more data is read; TCP then slows the sender down.
+      // Without unreturned frames it always reads, even with a zero limit.
       if let budget = self.receiveBudget, self.pending > 0, self.pending >= budget {
         self.paused = true
         return
@@ -189,7 +189,7 @@ public final class LinkConnection: @unchecked Sendable {
       return
     }
     guard let onFrame else { return }
-    // Počítá se jen rámec, který příjemce dostal a může vrátit.
+    // Only a frame the receiver got and can return is counted.
     if receiveBudget != nil {
       sizes.append(size)
       pending += size
@@ -212,13 +212,13 @@ public final class LinkConnection: @unchecked Sendable {
   }
 }
 
-/// Meze spojení před dokončeným TLS: nečinná spojení z okolí nesmí obsadit místa ověřených zařízení.
+/// Connection limits before TLS completes: idle connections from nearby must not take the slots of verified devices.
 public struct HandshakeLimits: Sendable, Equatable {
-  /// Nejvýš rozpracovaných handshaků celkem; zbytek limitu spojení zůstává ověřeným.
+  /// Maximum handshakes in progress in total; the rest of the connection limit stays for verified ones.
   public var maxPending: Int
-  /// Nejvýš rozpracovaných handshaků z jedné adresy; nové spojení vytlačí nejstarší z téže adresy.
+  /// Maximum handshakes in progress from one address; a new connection pushes out the oldest from the same address.
   public var perHost: Int
-  /// Handshake, který do té doby neskončí, se zavře.
+  /// A handshake that has not finished by then is closed.
   public var timeout: TimeInterval
 
   public init(maxPending: Int = 6, perHost: Int = 2, timeout: TimeInterval = 5) {
@@ -228,12 +228,12 @@ public struct HandshakeLimits: Sendable, Equatable {
   }
 }
 
-/// Mac: přijímá spojení a ohlašuje se přes Bonjour.
+/// Mac: accepts connections and announces itself over Bonjour.
 public final class LinkListener: @unchecked Sendable {
   public let listener: NWListener
   private let queue = DispatchQueue(label: "screenshotnote.link.listener")
   public var limits = HandshakeLimits()
-  /// Rozpracované handshaky, nejstarší první.
+  /// Handshakes in progress, oldest first.
   private var pending: [(id: ObjectIdentifier, host: String, link: LinkConnection)] = []
 
   public var onConnection: ((LinkConnection) -> Void)?
@@ -265,7 +265,7 @@ public final class LinkListener: @unchecked Sendable {
 
   public func cancel() { listener.cancel() }
 
-  /// Počet rozpracovaných handshaků (pro testy).
+  /// Number of handshakes in progress (for tests).
   public var pendingHandshakes: Int { queue.sync { pending.count } }
 
   static func host(of endpoint: NWEndpoint) -> String {
@@ -273,7 +273,7 @@ public final class LinkListener: @unchecked Sendable {
     return "\(endpoint)"
   }
 
-  /// Běží na frontě listeneru: zařadí handshake, vytlačí nejstarší nad limitem a hlídá časový limit.
+  /// Runs on the listener queue: queues the handshake, pushes out the oldest above the limit and enforces the timeout.
   private func admit(_ link: LinkConnection, host: String) {
     let id = ObjectIdentifier(link)
     let sameHost = pending.filter { $0.host == host }
@@ -283,7 +283,7 @@ public final class LinkListener: @unchecked Sendable {
     link.onHandshakeEnded = { [weak self] in self?.queue.async { self?.pending.removeAll { $0.id == id } } }
     queue.asyncAfter(deadline: .now() + limits.timeout) { [weak self, weak link] in
       guard let self, self.pending.contains(where: { $0.id == id }) else { return }
-      // Ověřené spojení, jehož odhlášení z fronty ještě nedoběhlo, se neruší.
+      // A verified connection whose removal from the queue has not run yet is not cancelled.
       if let link, case .ready = link.connection.state { self.pending.removeAll { $0.id == id }; return }
       self.evict(id)
     }
@@ -301,7 +301,7 @@ public struct DiscoveredMac: Equatable, Sendable, Identifiable {
   public var name: String
   public var macID: UUID?
   public var endpoint: NWEndpoint
-  /// Verze protokolu z Bonjour TXT; nil u Macu, který ji neohlašuje.
+  /// Protocol version from Bonjour TXT; nil for a Mac that does not announce it.
   public var version: Int?
 
   public init(name: String, macID: UUID?, endpoint: NWEndpoint, version: Int? = nil) {
@@ -311,11 +311,11 @@ public struct DiscoveredMac: Equatable, Sendable, Identifiable {
     self.version = version
   }
 
-  /// Kterou appku aktualizovat, než se k tomuto Macu půjde připojit.
+  /// Which app to update before connecting to this Mac.
   public var outdated: LinkOutdated? { version.flatMap { LinkOutdated.between(phone: linkProtocolVersion, mac: $0) } }
 }
 
-/// iPhone: hledá Macy v okolí.
+/// iPhone: browses Macs nearby.
 public final class LinkBrowser: @unchecked Sendable {
   private let browser = NWBrowser(
     for: .bonjourWithTXTRecord(type: LinkTransport.serviceType, domain: nil), using: LinkTransport.browseParameters())

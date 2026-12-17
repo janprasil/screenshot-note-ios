@@ -5,7 +5,7 @@ import Foundation
 import Network
 import ScreenshotNoteLink
 
-// Ukázková Mac strana pro test s iPhonem. Do Mac appky se převezme logika, ne tento soubor.
+// Demo Mac side for testing with an iPhone. The Mac app takes over the logic, not this file.
 
 struct DemoState: Codable {
   struct Device: Codable { var id: UUID; var name: String; var key: Data }
@@ -24,16 +24,16 @@ struct DemoState: Codable {
   var sessions: [Session] = []
   var folders: [Folder] = []
   var openSessionID: String?
-  /// Relace v koši → náhrada, kterou pro ni demo založilo.
+  /// Session in the trash → replacement the demo created for it.
   var replacements: [String: String] = [:]
-  /// Co která relace už má, kvůli duplicitám.
+  /// What each session already has, for duplicates.
   var items: [String: [Item]] = [:]
-  /// Výsledky hotových dávek podle "zařízení/dávka"; opakované poslání dostane stejný výsledek.
+  /// Results of finished batches by "device/batch"; sending again gets the same result.
   var results: [String: BatchResult] = [:]
 
   init() {}
 
-  // Starší stavový soubor nová pole nemá.
+  // An older state file lacks the new fields.
   init(from decoder: Decoder) throws {
     let c = try decoder.container(keyedBy: CodingKeys.self)
     macID = try c.decode(UUID.self, forKey: .macID)
@@ -74,8 +74,8 @@ struct DemoState: Codable {
   }
 }
 
-// Pro automatický test: bez Bonjour, bez otevírání Finderu a bez skutečného snímku.
-// Řádkový výstup i do souboru.
+// For the automated test: no Bonjour, no opening Finder and no real shot.
+// Line output, also to a file.
 setvbuf(stdout, nil, _IOLBF, 0)
 
 let headless = ProcessInfo.processInfo.environment["SNLINK_HEADLESS"] == "1"
@@ -109,7 +109,7 @@ final class Demo: @unchecked Sendable {
   var seriesCounts: [UUID: Int] = [:]
   var seriesSessions: [UUID: String] = [:]
   var pendingPair: PendingPair?
-  /// Ověřená spojení → zařízení. Odebrání zařízení je hned zavře.
+  /// Verified connections → device. Removing a device closes them right away.
   var authed: [ObjectIdentifier: (device: UUID, connection: LinkConnection)] = [:]
   var nonces: [ObjectIdentifier: Data] = [:]
   var batches: [ObjectIdentifier: OpenBatch] = [:]
@@ -124,7 +124,7 @@ final class Demo: @unchecked Sendable {
     save()
   }
 
-  // Klíče zařízení jsou tu v souboru jen pro demo; Mac appka je bude mít v Klíčence.
+  // Device keys are in a file here only for the demo; the Mac app keeps them in the Keychain.
   func save() {
     let e = JSONEncoder()
     e.outputFormatting = [.prettyPrinted, .sortedKeys]
@@ -140,12 +140,12 @@ final class Demo: @unchecked Sendable {
     return k
   }
 
-  /// Nový listener se změněnými klíči na stejném portu. `ready` se zavolá, až přijímá.
+  /// A new listener with the changed keys on the same port. `ready` is called once it accepts.
   func restartListener(ready: (() -> Void)? = nil) {
-    // Port se uvolní až po zrušení starého listeneru.
+    // The port is freed only after the old listener is cancelled.
     if let old = listener {
       listener = nil
-      // Starý listener drží zavření sám na sebe, dokud nedoběhne zrušení.
+      // The old listener keeps a reference to itself until cancelling finishes.
       old.onState = { [weak self] st in
         if case .cancelled = st {
           old.onState = nil
@@ -216,7 +216,7 @@ final class Demo: @unchecked Sendable {
   }
 
   func reject(_ c: LinkConnection, _ code: LinkErrorCode) {
-    // U nesouhlasu verzí Mac řekne svou verzi, iPhone pak ví, kterou appku aktualizovat.
+    // On a version mismatch the Mac tells its version, so the iPhone knows which app to update.
     c.send(Frame(.error(code, macVersion: code == .versionMismatch ? linkProtocolVersion : nil))) { _ in c.cancel() }
   }
 
@@ -244,7 +244,7 @@ final class Demo: @unchecked Sendable {
       )
 
     case .pairConfirmed:
-      // Ukázka ukládá klíč hned; skutečný Mac ho nechá platit až teď.
+      // The demo saves the key right away; the real Mac lets it apply only now.
       print("the iPhone confirmed the code")
       c.send(Frame(.pairFinished))
 
@@ -265,7 +265,7 @@ final class Demo: @unchecked Sendable {
       }
 
     default:
-      // Zařízení mohlo být mezitím odebrané.
+      // The device may have been removed meanwhile.
       guard let device = authed[id]?.device, state.devices.contains(where: { $0.id == device }) else {
         reject(c, .notPaired); return
       }
@@ -297,7 +297,7 @@ final class Demo: @unchecked Sendable {
       guard throttle.allow() else {
         c.send(Frame(.captureResult(CaptureResult(requestID: r.requestID, failure: .tooSoon)))); return
       }
-      // Cíl série se zafixuje prvním snímkem.
+      // The first shot fixes the series target.
       let sid: String
       if let fixed = seriesSessions[r.seriesID], isWritable(fixed) {
         sid = fixed
@@ -336,7 +336,7 @@ final class Demo: @unchecked Sendable {
 
     case .batchBegin(let h):
       guard h.isValid else { reject(c, .malformed); return }
-      // Už doručená dávka dostane uložený výsledek.
+      // An already delivered batch gets the stored result.
       if let done = state.results[resultKey(device, h.batchID)] { c.send(Frame(.batchResult(done))); return }
       if case .reject(let f) = DeliveryResolver.resolve(h.target, in: library()) {
         c.send(Frame(.batchResult(BatchResult(batchID: h.batchID, sessionID: nil, delivered: 0, failure: f)))); return
@@ -353,7 +353,7 @@ final class Demo: @unchecked Sendable {
       else {
         reject(c, .malformed); return
       }
-      // Jen souvislý zápis v rámci ohlášené velikosti.
+      // Only contiguous writes within the announced size.
       let current = partSize(device, ch.batchID, item)
       guard ch.offset == current, ch.offset + Int64(frame.body.count) <= item.byteCount else {
         reject(c, .malformed); return
@@ -386,7 +386,7 @@ final class Demo: @unchecked Sendable {
     }
   }
 
-  /// Ověří všechny části, teprve pak rozhodne o cíli a přesune soubory.
+  /// Verifies all parts, only then decides the target and moves the files.
   func commit(_ b: OpenBatch) -> BatchResult {
     let h = b.header
     for item in h.items {
@@ -396,7 +396,7 @@ final class Demo: @unchecked Sendable {
         return BatchResult(batchID: h.batchID, sessionID: nil, delivered: 0, failure: .checksumMismatch)
       }
     }
-    // Cíl se rozhoduje až teď; relace mohla během přenosu skončit v koši.
+    // The target is decided only now; the session may have ended up in the trash during the transfer.
     let decision = DeliveryResolver.resolve(h.target, in: library())
     guard let applied = apply(decision, original: h.target), let sid = sessionID(applied) else {
       if case .reject(let f) = decision {
@@ -422,7 +422,7 @@ final class Demo: @unchecked Sendable {
         dupes += 1
         continue
       }
-      // ID položky i otisk v názvu: různé položky nikdy nesdílí soubor.
+      // Item ID and fingerprint in the name: different items never share a file.
       let hash = LinkCrypto.sha256(Data(item.id.utf8) + item.sha256).prefix(8).map { String(format: "%02x", $0) }
         .joined()
       let name =
@@ -434,7 +434,7 @@ final class Demo: @unchecked Sendable {
         moved.append(dest)
         added.append(key)
       } catch {
-        // Nic se nezapíše jako doručené; iPhone dávku zkusí znovu.
+        // Nothing is recorded as delivered; the iPhone tries the batch again.
         for url in moved { try? FileManager.default.removeItem(at: url) }
         return BatchResult(batchID: h.batchID, sessionID: nil, delivered: 0, failure: .diskFull)
       }
@@ -455,7 +455,7 @@ final class Demo: @unchecked Sendable {
     state.sessions.contains { $0.id == sessionID && !$0.trashed }
   }
 
-  // Provede rozhodnutí o vytvoření relace v ukázkovém stavu a zapamatuje si náhradu za relaci v koši.
+  // Applies the session creation decision to the demo state and remembers the replacement for a trashed session.
   func apply(_ decision: DeliveryDecision, original: SessionRef? = nil) -> DeliveryDecision? {
     switch decision {
     case .reject: return nil
@@ -494,7 +494,7 @@ final class Demo: @unchecked Sendable {
       readOnlyFolders: Set(state.folders.filter { $0.readOnly == true }.map(\.id)))
   }
 
-  /// Název složky jen z bezpečných znaků; o cestě rozhoduje ID relace, ne název od iPhonu.
+  /// Folder name from safe characters only; the session ID decides the path, not the name from the iPhone.
   func folder(for sessionID: String) -> URL {
     let title = state.sessions.first { $0.id == sessionID }?.title ?? "session"
     let safe = String(
@@ -509,7 +509,7 @@ final class Demo: @unchecked Sendable {
     return url
   }
 
-  /// Rozpracovaná část: podle zařízení, dávky, položky a otisku. Jiný obsah začne od nuly.
+  /// Partial part: by device, batch, item and fingerprint. Other content starts from zero.
   func partURL(_ device: UUID, _ batchID: UUID, _ item: ItemHeader) -> URL {
     let dir = root.appendingPathComponent(".parts", isDirectory: true)
     try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
@@ -554,28 +554,28 @@ final class Demo: @unchecked Sendable {
     case "y", "n":
       guard let p = pendingPair else { print("nothing waits for confirmation"); return }
       guard parts.first == "y" else { pendingPair = nil; reject(p.connection, .pairingDeclined); return }
-      // Potvrzení musí jmenovat zobrazený kód, ne jen „ten, co zrovna čeká“.
+      // The confirmation must name the code shown, not just "the one waiting now".
       guard parts.count == 2,
         parts[1].replacingOccurrences(of: " ", with: "") == p.code.replacingOccurrences(of: " ", with: "")
       else {
         print("type \"y <code>\" with the code from the iPhone"); return
       }
       pendingPair = nil
-      // Pozvánka mohla mezitím vypršet nebo být nahrazená.
+      // The invite may have expired or been replaced meanwhile.
       guard p.inviteID == invite.inviteID, !invite.isExpired(), !inviteUsed else {
         reject(p.connection, .inviteExpired); print("the invite is no longer valid"); return
       }
       let r = p.request
       state.devices.removeAll { $0.id == r.phoneID }
       state.devices.append(.init(id: r.phoneID, name: r.phoneName, key: p.deviceKey))
-      // Spojení se starým klíčem téhož iPhonu končí.
+      // Connections with the old key of the same iPhone end.
       for (id, a) in authed where a.device == r.phoneID {
         authed[id] = nil
         a.connection.cancel()
       }
       save()
       inviteUsed = true
-      // Klíč platí dřív, než se iPhone dozví, že je spárovaný.
+      // The key applies before the iPhone learns it is paired.
       restartListener { [macID = state.macID, macName] in
         p.connection.send(Frame(.pairAccepted(PairAccepted(macID: macID, macName: macName))))
         print("paired: \(r.phoneName)")
@@ -597,7 +597,7 @@ final class Demo: @unchecked Sendable {
       let removed = Set(state.devices.filter { $0.name == parts[1] }.map(\.id))
       state.devices.removeAll { removed.contains($0.id) }
       save()
-      // Otevřená spojení odebraného iPhonu končí hned.
+      // Open connections of a removed iPhone end right away.
       for (id, a) in authed where removed.contains(a.device) {
         authed[id] = nil
         a.connection.cancel()
@@ -621,7 +621,7 @@ func printQR(_ text: String) {
   ctx.render(
     img, toBitmap: &px, rowBytes: w * 4, bounds: img.extent, format: .RGBA8, colorSpace: CGColorSpaceCreateDeviceRGB())
   func dark(_ x: Int, _ y: Int) -> Bool { x >= 0 && y >= 0 && x < w && y < h && px[(y * w + x) * 4] < 128 }
-  // Dva řádky QR na jeden řádek terminálu, s okrajem.
+  // Two QR rows per terminal line, with a margin.
   for y in stride(from: -2, to: h + 2, by: 2) {
     var line = ""
     for x in -2..<(w + 2) {

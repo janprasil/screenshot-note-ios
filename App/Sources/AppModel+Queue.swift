@@ -3,10 +3,10 @@ import SwiftUI
 
 // Queue of batches waiting for their Mac, and sending them.
 extension AppModel {
-  /// Posílá čekající dávky po jedné, jen na Mac, pro který vznikly.
+  /// Sends waiting batches one by one, only to the Mac they were made for.
   func flushQueue() async {
     guard !demo else { return }
-    // Běžící odesílání si nový požadavek vyřídí po skončení.
+    // A running send handles a new request when it finishes.
     guard !flushing else { flushAgain = true; return }
     flushing = true
     defer {
@@ -22,7 +22,7 @@ extension AppModel {
       do {
         record(try await send(batch, over: session), for: batch.id)
       } catch is ExportError {
-        // Export jedné dávky selhal; ostatní pokračují, tahle se zkusí příště.
+        // Exporting one batch failed; the others go on, this one is tried next time.
         setStatus(batch.id, .waiting)
         skipped.insert(batch.id)
         continue
@@ -36,7 +36,7 @@ extension AppModel {
 
   /// The next waiting batch for the connected Mac.
   private func nextDeliverable(skipping skipped: Set<UUID>) -> (PhoneSession, UUID, QueuedBatch)? {
-    // Dávka odejde jen Macu s klíčem, pro který vznikla (ne jinému Macu se stejným ID).
+    // A batch goes only to the Mac with the key it was made for (not to another Mac with the same ID).
     guard let session, let macID = session.macID, let mac = pairedMacs.first(where: { $0.macID == macID }),
       let batch = queue.first(where: {
         $0.status == .waiting && PairingTrust.deliverable(batchMacID: $0.macID, batchKeyID: $0.macKeyID, to: mac)
@@ -55,7 +55,7 @@ extension AppModel {
   private func record(_ result: BatchResult, for id: UUID) {
     guard let i = queue.firstIndex(where: { $0.id == id }) else { return }
     queue[i].result = result
-    // Neznámá relace: uživatel vybere jinou, dávka zůstane.
+    // Unknown session: the user picks another one, the batch stays.
     queue[i].status = result.failure == nil ? .delivered : .failed
     saveQueue()
   }
@@ -74,17 +74,17 @@ extension AppModel {
     var files: [String: URL] = [:]
     var items: [ItemHeader] = []
     var missing: [String] = []
-    // Bez plného přístupu nejde poznat smazanou položku od skryté; dávka počká.
+    // Without full access a deleted item cannot be told from a hidden one; the batch waits.
     guard CaptureLibrary.access == .full else { throw ExportError.noFullAccess }
     for id in batch.assetIDs {
-      // Chybí jen to, co ve Fotkách už není. Chyba exportu (iCloud, místo) nechá dávku ve frontě.
+      // Missing means only what is no longer in Photos. An export error (iCloud, space) keeps the batch in the queue.
       guard let asset = found[id], CaptureLibrary.kind(of: asset) != nil else {
         missing.append(id)
         continue
       }
       let exported: (URL, ItemHeader)
       do { exported = try await CaptureLibrary.export(asset, to: tmp) } catch is CaptureLibrary.UnsupportedType {
-        // Formát, který Mac nepřijme, se vynechá jako chybějící.
+        // A format the Mac does not accept is skipped as missing.
         missing.append(id)
         continue
       } catch { throw ExportError.failed }
@@ -109,18 +109,18 @@ extension AppModel {
 
   enum ExportError: Error { case noFullAccess, failed }
 
-  /// Smaže dávku z fronty; odesílanou nejde. Rozpracované části na Macu po týdnu zmizí samy.
+  /// Deletes a batch from the queue; not one being sent. Partial uploads on the Mac disappear after a week.
   func removeQueued(_ id: UUID) {
     queue.removeAll { $0.id == id && $0.status != .sending }
     saveQueue()
   }
 
-  /// Nový cíl dávky: jiná relace, jiný Mac nebo jen nový pokus. Dávka se zařadí znovu.
+  /// New target of a batch: another session, another Mac or just a new attempt. The batch is queued again.
   func retarget(_ id: UUID, macID: UUID, target: SessionRef, title: String) {
     guard let i = queue.firstIndex(where: { $0.id == id }), queue[i].status != .sending, queue[i].status != .delivered
     else { return }
     queue[i].macID = macID
-    // Klíč nového cíle, jinak by dávka pro jiný Mac zůstala nedoručitelná.
+    // The new target's key; otherwise a batch for another Mac would stay undeliverable.
     queue[i].macKeyID = keyID(for: macID)
     queue[i].target = target
     queue[i].targetTitle = title

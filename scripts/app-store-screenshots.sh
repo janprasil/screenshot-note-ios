@@ -1,6 +1,6 @@
 #!/bin/sh
-# Pořídí screenshoty ukázky do App Store, česky i anglicky.
-# Použití: scripts/app-store-screenshots.sh [simulátor] (výchozí iPhone 17 Pro Max, 6,9").
+# Takes App Store screenshots of the demo, in Czech and English.
+# Usage: scripts/app-store-screenshots.sh [simulator] (default iPhone 17 Pro Max, 6.9").
 set -eu
 cd "$(dirname "$0")/.."
 SIM="${1:-iPhone 17 Pro Max}"
@@ -9,7 +9,7 @@ BUNDLE=cz.janprasil.screenshotnote.ios
 DERIVED=build/derived
 
 UDID=$(xcrun simctl list devices available | grep -F "    $SIM (" | head -1 | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/')
-[ -n "$UDID" ] || { echo "Simulátor $SIM nenalezen" >&2; exit 1; }
+[ -n "$UDID" ] || { echo "Simulator $SIM not found" >&2; exit 1; }
 
 xcodegen generate -q
 xcodebuild -scheme ScreenshotNote -destination "id=$UDID" \
@@ -17,12 +17,12 @@ xcodebuild -scheme ScreenshotNote -destination "id=$UDID" \
 APP="$DERIVED/Build/Products/Debug-iphonesimulator/Screenshot Note.app"
 xcrun simctl boot "$UDID" 2>/dev/null || true
 xcrun simctl bootstatus "$UDID" -b >/dev/null
-# Čistý stavový řádek jako na webu Applu.
+# Clean status bar like on Apple's website.
 xcrun simctl status_bar "$UDID" override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3
 trap 'xcrun simctl status_bar "$UDID" clear' EXIT
 xcrun simctl install "$UDID" "$APP"
 
-shoot() { # jazyk, locale, název, argumenty
+shoot() { # language, locale, name, arguments
   lang=$1 locale=$2 name=$3
   shift 3
   xcrun simctl terminate "$UDID" "$BUNDLE" 2>/dev/null || true
@@ -40,4 +40,4 @@ for lang in cs en; do
   shoot "$lang" "$locale" 4-dial -SNPreviewStart
   shoot "$lang" "$locale" 5-settings -SNDemo -SNScreen settings
 done
-echo "Screenshoty: $OUT"
+echo "Screenshots: $OUT"

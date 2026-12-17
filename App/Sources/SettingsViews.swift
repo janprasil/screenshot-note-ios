@@ -2,10 +2,10 @@ import ActivityKit
 import ScreenshotNoteLink
 import SwiftUI
 
-/// Odkazy na web Screenshot Note.
+/// Links to the Screenshot Note website.
 enum WebLinks {
   static let site = URL(string: "https://screenshotnote.com")!
-  /// Právní dokumenty jsou česky a anglicky; ostatní jazyky dostanou angličtinu.
+  /// Legal documents are in Czech and English; other languages get English.
   static var language: String { Locale.preferredLanguages.first?.hasPrefix("cs") == true ? "cs" : "en" }
   static var privacy: URL { legal("apps_privacy") }
   static var terms: URL { legal("apps_license") }
@@ -23,7 +23,7 @@ struct MacsSection: View {
 
   var body: some View {
     Section {
-      // Ukázka má jen svůj Mac, bez detailu a odebrání.
+      // The demo has only its own Mac, without detail and removal.
       if model.demo {
         HStack {
           Text(DemoData.mac.macName)
@@ -60,7 +60,7 @@ struct AboutSection: View {
 
   var body: some View {
     Section("settings.about") {
-      // Během nahrávání by se ukázka smíchala se skutečným nahráváním.
+      // During a recording the demo would mix with the real recording.
       if model.demo {
         Button {
           model.exitDemo()
@@ -122,7 +122,7 @@ struct SettingsView: View {
       }
     }
     .navigationTitle("settings.title")
-    // Přepínač v Nastavení iOS se mohl mezitím změnit.
+    // The toggle in iOS Settings may have changed meanwhile.
     .onChange(of: scenePhase, initial: true) { _, _ in
       activitiesEnabled = ActivityAuthorizationInfo().areActivitiesEnabled
     }
@@ -136,7 +136,7 @@ struct SettingsView: View {
   }
 }
 
-/// Řádek s textem a malou ikonou vpravo.
+/// Row with text and a small icon on the right.
 struct SettingsRow: View {
   var title: LocalizedStringKey
   var symbol: String?
@@ -153,7 +153,7 @@ struct SettingsRow: View {
   }
 }
 
-/// Stav Macu v seznamu: připojený, nablízku, nebo mimo dosah.
+/// Mac status in the list: connected, nearby or out of range.
 struct MacStatusText: View {
   @EnvironmentObject var model: AppModel
   let mac: PairedMac
@@ -164,7 +164,7 @@ struct MacStatusText: View {
   }
 
   var status: (LocalizedStringKey, Color) {
-    // U vybraného Macu rozhoduje stav spojení; nalezený Mac může spojení odmítnout.
+    // For the selected Mac the connection state decides; a Mac that was found can refuse the connection.
     if mac.macID == model.activeMacID {
       switch model.connection {
       case .connected: return ("settings.mac.connected", .snSuccess)
@@ -265,6 +265,6 @@ struct MacDetailView: View {
   var recordingHere: Bool { model.recording?.macID == macID }
   var waiting: Int { model.queue.filter { $0.macID == macID && $0.status != .delivered }.count }
   var lastMac: Bool { model.pairedMacs.count == 1 }
-  /// Nedoručené dávky, které jde smazat (ne ty, co se právě posílají).
+  /// Undelivered batches that can be deleted (not those being sent).
   var pending: Int { model.queue.filter { $0.status != .delivered && $0.status != .sending }.count }
 }

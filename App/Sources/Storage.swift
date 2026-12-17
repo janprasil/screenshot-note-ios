@@ -2,7 +2,7 @@ import Foundation
 import ScreenshotNoteLink
 import Security
 
-/// Spárované Macy včetně klíčů v Keychainu, jen na tomto zařízení.
+/// Paired Macs including keys in the Keychain, on this device only.
 enum PairedMacStore {
   private static let service = "cz.janprasil.screenshotnote.ios.paired-macs"
 
@@ -34,7 +34,7 @@ enum PairedMacStore {
   }
 }
 
-/// Dávka čekající na Mac. Drží jen ID z Fotek, ne kopie souborů.
+/// A batch waiting for its Mac. Holds only Photos IDs, not copies of the files.
 struct QueuedBatch: Codable, Identifiable, Equatable {
   enum Status: String, Codable { case waiting, sending, delivered, failed }
 
@@ -46,24 +46,25 @@ struct QueuedBatch: Codable, Identifiable, Equatable {
   var createdAt: Date
   var status: Status = .waiting
   var result: BatchResult?
-  /// Macy, kam se dávka už začala posílat; některý ji mohl přijmout bez odpovědi.
+  /// Macs the batch already started sending to; one of them may have accepted it without answering.
   var attemptedOn: [UUID]?
-  /// Otisk klíče Macu, pro který dávka vznikla; jiný klíč se stejným `macID` ji nedostane.
+  /// Key fingerprint of the Mac the batch was made for; another key with the same `macID` does not get it.
   var macKeyID: String?
 }
 
-/// Malé JSON soubory v Application Support.
-/// Rozpracovaná série vzdálených snímků; přežije ukončení appky.
+/// Small JSON files in Application Support.
+/// Remote series in progress; survives the app ending.
 struct RemoteSeriesState: Codable {
   var seriesID: UUID
-  /// Série patří Macu, na kterém vznikla.
+  /// The series belongs to the Mac it was started on.
   var macID: UUID
   var target: SessionRef
   var title: String
   var shots: Int
   var thumbs: [Data]
   var updatedAt: Date
-  /// Mac sérii bez snímku po `LinkTiming.remoteSeriesLifetime` uloží sám; starší stav nemá smysl obnovovat.
+  /// The Mac saves a series without shots by itself after `LinkTiming.remoteSeriesLifetime`; restoring older state
+  /// makes no sense.
   static let lifetime = LinkTiming.phoneSeriesLifetime
   static let file = "remote-series.json"
 
@@ -87,7 +88,8 @@ enum FileStore {
     return try? JSONDecoder().decode(type, from: data)
   }
 
-  /// Fronta a stav série patří jen tomuto iPhonu: nejdou do zálohy. Náhledy obrazovky Macu se čtou jen odemčené.
+  /// The queue and series state belong to this iPhone only: not backed up. Mac screen previews are readable only when
+  /// unlocked.
   static func save<T: Encodable>(
     _ value: T?, as name: String, protection: Data.WritingOptions = .completeFileProtectionUntilFirstUserAuthentication
   ) {

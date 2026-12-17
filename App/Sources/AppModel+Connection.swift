@@ -31,7 +31,8 @@ extension AppModel {
 
   func connectIfPossible() async {
     guard !demo, session == nil, !connecting, let mac = activeMac else { return }
-    // I služba s jinou ohlášenou verzí se zkusí: verze z Bonjour není ověřená, rozhodne odpověď Macu po TLS.
+    // A service announcing another version is tried too: the Bonjour version is not verified, the Mac's answer after
+    // TLS decides.
     let found = PairingTrust.candidates(for: mac.macID, in: discovered)
     guard !found.isEmpty else {
       connection = .unavailable(String(localized: "common.outRange", defaultValue: "Out of range"))
@@ -61,7 +62,7 @@ extension AppModel {
 
   private func connect(to mac: PairedMac, candidates: [DiscoveredMac], gen: Int) async throws {
     let s = try await phone.connect(to: mac, candidates: candidates.map(\.endpoint))
-    // Mezitím se změnil Mac nebo se spojení zahodilo.
+    // Meanwhile the Mac changed or the connection was dropped.
     guard gen == generation, s.macID == activeMacID else { s.close(); return }
     connecting = false
     session = s
@@ -83,7 +84,7 @@ extension AppModel {
     switch error.linkDisposition {
     case .cancelled: return nil
     case .terminal:
-      // Jiné ověřené odmítnutí než odebrání: opakování nepomůže.
+      // A verified rejection other than removal: retrying will not help.
       switch error as? PhoneLinkError {
       case .rejected(let code)?: return (code.message, false)
       case .outdated(let outdated)?: return (outdated.message, false)
@@ -95,7 +96,8 @@ extension AppModel {
         )
       }
     case .unverifiedTLS:
-      // Selhání TLS neříká, kdo odmítl: Mac, který iPhone nezná, nebo cizí služba se stejným ID. Zkouší se dál.
+      // A TLS failure does not say who rejected: a Mac that does not know this iPhone, or another service with the
+      // same ID. Keeps trying.
       return (
         String(
           localized: "connection.couldNotVerifyMac",
@@ -110,7 +112,7 @@ extension AppModel {
     }
   }
 
-  /// Návrat do appky: Bonjour mohl zastarat, hledání a připojení začnou znovu.
+  /// Back in the app: Bonjour may be stale, browsing and connecting start again.
   func becameActive() async {
     isActive = true
     guard !demo, onboarded else { return }
@@ -118,7 +120,7 @@ extension AppModel {
     if session == nil {
       browser?.cancel()
       browser = nil
-      // Starý výsledek může ukazovat na mrtvý endpoint; připojí se až nový nález.
+      // An old result may point to a dead endpoint; connecting waits for a new one.
       discovered = []
       startBrowsing()
       await connectIfPossible()
@@ -129,10 +131,10 @@ extension AppModel {
 
   func becameInactive() { isActive = false }
 
-  /// Krátké přerušení: pokusy o připojení zase poběží bez omezení.
+  /// Short interruption: connection attempts run without a limit again.
   func becameActiveQuietly() { isActive = true }
 
-  /// Jen seznam displejů; obrazovka Vyfotit Mac ho obnovuje průběžně.
+  /// Displays only; the Capture Mac screen refreshes them continuously.
   func refreshDisplays() async {
     if demo { displays = DemoData.displays; return }
     guard let session else { return }
@@ -146,15 +148,15 @@ extension AppModel {
     retriesLeft = Self.maxRetries
   }
 
-  /// Ruční pokus obnoví i automatické opakování.
+  /// A manual attempt also restarts automatic retries.
   func retryConnect() async {
     resetRetries()
     await connectIfPossible()
   }
 
-  /// Další pokus o připojení s rostoucím odstupem; Mac třeba právě restartuje listener.
+  /// Next connection attempt with a growing delay; the Mac may be restarting its listener.
   private func scheduleRetry(_ gen: Int) {
-    // Po vyčerpání pokusů zkouší dál po 30 s, dokud je appka v popředí.
+    // After the retries run out it keeps trying every 30 s while the app is in the foreground.
     guard retriesLeft > 0 || isActive else { return }
     retriesLeft = max(retriesLeft - 1, 0)
     let delay = retryDelay
@@ -170,7 +172,7 @@ extension AppModel {
     session = nil
     connection = .unavailable(
       String(localized: "connection.connectionMacLost", defaultValue: "The connection to the Mac was lost"))
-    // Krátce počká a zkusí se připojit znovu.
+    // Waits briefly and tries to connect again.
     Task {
       try? await Task.sleep(nanoseconds: 2_000_000_000)
       if gen == generation { await connectIfPossible() }
@@ -183,13 +185,13 @@ extension AppModel {
     let gen = generation
     let l = try? await session.library()
     let d = try? await session.displays()
-    // Odpověď od Macu, který už není aktivní, se zahodí.
+    // An answer from a Mac that is no longer active is dropped.
     guard gen == generation else { return }
     library = l ?? library
     displays = d ?? displays
   }
 
-  /// Jen knihovna, bez náhledů displejů; obrazovka Vyfotit Mac ji obnovuje průběžně.
+  /// Library only, without display previews; the Capture Mac screen refreshes it continuously.
   func refreshLibraryOnly() async {
     if demo { library = DemoData.library; return }
     guard let session else { return }
@@ -198,6 +200,6 @@ extension AppModel {
     if l != library { library = l }
   }
 
-  /// Mac, se kterým je telefon teď spojený.
+  /// The Mac the phone is connected to now.
   var connectedMac: PairedMac? { connection == .connected ? activeMac : nil }
 }

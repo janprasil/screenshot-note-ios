@@ -99,7 +99,7 @@ struct FindMacView: View {
   @State private var invite: PairingInvite?
   @State private var source: PairingSource = .scanner
   @Environment(\.dismiss) private var dismissFind
-  /// Kód z Macu jiné verze: kterou appku aktualizovat.
+  /// Code from a Mac of another version: which app to update.
   @State private var notice: String?
 
   var body: some View {
@@ -110,7 +110,7 @@ struct FindMacView: View {
           .foregroundStyle(Color.snMuted)
         if DataScannerViewController.isSupported && DataScannerViewController.isAvailable {
           QRScanner { url in
-            // Skener hlásí stejný kód opakovaně; každá pozvánka se zkusí jen jednou.
+            // The scanner reports the same code repeatedly; each invite is tried only once.
             guard invite == nil else { return }
             if let outdated = LinkOutdated.of(inviteURL: url) { notice = outdated.message; return }
             guard let i = PairingInvite(url: url), !model.usedInvites.contains(i.inviteID) else { return }
@@ -148,7 +148,7 @@ struct FindMacView: View {
         )
         .font(.footnote).foregroundStyle(Color.snMuted)
         NearbyMacs()
-        // Hlavně pro App Review; běžný uživatel páruje.
+        // Mainly for App Review; regular users pair.
         Button("pairing.find.tryDemoWithoutMac") { model.enterDemo() }
           .font(.footnote).foregroundStyle(Color.snMuted)
           .frame(maxWidth: .infinity, minHeight: 44)
@@ -157,7 +157,7 @@ struct FindMacView: View {
       .padding(.top, 8)
     }
     .screen()
-    // Po spárování se vrátí tam, odkud přidávání Macu začalo.
+    // After pairing it returns to where adding a Mac started.
     .sheet(item: $invite) { PairingView(invite: $0, source: source, onDone: { dismissFind() }) }
   }
 }
@@ -196,13 +196,13 @@ struct PairingView: View {
   var source: PairingSource = .scanner
   var onDone: () -> Void = {}
   @State private var error: String?
-  /// Název spárovaného Macu po úspěchu.
+  /// Name of the paired Mac after success.
   @State private var paired: String?
-  /// Uživatel souhlasil s párováním (u odkazu a u Macu, který už je spárovaný).
+  /// The user agreed to pairing (for a link and for a Mac that is already paired).
   @State private var consented = false
-  /// Kód na iPhonu potvrzený, čeká se na Mac.
+  /// Code confirmed on the iPhone, waiting for the Mac.
   @State private var codeConfirmed = false
-  /// Mac se stejným ID spárovaný už před otevřením; párování by ho nahradilo.
+  /// A Mac with the same ID paired before the sheet opened; pairing would replace it.
   @State private var existing: PairedMac?
 
   /// The screen the sheet shows.
@@ -233,16 +233,17 @@ struct PairingView: View {
       }
     }
     .padding(24)
-    // Velká tlačítka se do poloviny obrazovky nevejdou.
+    // The large buttons do not fit into half the screen.
     .presentationDetents([.fraction(0.65), .large])
-    // Pod otevřeným sheetem by se upozornění z kořene appky neukázalo.
+    // Under an open sheet an alert from the app root would not show.
     .alert(
       model.versionNotice ?? "",
       isPresented: Binding(get: { model.versionNotice != nil }, set: { if !$0 { model.versionNotice = nil } })
     ) {
       Button("common.ok", role: .cancel) {}
     }
-    // Úspěch platí i při zavření tažením; onboarding končí až po zavření, jinak by kořen appky sheet zrušil.
+    // Success also counts when the sheet is dragged away; onboarding ends only after it closes, otherwise the app root
+    // would dismiss the sheet.
     .onDisappear { if paired != nil { model.onboarded = true; onDone() } else { model.answerCode(false) } }
     .onAppear { existing = PairingTrust.existing(for: invite, in: model.pairedMacs) }
     .task(id: consented) { await startPairing() }
@@ -251,7 +252,7 @@ struct PairingView: View {
   private func startPairing() async {
     let existing = PairingTrust.existing(for: invite, in: model.pairedMacs)
     guard !needsConsent(existing) || consented else { return }
-    // Stejná pozvánka podruhé: párování už proběhlo, nebo kód neplatí.
+    // The same invite a second time: pairing already happened, or the code is invalid.
     guard !model.usedInvites.contains(invite.inviteID) else {
       if model.pairedMacs.contains(where: { $0.macID == invite.macID }) && !consented {
         dismiss()
@@ -262,7 +263,7 @@ struct PairingView: View {
     }
     do {
       let mac = try await model.pair(with: invite, allowReplace: consented && existing != nil)
-      // Sheet mezitím zavřený: onDisappear už proběhl, onboarding dokončí tady.
+      // Sheet closed meanwhile: onDisappear already ran, so onboarding finishes here.
       if Task.isCancelled { model.onboarded = true } else { paired = mac.macName }
     } catch {
       if let message = Self.message(for: error, inviteUsed: model.usedInvites.contains(invite.inviteID)) {
@@ -282,7 +283,7 @@ struct PairingView: View {
         defaultValue: "Couldn't find the Mac. Keep both devices close and the Mac app running.")
     case let error where error.linkDisposition == .cancelled: return nil
     default:
-      // Bez zobrazeného kódu pozvánka zůstává platná (žádná služba ji neověřila); po kódu je spotřebovaná.
+      // Without a shown code the invite stays valid (no service verified it); after the code it is used up.
       return inviteUsed
         ? String(
           localized: "pairing.codeNoLongerValid",
@@ -309,7 +310,7 @@ struct PairedStep: View {
 
 struct ConsentStep: View {
   let macName: String
-  /// Mac se stejným ID, který párování nahradí.
+  /// Mac with the same ID that pairing replaces.
   let existing: PairedMac?
   let consent: () -> Void
   let cancel: () -> Void
@@ -349,7 +350,7 @@ struct CodeStep: View {
       Text(code).font(.system(size: 40, weight: .semibold).monospacedDigit()).tracking(4).foregroundStyle(
         Color.snAccent)
       if !confirmed {
-        // Velká tlačítka s odstupem: překlep tady páruje nebo ruší.
+        // Large buttons with spacing: a slip here pairs or cancels.
         VStack(spacing: 12) {
           Button("pairing.codeMatches") {
             confirmed = true

@@ -3,20 +3,20 @@ import Network
 import XCTest
 @testable import ScreenshotNoteLink
 
-/// Jedno pravidlo pro chyby spojení: co je konečné, co znamená zkusit další službu se stejným macID.
+/// One rule for connection errors: what is final, and what means trying the next service with the same macID.
 final class LinkFailureTests: XCTestCase {
   let macID = UUID()
 
   func testDispositionOfEveryLinkError() {
-    // Odpověď od Macu, který prošel TLS s klíčem iPhonu: konečná.
+    // An answer from a Mac that passed TLS with the iPhone's key: final.
     XCTAssertEqual(PhoneLinkError.rejected(.notPaired).linkDisposition, .terminal)
     XCTAssertEqual(PhoneLinkError.rejected(.badProof).linkDisposition, .terminal)
     XCTAssertEqual(PhoneLinkError.outdated(.phoneApp).linkDisposition, .terminal)
     XCTAssertEqual((CancellationError() as Error).linkDisposition, .cancelled)
-    // TLS odmítnutí neříká, kdo odmítl: cizí služba, nebo Mac, který iPhone nezná.
+    // A TLS rejection does not say who rejected: another service, or a Mac that does not know this iPhone.
     XCTAssertEqual((NWError.tls(errSSLHandshakeFail) as Error).linkDisposition, .unverifiedTLS)
     XCTAssertEqual(PhoneLinkError.unverified.linkDisposition, .unverifiedTLS)
-    // Služba, která spojení nedokončí nebo odpoví nesmyslem, nezastaví hledání dalších.
+    // A service that does not finish the connection or answers nonsense does not stop the search for others.
     for error: Error in [
       PhoneLinkError.timeout, PhoneLinkError.closed, PhoneLinkError.unexpected("mac mismatch"),
       NWError.posix(.ECONNREFUSED), NWError.posix(.ECONNRESET), URLError(.badServerResponse),
@@ -27,8 +27,9 @@ final class LinkFailureTests: XCTestCase {
     XCTAssertFalse(LinkFailureDisposition.terminal.triesNext || LinkFailureDisposition.cancelled.triesNext)
   }
 
-  /// Podvržená služba bez TLS, která hned pošle rámec „iPhone není spárovaný“, nesmí ukončit hledání.
-  /// Rámec se nedekóduje, protože klient mluví jen TLS-PSK. Test hlídá transport: parametry bez TLS by ho shodily.
+  /// A fake service without TLS that immediately sends a "iPhone not paired" frame must not end the search.
+  /// The frame is not decoded because the client speaks TLS-PSK only. The test guards the transport: parameters
+  /// without TLS would break it.
   func testSpoofedRejectionWithoutTLSDoesNotStopTheRealMac() async throws {
     let phoneID = UUID(), macID = self.macID
     let paired = PairedMac(macID: macID, macName: "Mac", deviceKey: LinkCrypto.randomBytes(32))
@@ -46,7 +47,8 @@ final class LinkFailureTests: XCTestCase {
     session.close()
   }
 
-  /// Skutečný Mac, který iPhone odebral, odpoví po TLS „není spárovaný“: to platí hned a další služby se nezkouší.
+  /// A real Mac that removed this iPhone answers "not paired" after TLS: that applies right away and no other services
+  /// are tried.
   func testRejectionFromTheVerifiedMacIsTerminal() async throws {
     let phoneID = UUID(), macID = self.macID
     let paired = PairedMac(macID: macID, macName: "Mac", deviceKey: LinkCrypto.randomBytes(32))
@@ -67,8 +69,9 @@ final class LinkFailureTests: XCTestCase {
     } catch { XCTFail("unexpected \(error)") }
   }
 
-  /// Podvržená služba, která spojení přijme a zavře, a jiná s cizím klíčem: skutečný Mac se najde i jako poslední.
-  /// Bez skutečného Macu chyba neříká „neověřeno“, protože ne všechny služby selhaly na TLS.
+  /// A fake service that accepts and closes the connection, and another with a foreign key: the real Mac is found even
+  /// when last.
+  /// Without a real Mac the error does not say "unverified", because not all services failed on TLS.
   func testClosingSpoofAndForeignKeyBothFallThrough() async throws {
     let phoneID = UUID(), macID = self.macID
     let paired = PairedMac(macID: macID, macName: "Mac", deviceKey: LinkCrypto.randomBytes(32))
@@ -104,11 +107,11 @@ final class LinkFailureTests: XCTestCase {
     }
   }
 
-  /// Smíšená selhání: vrátí se poslední chyba služby, která TLS neodmítla, ne pozdější selhání TLS.
+  /// Mixed failures: the last error of a service that did not reject TLS is returned, not a later TLS failure.
   func testMixedFailuresReportTheLastNonTLSError() async throws {
     let phoneID = UUID(), macID = self.macID
     let paired = PairedMac(macID: macID, macName: "Mac", deviceKey: LinkCrypto.randomBytes(32))
-    // Zná klíč iPhonu, ale hlásí jiné macID.
+    // Knows the iPhone's key but reports another macID.
     let mismatch = try LinkListener(
       macID: UUID(), macName: "Other",
       keys: [LinkCrypto.deviceIdentity(phoneID): LinkCrypto.devicePSK(paired.deviceKey)], advertise: false)
@@ -145,8 +148,9 @@ final class LinkFailureTests: XCTestCase {
     } catch { XCTAssertEqual(error as? PhoneLinkError, .timeout) }
   }
 
-  /// Párování: podvrh se stejným macID (bez TLS, nebo TLS s jiným tajemstvím) neprojde a skutečný Mac se najde.
-  /// Chyby podvrhů jsou `triesNext`, takže je appka přeskočí a pozvánku nespotřebuje.
+  /// Pairing: a fake with the same macID (without TLS, or TLS with another secret) does not pass and the real Mac is
+  /// found.
+  /// Errors from fakes are `triesNext`, so the app skips them and does not use up the invite.
   func testPairingSkipsSpoofedServicesWithTheSameMacID() async throws {
     let macID = self.macID
     let invite = PairingInvite(macID: macID, macName: "Mac")
@@ -196,18 +200,18 @@ final class LinkFailureTests: XCTestCase {
 
   func testTimingContract() {
     XCTAssertEqual(LinkTiming.pairDiscoveryTimeout, 15)
-    // Mac odvozuje své rozpočty z těchto hodnot; iPhone je používá přímo.
+    // The Mac derives its budgets from these values; the iPhone uses them directly.
     XCTAssertEqual(LinkTiming.requestTimeout, 15)
     XCTAssertEqual(LinkTiming.captureTimeout, 20)
     XCTAssertEqual(LinkTiming.batchEndTimeout, 120)
     XCTAssertEqual(LinkTiming.pairConfirmTimeout, 120)
     XCTAssertEqual(LinkTiming.remoteSeriesLifetime, 30 * 60)
-    // iPhone zapomene sérii dřív, než ji Mac zahodí, aby nenavazoval na neexistující.
+    // The iPhone forgets a series before the Mac drops it, so it does not continue one that no longer exists.
     XCTAssertLessThan(LinkTiming.phoneSeriesLifetime, LinkTiming.remoteSeriesLifetime)
     XCTAssertGreaterThan(LinkTiming.pairConfirmGuard, LinkTiming.pairConfirmTimeout)
   }
 
-  // MARK: Pomocníci
+  // MARK: Helpers
 
   func realMac(phoneID: UUID, paired: PairedMac) async throws -> LinkListener {
     let real = try LinkListener(
@@ -244,7 +248,7 @@ final class LinkFailureTests: XCTestCase {
   }
 }
 
-/// Holý TCP listener bez TLS: pošle připravené bajty (nebo nic) a spojení zavře.
+/// Bare TCP listener without TLS: sends prepared bytes (or nothing) and closes the connection.
 final class RawSpoof: @unchecked Sendable {
   let listener: NWListener
   let reply: Data?

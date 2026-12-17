@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Barvy podle tokenů webu a Mac appky (AppPalette).
+/// Colors from the tokens of the website and the Mac app (AppPalette).
 extension Color {
   static func sn(_ light: UInt32, _ dark: UInt32) -> Color {
     Color(UIColor { $0.userInterfaceStyle == .dark ? UIColor(hex: dark) : UIColor(hex: light) })
@@ -43,7 +43,7 @@ struct PrimaryButton: ButtonStyle {
   }
 }
 
-/// Druhá volba vedle PrimaryButton: stejně velká, jen obrys.
+/// Second choice next to PrimaryButton: the same size, outline only.
 struct SecondaryButton: ButtonStyle {
   var tint: Color = .snAccent
 

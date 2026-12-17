@@ -1,6 +1,6 @@
 import Foundation
 
-/// Rámec na drátě: 4 B délka hlavičky, 4 B délka těla (big endian), JSON zpráva, tělo.
+/// Frame on the wire: 4 B header length, 4 B body length (big endian), JSON message, body.
 public struct Frame: Equatable, Sendable {
   public var message: LinkMessage
   public var body: Data
@@ -19,7 +19,7 @@ public enum FramingError: Error, Equatable {
 }
 
 extension LinkMessage {
-  /// Tělo mají jen kousky souborů.
+  /// Only file chunks have a body.
   var allowsBody: Bool {
     if case .chunk = self { return true }
     return false
@@ -29,7 +29,7 @@ extension LinkMessage {
 public enum FrameCodec {
   public static let maxHeader = 1 << 20
   public static let maxBody = 4 << 20
-  /// Velikost kousku souboru při přenosu.
+  /// Size of a file chunk in transfer.
   public static let chunkSize = 256 * 1024
 
   static let encoder: JSONEncoder = {
@@ -62,7 +62,7 @@ public enum FrameCodec {
   }
 }
 
-/// Skládá rámce z libovolně rozsekaného proudu bajtů.
+/// Assembles frames from an arbitrarily split byte stream.
 public struct FrameDecoder {
   private var buffer = Data()
 
@@ -72,7 +72,7 @@ public struct FrameDecoder {
     try feedSized(data).map(\.frame)
   }
 
-  /// Rámce i s velikostí na drátě, kvůli příjmovému limitu.
+  /// Frames with their size on the wire, for the receive limit.
   mutating func feedSized(_ data: Data) throws -> [(frame: Frame, size: Int)] {
     buffer.append(data)
     var frames: [(frame: Frame, size: Int)] = []

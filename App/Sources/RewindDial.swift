@@ -2,7 +2,7 @@ import Photos
 import ScreenshotNoteLink
 import SwiftUI
 
-/// Kuchyňská minutka: tažením po kruhu se nastaví 0–60 minut zpět.
+/// Kitchen timer: dragging around the circle sets 0–60 minutes back.
 struct RewindDial: View {
   @Binding var minutes: Int
   private let feedback = UISelectionFeedbackGenerator()
@@ -14,7 +14,7 @@ struct RewindDial: View {
       ZStack {
         Circle().fill(Color.snSurface).shadow(color: .black.opacity(0.08), radius: 12, y: 4)
         Circle().stroke(Color.snBorder, lineWidth: 1)
-        // Výseč nastaveného času.
+        // Sector of the set time.
         Circle()
           .trim(from: 0, to: CGFloat(minutes) / 60)
           .stroke(Color.snAccent.opacity(0.18), style: StrokeStyle(lineWidth: radius * 0.5))
@@ -34,7 +34,7 @@ struct RewindDial: View {
             .foregroundStyle(Color.snText)
             .position(point(minute: m, radius: radius - 36, center: CGPoint(x: radius, y: radius)))
         }
-        // Ručička.
+        // The hand.
         Capsule()
           .fill(Color.snAccent)
           .frame(width: 6, height: radius - 54)
@@ -71,7 +71,7 @@ struct RewindDial: View {
     .aspectRatio(1, contentMode: .fit)
   }
 
-  // Čísla jdou proti směru hodinek, jako při otáčení minutky zpět.
+  // Numbers go counterclockwise, like turning a kitchen timer back.
   func point(minute: Int, radius: CGFloat, center: CGPoint) -> CGPoint {
     let a = -Double(minute) * 6 * .pi / 180
     return CGPoint(x: center.x + radius * sin(a), y: center.y - radius * cos(a))

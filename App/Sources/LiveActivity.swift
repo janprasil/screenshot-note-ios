@@ -2,22 +2,23 @@ import ActivityKit
 import Foundation
 import ScreenshotNoteLink
 
-/// Drží Live Activity ve shodě se stavem nahrávání.
+/// Keeps the Live Activity in sync with the recording state.
 @MainActor
 enum LiveActivityController {
   static let defaultsKey = "liveActivity"
 
-  /// Přepínač v Nastavení, výchozí zapnuto.
+  /// Toggle in Settings, on by default.
   static var enabled: Bool { UserDefaults.standard.object(forKey: defaultsKey) as? Bool ?? true }
 
   static let titleKey = "lockScreenTitle"
-  /// Název relace na zamčené obrazovce a v připomínce; výchozí skrytý.
+  /// Session name on the Lock Screen and in the reminder; hidden by default.
   static var showsTitle: Bool { UserDefaults.standard.bool(forKey: titleKey) }
 
-  /// Novou aktivitu spustí jen appka v popředí; iOS ji po 8 h ukončí a další návrat do appky ji obnoví.
+  /// Only the app in the foreground starts a new activity; iOS ends it after 8 h and the next return to the app
+  /// restores it.
   static func sync(_ recording: RecordingState?) async {
     let activities = Activity<RecordingActivityAttributes>.activities
-    // Schovaná aktivita už nic neukazuje.
+    // A hidden activity no longer shows anything.
     let existing = activities.compactMap { a -> LiveActivityPlan.Existing? in
       switch a.activityState {
       case .active, .stale: return .init(id: a.id, key: a.attributes.key, phase: .live)

@@ -2,7 +2,7 @@ import Foundation
 import ScreenshotNoteLink
 
 extension LinkOutdated {
-  /// Hláška pro iPhone: kterou appku aktualizovat.
+  /// Message for the iPhone: which app to update.
   var message: String {
     switch self {
     case .macApp:
@@ -20,7 +20,7 @@ extension LinkOutdated {
     }
   }
 
-  /// Pozvánka z Macu s jinou verzí protokolu; nil, když verze sedí nebo odkaz není pozvánka.
+  /// Invite from a Mac with another protocol version; nil when the versions match or the link is not an invite.
   static func of(inviteURL url: URL) -> LinkOutdated? {
     PairingInvite.protocolVersion(of: url).flatMap { between(phone: linkProtocolVersion, mac: $0) }
   }

@@ -123,7 +123,7 @@ final class PairingTests: XCTestCase {
       XCTAssertFalse(BatchHeader(batchID: UUID(), target: .existing(id: UUID().uuidString), items: [broken]).isValid)
     }
     XCTAssertFalse(BatchHeader(batchID: UUID(), target: .existing(id: UUID().uuidString), items: [ok, ok]).isValid)
-    // Nová relace musí mít UUID, ne cestu.
+    // A new session must have a UUID, not a path.
     XCTAssertFalse(
       BatchHeader(batchID: UUID(), target: .new(id: "../x", title: "T", folderID: nil, subfolderID: nil), items: [ok])
         .isValid)

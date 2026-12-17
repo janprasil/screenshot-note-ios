@@ -4,7 +4,7 @@ import SwiftUI
 
 // Recording on the iPhone: start, stop, Live Activity and opening the recording screens.
 extension AppModel {
-  /// Nejvýš o kolik jde začátek nahrávání posunout zpět.
+  /// How far back the start of a recording can be moved at most.
   static let maxRewind: TimeInterval = 3600
 
   func startRecording(target: SessionRef, title: String, startedAt: Date = Date()) {
@@ -12,7 +12,7 @@ extension AppModel {
     let start = max(startedAt, Date().addingTimeInterval(-Self.maxRewind))
     let state = RecordingState(startedAt: start, macID: mac.macID, target: target, targetTitle: title)
     recording = state
-    // Ukázka ukládá do vlastního souboru a připomínky neplánuje; o oprávnění se žádá až u prvního nahrávání.
+    // The demo saves to its own file and schedules no reminders; permission is asked only at the first recording.
     RecordingStore.save(recording)
     if !demo { Task { await ReminderCenter.shared.schedule(for: state) { [weak self] in self?.recording == state } } }
     syncLiveActivity()
@@ -22,12 +22,12 @@ extension AppModel {
     if let recording, !demo { ReminderCenter.shared.cancel(for: recording) }
     recording = nil
     recordingRoute = nil
-    // V ukázce se maže jen její soubor, skutečné nahrávání zůstane.
+    // In the demo only its file is deleted; the real recording stays.
     RecordingStore.save(nil)
     syncLiveActivity()
   }
 
-  /// Nahrávání ukončené v Live Activity běží dál od místa, kde přestalo.
+  /// A recording stopped in the Live Activity continues from where it stopped.
   func resumeRecording() {
     guard var state = recording, state.endedAt != nil else { return }
     state.endedAt = nil
@@ -37,30 +37,30 @@ extension AppModel {
     syncLiveActivity()
   }
 
-  /// Stav ze sdíleného souboru; mohla ho změnit akce z Live Activity.
+  /// State from the shared file; an action in the Live Activity may have changed it.
   func reloadRecording() {
     let stored = Self.storedRecording()
     if stored != recording { recording = stored }
   }
 
-  /// Live Activity podle stavu nahrávání; v ukázce žádná.
+  /// Live Activity from the recording state; none in the demo.
   func syncLiveActivity() {
     let previous = liveActivitySync
     liveActivitySync = Task { [weak self] in
       await previous?.value
-      // Stav se čte až při běhu, ne při volání.
+      // The state is read when the task runs, not when it is called.
       guard let self else { return }
       await LiveActivityController.sync(self.recording)
     }
   }
 
-  /// Připomínka nebo Live Activity otevře nahrávání, u ukončeného nebo Dokončit rovnou kontrolu.
+  /// A reminder or the Live Activity opens the recording; for a stopped one or Finish, the review directly.
   func openRecording(review: Bool) {
     guard recording != nil else { return }
-    // Rozdělaná kontrola nebo otevřené nahrávání zůstávají, jak jsou.
+    // A review in progress or an open recording stays as it is.
     if reviewVisible || (!review && recordingScreens > 0) { return }
     popToRoot()
-    // Nová navigace vznikne až po změně rootID.
+    // The new navigation exists only after rootID changes.
     Task { @MainActor in self.recordingRoute = review ? .review : .recording }
   }
 
@@ -69,10 +69,10 @@ extension AppModel {
     return CaptureLibrary.captures(from: recording.startedAt, to: recording.endedAt ?? Date())
   }
 
-  /// Ukončí nahrávání a zařadí vybrané položky do fronty.
+  /// Stops the recording and queues the selected items.
   func finishRecording(sending assets: [PHAsset]) {
     guard let recording else { return }
-    // Ukázka nic nezařazuje; dávka by se po restartu poslala.
+    // The demo queues nothing; the batch would be sent after a restart.
     if !assets.isEmpty && !demo {
       queue.append(
         QueuedBatch(

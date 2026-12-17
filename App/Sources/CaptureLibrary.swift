@@ -3,7 +3,7 @@ import Photos
 import ScreenshotNoteLink
 import UIKit
 
-/// Screenshoty a záznamy obrazovky z Fotek.
+/// Screenshots and screen recordings from Photos.
 enum CaptureLibrary {
   enum Access { case full, limited, denied, undetermined }
 
@@ -27,7 +27,7 @@ enum CaptureLibrary {
     return nil
   }
 
-  /// Snímky a záznamy pořízené v okně nahrávání, od nejstaršího.
+  /// Shots and recordings taken within the recording window, oldest first.
   static func captures(from start: Date, to end: Date) -> [PHAsset] {
     let options = PHFetchOptions()
     options.predicate = NSPredicate(format: "creationDate >= %@ AND creationDate <= %@", start as NSDate, end as NSDate)
@@ -59,7 +59,7 @@ enum CaptureLibrary {
     }
   }
 
-  /// Vyexportuje aktuální podobu položky (i po úpravě ve Fotkách) do dočasného souboru.
+  /// Exports the current version of the item (also after editing in Photos) to a temporary file.
   struct UnsupportedType: Error {}
 
   static func fileExtension(for uti: String, kind: ItemKind) -> String? {
@@ -80,13 +80,13 @@ enum CaptureLibrary {
     guard let resource = preferred.lazy.compactMap({ t in resources.first { $0.type == t } }).first else {
       throw CocoaError(.fileNoSuchFile)
     }
-    // Typ určí obsah ve Fotkách, ne název souboru; jiný formát se neposílá.
+    // The type comes from the content in Photos, not the file name; other formats are not sent.
     guard let ext = fileExtension(for: resource.uniformTypeIdentifier, kind: kind) else { throw UnsupportedType() }
     let url = directory.appendingPathComponent(UUID().uuidString).appendingPathExtension(ext)
     let options = PHAssetResourceRequestOptions()
     options.isNetworkAccessAllowed = true
     try await PHAssetResourceManager.default().writeData(for: resource, toFile: url, options: options)
-    // Otisk po kouscích, záznamy obrazovky bývají velké.
+    // Fingerprint in chunks; screen recordings tend to be large.
     let fh = try FileHandle(forReadingFrom: url)
     defer { try? fh.close() }
     var hasher = SHA256()

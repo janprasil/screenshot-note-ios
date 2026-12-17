@@ -1,15 +1,15 @@
 import CoreGraphics
 import Foundation
 
-/// Výřez displeje pro vzdálený snímek: obdélník v poměrech 0–1, počátek vlevo nahoře.
-/// Starší Mac pole nezná a vyfotí celý displej.
+/// Display region for a remote shot: a rectangle in 0–1 fractions, origin top left.
+/// An older Mac does not know the field and captures the whole display.
 public struct CaptureRegion: Codable, Equatable, Sendable {
   public var x: Double
   public var y: Double
   public var width: Double
   public var height: Double
 
-  /// Menší výřez je nejspíš omyl (ťuknutí místo kroužku).
+  /// A smaller region is most likely a mistake (a tap instead of a circle).
   public static let minimumFraction = 0.02
 
   public init(x: Double, y: Double, width: Double, height: Double) {
@@ -19,8 +19,8 @@ public struct CaptureRegion: Codable, Equatable, Sendable {
     self.height = height
   }
 
-  /// Obdélník kolem tahu prstem; body v poměrech 0–1, mimo plochu se ořízne.
-  /// nil, když je tah moc malý nebo celý mimo plochu.
+  /// Rectangle around a finger stroke; points as 0–1 fractions, clipped to the area.
+  /// nil when the stroke is too small or entirely outside the area.
   public static func enclosing(_ points: [CGPoint]) -> CaptureRegion? {
     let clamped = points.filter { $0.x.isFinite && $0.y.isFinite }.map {
       CGPoint(x: min(max($0.x, 0), 1), y: min(max($0.y, 0), 1))
@@ -32,7 +32,7 @@ public struct CaptureRegion: Codable, Equatable, Sendable {
     return region.isWellFormed ? region : nil
   }
 
-  /// Uvnitř plochy a ne menší než `minimumFraction` na každé straně.
+  /// Inside the area and not smaller than `minimumFraction` on each side.
   public var isWellFormed: Bool {
     let values = [x, y, width, height]
     guard values.allSatisfy(\.isFinite) else { return false }
@@ -41,8 +41,8 @@ public struct CaptureRegion: Codable, Equatable, Sendable {
       && x + width <= 1 + tolerance && y + height <= 1 + tolerance
   }
 
-  /// Výřez v bodech displeje (`bounds` s počátkem vlevo nahoře, jako globální souřadnice Quartz), zaokrouhlený navenek.
-  /// nil pro nevalidní výřez: Mac pak vyfotí celý displej.
+  /// Region in display points (`bounds` with origin top left, like global Quartz coordinates), rounded outward.
+  /// nil for an invalid region: the Mac then captures the whole display.
   public func rect(in bounds: CGRect) -> CGRect? {
     guard isWellFormed, bounds.width > 0, bounds.height > 0 else { return nil }
     let raw = CGRect(

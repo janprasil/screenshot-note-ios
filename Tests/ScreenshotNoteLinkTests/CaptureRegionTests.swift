@@ -13,7 +13,7 @@ final class CaptureRegionTests: XCTestCase {
     XCTAssertEqual(region.y, 0.3, accuracy: 1e-9)
     XCTAssertEqual(region.width, 0.4, accuracy: 1e-9)
     XCTAssertEqual(region.height, 0.2, accuracy: 1e-9)
-    // Tah přes okraj: výřez končí na okraji plochy.
+    // Stroke across the edge: the region ends at the edge of the area.
     let edge = try XCTUnwrap(CaptureRegion.enclosing([CGPoint(x: -0.2, y: 0.5), CGPoint(x: 0.3, y: 1.4)]))
     XCTAssertEqual(edge, CaptureRegion(x: 0, y: 0.5, width: 0.3, height: 0.5))
   }
@@ -21,13 +21,13 @@ final class CaptureRegionTests: XCTestCase {
   func testTapOrLineIsNoRegion() {
     XCTAssertNil(CaptureRegion.enclosing([]))
     XCTAssertNil(CaptureRegion.enclosing([CGPoint(x: 0.5, y: 0.5)]))
-    // Vodorovná čára nemá výšku.
+    // A horizontal line has no height.
     XCTAssertNil(CaptureRegion.enclosing([CGPoint(x: 0.1, y: 0.5), CGPoint(x: 0.9, y: 0.505)]))
     XCTAssertNil(CaptureRegion.enclosing([CGPoint(x: .nan, y: 0.5), CGPoint(x: .infinity, y: 0.1)]))
   }
 
   func testRectInDisplayPointsRoundsOutwardAndStaysOnTheDisplay() throws {
-    // Druhý displej vpravo od hlavního, globální body Quartz.
+    // Second display to the right of the main one, global Quartz points.
     let bounds = CGRect(x: 1512, y: 0, width: 1920, height: 1080)
     let rect = try XCTUnwrap(CaptureRegion(x: 0.25, y: 0.5, width: 0.1001, height: 0.25).rect(in: bounds))
     XCTAssertEqual(rect, CGRect(x: 1992, y: 540, width: 193, height: 270))
@@ -52,7 +52,7 @@ final class CaptureRegionTests: XCTestCase {
       region: CaptureRegion(x: 0.1, y: 0.2, width: 0.3, height: 0.4))
     let decoded = try JSONDecoder().decode(CaptureRequest.self, from: JSONEncoder().encode(request))
     XCTAssertEqual(decoded, request)
-    // Zpráva od starší appky pole nemá.
+    // A message from an older app lacks the field.
     var old = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(request)) as? [String: Any])
     old["region"] = nil
     let legacy = try JSONDecoder().decode(CaptureRequest.self, from: JSONSerialization.data(withJSONObject: old))
@@ -61,7 +61,7 @@ final class CaptureRegionTests: XCTestCase {
   }
 
   func testCaptureResultRegionIsOptionalBothWays() throws {
-    // Odpověď staršího Macu pole nemá: celý displej.
+    // An older Mac's answer lacks the field: the whole display.
     let old = #"{"requestID":"8E9A9C55-2D5D-4B47-9F0A-3C7A1D9E2B10","indexInSeries":1}"#
     XCTAssertNil(try JSONDecoder().decode(CaptureResult.self, from: Data(old.utf8)).region)
     let region = CaptureRegion(x: 0.1, y: 0.2, width: 0.3, height: 0.4)

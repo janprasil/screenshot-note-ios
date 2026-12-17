@@ -2,7 +2,7 @@ import CryptoKit
 import Foundation
 import Network
 
-/// Spárovaný Mac, jak si ho pamatuje iPhone. Klíč patří do Keychainu.
+/// A paired Mac as the iPhone remembers it. The key belongs in the Keychain.
 public struct PairedMac: Codable, Equatable, Sendable, Identifiable {
   public var id: UUID { macID }
   public var macID: UUID
@@ -18,23 +18,25 @@ public struct PairedMac: Codable, Equatable, Sendable, Identifiable {
 
 public enum PhoneLinkError: Error, Equatable {
   case rejected(LinkErrorCode)
-  /// Verze protokolu se neshodují; říká, kterou appku aktualizovat.
+  /// The protocol versions do not match; says which app to update.
   case outdated(LinkOutdated)
   case unexpected(String)
   case closed
   case timeout
-  /// Žádný nalezený Mac s tímto `macID` neprošel TLS: Mac iPhone nezná, nebo se vydává za něj cizí služba.
+  /// No Mac found with this `macID` passed TLS: the Mac does not know this iPhone, or another service pretends to be
+  /// it.
   case unverified
 }
 
-/// Doručené rámce a čekatelé na ně. Zámek místo actoru, aby se zachovalo pořadí rámců.
+/// Delivered frames and their waiters. A lock instead of an actor to keep the frame order.
 final class Inbox: @unchecked Sendable {
-  /// Kolik nevyzvednutých rámců a bajtů se drží; starší se zahodí.
+  /// How many unclaimed frames and bytes are kept; older ones are dropped.
   static let maxPending = 64
   static let maxPendingBytes = 8 << 20
-  /// Spojení drží nejvýš inbox plus jeden rámec; nad tím inbox vždy něco zahodí, takže čtení nestojí.
+  /// A connection holds at most the inbox plus one frame; above that the inbox always drops something, so reading
+  /// never stalls.
   static let receiveBudget = maxPendingBytes + FrameCodec.maxHeader + FrameCodec.maxBody + 64
-  /// Odpověď, na kterou nikdo nečekal, se po minutě zahodí.
+  /// An answer nobody waited for is dropped after a minute.
   static let maxAge: TimeInterval = 60
 
   private struct Waiter {
@@ -43,11 +45,11 @@ final class Inbox: @unchecked Sendable {
     var c: CheckedContinuation<Frame, Error>
   }
 
-  /// Volá se pro každý rámec, který inbox předal nebo zahodil; spojení pak čte dál.
+  /// Called for every frame the inbox handed over or dropped; the connection then reads on.
   var released: (@Sendable (Int) -> Void)?
   private let lock = NSLock()
   private var frames: [Frame] = []
-  /// Velikost na drátě a čas příchodu, souběžně s `frames`.
+  /// Size on the wire and arrival time, parallel to `frames`.
   private var meta: [(size: Int, at: Date)] = []
   private var waiters: [Waiter] = []
   private var closedError: Error?
@@ -122,7 +124,7 @@ final class Inbox: @unchecked Sendable {
   }
 }
 
-/// Jedno otevřené spojení z iPhonu na Mac.
+/// One open connection from the iPhone to the Mac.
 public final class PhoneSession: @unchecked Sendable {
   static let openTimeout: TimeInterval = 15
 
@@ -130,7 +132,7 @@ public final class PhoneSession: @unchecked Sendable {
   let inbox = Inbox()
   private let lock = NSLock()
   private var openContinuation: CheckedContinuation<Void, Error>?
-  /// Výsledek otevření, který přišel dřív, než na něj někdo čekal.
+  /// An open result that arrived before anyone waited for it.
   private var openOutcome: Result<Void, Error>?
   private var closeHandlers: [(Error?) -> Void] = []
   private var closed = false
@@ -140,8 +142,8 @@ public final class PhoneSession: @unchecked Sendable {
 
   init(link: LinkConnection) {
     self.link = link
-    // Mac iPhonu data dávky neposílá; takový rámec spojení ukončí.
-    // Nevyzvednuté rámce drží spojení pod limitem; nad ním přestane číst.
+    // The Mac does not send batch data to the iPhone; such a frame ends the connection.
+    // Unclaimed frames keep the connection under the limit; above it, it stops reading.
     link.receiveBudget = Inbox.receiveBudget
     inbox.released = { [weak link] size in link?.processed(size: size) }
     link.onSizedFrame = { [inbox, weak link] f, size in
@@ -161,7 +163,7 @@ public final class PhoneSession: @unchecked Sendable {
     }
   }
 
-  /// Zavolá se jednou, když spojení skončí.
+  /// Called once when the connection ends.
   public func onClosed(_ handler: @escaping (Error?) -> Void) {
     lock.lock()
     if closed { lock.unlock(); handler(nil); return }
@@ -207,7 +209,7 @@ public final class PhoneSession: @unchecked Sendable {
 
   func send(_ frame: Frame) async throws { try await link.send(frame) }
 
-  /// Čeká na odpověď; chybová zpráva od Macu se vyhodí.
+  /// Waits for an answer; an error message from the Mac is thrown.
   func expect<T>(timeout: TimeInterval = LinkTiming.requestTimeout, _ pick: @escaping (LinkMessage) -> T?) async throws
     -> (T, Frame)
   {
@@ -249,7 +251,7 @@ public final class PhoneSession: @unchecked Sendable {
     try await send(Frame(.finishSeries(seriesID: seriesID)))
   }
 
-  /// Pošle dávku; naváže tam, kde Mac skončil. `read` vrací kousek souboru od daného offsetu.
+  /// Sends a batch; continues where the Mac stopped. `read` returns a chunk of a file from the given offset.
   public func send(
     batch: BatchHeader, read: @escaping (ItemHeader, Int64, Int) async throws -> Data,
     progress: ((Int64, Int64) -> Void)? = nil
@@ -261,12 +263,12 @@ public final class PhoneSession: @unchecked Sendable {
       if case .batchResult(let r) = m, r.batchID == batch.batchID { return .result(r) }
       return nil
     }.0
-    // Mac může dávku odmítnout hned, nebo vrátit výsledek už doručené dávky.
+    // The Mac can reject the batch right away, or return the result of an already delivered batch.
     guard case .resume(let resume) = reply else {
       if case .result(let r) = reply { return r }
       throw PhoneLinkError.unexpected("no resume")
     }
-    // Offset od Macu se ořízne do platného rozsahu.
+    // The offset from the Mac is clamped to the valid range.
     func resumeOffset(_ item: ItemHeader) -> Int64 { max(0, min(resume.received[item.id] ?? 0, item.byteCount)) }
     let total = batch.items.reduce(Int64(0)) { $0 + $1.byteCount }
     var sent = batch.items.reduce(Int64(0)) { $0 + resumeOffset($1) }
@@ -291,7 +293,7 @@ public final class PhoneSession: @unchecked Sendable {
   public func close() { link.cancel() }
 }
 
-/// iPhone strana: párování a připojení ke spárovanému Macu.
+/// iPhone side: pairing and connecting to a paired Mac.
 private enum PairStep: Sendable {
   case phone(Bool)
   case mac(PairAccepted)
@@ -306,9 +308,10 @@ public struct PhoneLink: Sendable {
     self.deviceName = deviceName
   }
 
-  /// Spáruje se s Macem. `confirm` ukáže ověřovací kód (stejný jako na Macu) a vrátí, jestli ho uživatel na iPhonu potvrdil.
-  /// Mac se vrátí, až potvrdí obě strany a Mac klíč uloží; jinak `rejected(.pairingDeclined)`.
-  /// `confirm` musí reagovat na zrušení úlohy (selhání na straně Macu ji zruší).
+  /// Pairs with a Mac. `confirm` shows the verification code (the same as on the Mac) and returns whether the user
+  /// confirmed it on the iPhone.
+  /// Returns the Mac once both sides confirmed and the Mac saved the key; otherwise `rejected(.pairingDeclined)`.
+  /// `confirm` must react to task cancellation (a failure on the Mac side cancels it).
   public func pair(invite: PairingInvite, endpoint: NWEndpoint, confirm: @escaping @Sendable (String) async -> Bool)
     async throws -> PairedMac
   {
@@ -335,7 +338,7 @@ public struct PhoneLink: Sendable {
       privateKey: ephemeral, peerKey: macKey, secret: invite.secret, phoneKey: phoneKey, macKey: macKey)
     let code = LinkCrypto.verificationCode(
       secret: invite.secret, phoneNonce: nonce, macNonce: macNonce, phoneKey: phoneKey, macKey: macKey)
-    // Potvrzení na Macu a na iPhonu běží souběžně; chyba nebo odmítnutí jedné strany zruší druhou.
+    // Confirmation on the Mac and on the iPhone run concurrently; an error or decline on one side cancels the other.
     let accepted = try await withThrowingTaskGroup(of: PairStep.self) { group -> PairAccepted in
       group.addTask { .phone(await confirm(code)) }
       group.addTask {
@@ -353,7 +356,7 @@ public struct PhoneLink: Sendable {
             phoneConfirmed = true
           case .mac(let answer):
             macAccepted = answer
-            // Mac už čeká jen na iPhone; zavřené spojení nebo chyba od Macu ukončí výzvu s kódem.
+            // The Mac only waits for the iPhone now; a closed connection or an error from the Mac ends the code prompt.
             if !phoneConfirmed {
               group.addTask {
                 _ = try await session.expect(timeout: LinkTiming.pairConfirmGuard) { _ -> Bool? in nil }
@@ -375,18 +378,19 @@ public struct PhoneLink: Sendable {
     }
     guard accepted.macID == invite.macID else { throw PhoneLinkError.unexpected("mac mismatch") }
     try await session.send(Frame(.pairConfirmed))
-    // Klíč platí, až ho Mac uloží; bez potvrzení by každá strana měla jiný.
+    // The key is valid once the Mac saves it; without confirmation each side would have a different one.
     let paired = PairedMac(macID: accepted.macID, macName: accepted.macName, deviceKey: deviceKey)
     do {
       _ = try await session.expect {
         if case .pairFinished = $0 { return true }; return nil
       }
     } catch {
-      // Odmítnutí od Macu nebo zrušení platí; ztracené potvrzení ověří přihlášení novým klíčem.
+      // A rejection from the Mac or a cancellation stands; a lost confirmation is verified by signing in with the new
+      // key.
       if [.terminal, .cancelled].contains(error.linkDisposition) { throw error }
       session.close()
       do { try await connect(to: paired, endpoint: endpoint).close() } catch {
-        // Ověřené odmítnutí novým klíčem platí s přesným důvodem; ostatní znamená nepotvrzené párování.
+        // A verified rejection with the new key stands with the exact reason; anything else means unconfirmed pairing.
         if [.terminal, .cancelled].contains(error.linkDisposition) { throw error }
         throw PhoneLinkError.closed
       }
@@ -394,9 +398,10 @@ public struct PhoneLink: Sendable {
     return paired
   }
 
-  /// Zkusí všechny nalezené služby se stejným `macID`; podvržená služba tak nezablokuje skutečný Mac.
-  /// Odmítnutí od Macu, který prošel TLS s klíčem tohoto iPhonu, platí hned (`linkDisposition`); samá selhání TLS
-  /// dají `unverified`, jinak poslední chyba služby, která TLS neodmítla.
+  /// Tries all services found with the same `macID`; a fake service thus cannot block the real Mac.
+  /// A rejection from a Mac that passed TLS with this iPhone's key applies right away (`linkDisposition`); only TLS
+  /// failures
+  /// give `unverified`, otherwise the last error of a service that did not reject TLS.
   public func connect(to mac: PairedMac, candidates: [NWEndpoint]) async throws -> PhoneSession {
     var last: Error?
     var sawTLS = false
