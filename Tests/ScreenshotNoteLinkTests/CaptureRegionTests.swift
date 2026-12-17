@@ -37,15 +37,19 @@ final class CaptureRegionTests: XCTestCase {
 
   func testMalformedRegionMeansWholeDisplay() {
     let bounds = CGRect(x: 0, y: 0, width: 100, height: 100)
-    for region in [CaptureRegion(x: -0.1, y: 0, width: 0.5, height: 0.5), CaptureRegion(x: 0.8, y: 0, width: 0.5, height: 0.5),
-                   CaptureRegion(x: 0, y: 0, width: 0.001, height: 0.5), CaptureRegion(x: .nan, y: 0, width: 0.5, height: 0.5)] {
+    for region in [
+      CaptureRegion(x: -0.1, y: 0, width: 0.5, height: 0.5), CaptureRegion(x: 0.8, y: 0, width: 0.5, height: 0.5),
+      CaptureRegion(x: 0, y: 0, width: 0.001, height: 0.5), CaptureRegion(x: .nan, y: 0, width: 0.5, height: 0.5),
+    ] {
       XCTAssertFalse(region.isWellFormed, "\(region)")
       XCTAssertNil(region.rect(in: bounds), "\(region)")
     }
   }
 
   func testRequestWithoutRegionDecodesAndOldFieldsStay() throws {
-    let request = CaptureRequest(seriesID: UUID(), displayID: 7, target: .existing(id: "s"), region: CaptureRegion(x: 0.1, y: 0.2, width: 0.3, height: 0.4))
+    let request = CaptureRequest(
+      seriesID: UUID(), displayID: 7, target: .existing(id: "s"),
+      region: CaptureRegion(x: 0.1, y: 0.2, width: 0.3, height: 0.4))
     let decoded = try JSONDecoder().decode(CaptureRequest.self, from: JSONEncoder().encode(request))
     XCTAssertEqual(decoded, request)
     // Zpráva od starší appky pole nemá.

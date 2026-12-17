@@ -22,7 +22,9 @@ extension BatchResult {
   /// chrání před staršími nebo jinými verzemi Macu, u kterých notices a počty nesedí.
   var noticeMessages: [String] {
     var shown: [DeliveryNotice] = []
-    for notice in notices where !shown.contains(notice) && (notice != .duplicatesSkipped || skippedDuplicates > 0) { shown.append(notice) }
+    for notice in notices where !shown.contains(notice) && (notice != .duplicatesSkipped || skippedDuplicates > 0) {
+      shown.append(notice)
+    }
     if skippedDuplicates > 0, !shown.contains(.duplicatesSkipped) { shown.append(.duplicatesSkipped) }
     return shown.map { $0.message(skipped: skippedDuplicates) }
   }
@@ -48,7 +50,9 @@ extension CaptureFailure {
     switch self {
     case .tooSoon: return String(localized: "Mac je zaneprázdněný nebo snímky šly moc rychle po sobě. Zkus to znovu.")
     case .macLocked: return String(localized: "Mac je zamčený nebo spí. Odemkni ho a zkus to znovu.")
-    case .noScreenPermission: return String(localized: "Mac nemá oprávnění k nahrávání obrazovky. Povol ho v Nastavení systému › Soukromí a zabezpečení.")
+    case .noScreenPermission:
+      return String(
+        localized: "Mac nemá oprávnění k nahrávání obrazovky. Povol ho v Nastavení systému › Soukromí a zabezpečení.")
     case .displayGone: return String(localized: "Displej se odpojil nebo změnil. Seznam displejů je obnovený.")
     case .declinedOnMac: return String(localized: "Snímek byl na Macu odmítnut.")
     case .targetUnavailable: return String(localized: "Relace na Macu není dostupná. Vyber jinou.")
@@ -63,7 +67,8 @@ extension LinkErrorCode {
     switch self {
     case .inviteExpired: return String(localized: "Kód vypršel. Na Macu zobraz nový.")
     case .inviteUsed: return String(localized: "Kód už byl použitý. Na Macu zobraz nový.")
-    case .pairingDeclined: return String(localized: "Párování odmítnuto. Pokud kód nesouhlasil, na Macu zobraz nový a zkus to znovu.")
+    case .pairingDeclined:
+      return String(localized: "Párování odmítnuto. Pokud kód nesouhlasil, na Macu zobraz nový a zkus to znovu.")
     case .versionMismatch, .notPaired, .badProof, .malformed: return String(localized: "Párování se nepovedlo.")
     }
   }

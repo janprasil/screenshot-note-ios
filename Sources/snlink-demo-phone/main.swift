@@ -14,7 +14,8 @@ guard args.count >= 2, let portValue = UInt16(args[1]), let port = NWEndpoint.Po
   exit(2)
 }
 let endpoint = NWEndpoint.hostPort(host: "127.0.0.1", port: port)
-let storeURL = URL(fileURLWithPath: ProcessInfo.processInfo.environment["SNLINK_DIR"] ?? NSHomeDirectory()).appendingPathComponent(".snlink-demo-phone.json")
+let storeURL = URL(fileURLWithPath: ProcessInfo.processInfo.environment["SNLINK_DIR"] ?? NSHomeDirectory())
+  .appendingPathComponent(".snlink-demo-phone.json")
 
 struct Store: Codable { var deviceID = UUID(); var mac: PairedMac? }
 var store = (try? JSONDecoder().decode(Store.self, from: Data(contentsOf: storeURL))) ?? Store()
@@ -24,7 +25,9 @@ func run() async throws {
   let phone = PhoneLink(deviceID: store.deviceID, deviceName: "Testovací iPhone")
   if args.count >= 3 {
     guard let invite = URL(string: args[2]).flatMap(PairingInvite.init(url:)) else { print("špatná pozvánka"); exit(2) }
-    store.mac = try await phone.pair(invite: invite, endpoint: endpoint) { code in print("kód na iPhonu: \(code) (ukázka ho potvrdí sama)"); return true }
+    store.mac = try await phone.pair(invite: invite, endpoint: endpoint) { code in
+      print("kód na iPhonu: \(code) (ukázka ho potvrdí sama)"); return true
+    }
     save()
     print("spárováno s \(store.mac!.macName)")
   }
@@ -51,39 +54,54 @@ func run() async throws {
   // Dva rychlé snímky za sebou: druhý musí Mac odmítnout.
   let series = UUID()
   if let display = displays.first {
-    let a = try await session.capture(CaptureRequest(seriesID: series, displayID: display.id, target: .existing(id: target.id)))
-    let b = try await session.capture(CaptureRequest(seriesID: series, displayID: display.id, target: .existing(id: target.id)))
-    print("snímek 1: \(a.failure.map(\.rawValue) ?? "ok #\(a.indexInSeries)"), snímek 2 hned po něm: \(b.failure.map(\.rawValue) ?? "ok")")
+    let a = try await session.capture(
+      CaptureRequest(seriesID: series, displayID: display.id, target: .existing(id: target.id)))
+    let b = try await session.capture(
+      CaptureRequest(seriesID: series, displayID: display.id, target: .existing(id: target.id)))
+    print(
+      "snímek 1: \(a.failure.map(\.rawValue) ?? "ok #\(a.indexInSeries)"), snímek 2 hned po něm: \(b.failure.map(\.rawValue) ?? "ok")"
+    )
   }
 
   // Dávka do nové relace, pak stejná dávka znovu: druhá musí být samé duplicity.
   let files = [Data((0..<600_000).map { UInt8($0 % 253) }), Data("druhý".utf8)]
   let items = files.enumerated().map { i, d in
-    ItemHeader(id: "demo/\(i)", kind: i == 0 ? .screenRecording : .screenshot, createdAt: Date().addingTimeInterval(Double(i)), byteCount: Int64(d.count), sha256: LinkCrypto.sha256(d), fileExtension: i == 0 ? "mov" : "png")
+    ItemHeader(
+      id: "demo/\(i)", kind: i == 0 ? .screenRecording : .screenshot, createdAt: Date().addingTimeInterval(Double(i)),
+      byteCount: Int64(d.count), sha256: LinkCrypto.sha256(d), fileExtension: i == 0 ? "mov" : "png")
   }
-  let newSession = SessionRef.new(id: UUID().uuidString, title: "Z iPhonu \(Date().formatted(date: .omitted, time: .shortened))", folderID: library.folders.first?.id, subfolderID: nil)
+  let newSession = SessionRef.new(
+    id: UUID().uuidString, title: "Z iPhonu \(Date().formatted(date: .omitted, time: .shortened))",
+    folderID: library.folders.first?.id, subfolderID: nil)
   let read: (ItemHeader, Int64, Int) async throws -> Data = { item, offset, size in
     let d = files[Int(item.id.split(separator: "/")[1])!]
     return d.subdata(in: Int(offset)..<min(Int(offset) + size, d.count))
   }
   let r1 = try await session.send(batch: BatchHeader(batchID: UUID(), target: newSession, items: items), read: read)
-  print("dávka 1: doručeno \(r1.delivered), duplicit \(r1.skippedDuplicates), upozornění \(r1.notices.map(\.rawValue)), chyba \(r1.failure?.rawValue ?? "-")")
-  let r2 = try await session.send(batch: BatchHeader(batchID: UUID(), target: newSession, items: items, missingItemIDs: ["smazany/0"]), read: read)
+  print(
+    "dávka 1: doručeno \(r1.delivered), duplicit \(r1.skippedDuplicates), upozornění \(r1.notices.map(\.rawValue)), chyba \(r1.failure?.rawValue ?? "-")"
+  )
+  let r2 = try await session.send(
+    batch: BatchHeader(batchID: UUID(), target: newSession, items: items, missingItemIDs: ["smazany/0"]), read: read)
   print("dávka 2: doručeno \(r2.delivered), duplicit \(r2.skippedDuplicates), upozornění \(r2.notices.map(\.rawValue))")
-  let r3 = try await session.send(batch: BatchHeader(batchID: UUID(), target: .existing(id: UUID().uuidString), items: items), read: read)
+  let r3 = try await session.send(
+    batch: BatchHeader(batchID: UUID(), target: .existing(id: UUID().uuidString), items: items), read: read)
   print("dávka 3 do neznámé relace: chyba \(r3.failure?.rawValue ?? "-")")
 
   // Stejná dávka podruhé dostane uložený výsledek, nic nového se nezapíše.
   let again = BatchHeader(batchID: UUID(), target: .existing(id: target.id), items: [items[1]])
   let r4 = try await session.send(batch: again, read: read)
   let r5 = try await session.send(batch: again, read: read)
-  print("opakovaná dávka: první \(r4.delivered)/\(r4.skippedDuplicates), znovu \(r5.delivered)/\(r5.skippedDuplicates), stejný výsledek \(r4 == r5)")
+  print(
+    "opakovaná dávka: první \(r4.delivered)/\(r4.skippedDuplicates), znovu \(r5.delivered)/\(r5.skippedDuplicates), stejný výsledek \(r4 == r5)"
+  )
 
   // Hlavička s cestou v příponě Mac odmítne a spojení zavře.
   var bad = items[1]
   bad.fileExtension = "../../x"
   do {
-    let r = try await session.send(batch: BatchHeader(batchID: UUID(), target: .existing(id: target.id), items: [bad]), read: read)
+    let r = try await session.send(
+      batch: BatchHeader(batchID: UUID(), target: .existing(id: target.id), items: [bad]), read: read)
     print("špatná přípona: PŘIJATO \(r)")
   } catch {
     print("špatná přípona: odmítnuto (\(error))")

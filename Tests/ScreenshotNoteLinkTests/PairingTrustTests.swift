@@ -7,7 +7,9 @@ import XCTest
 final class PairingTrustTests: XCTestCase {
   let macID = UUID()
 
-  func mac(_ key: UInt8, id: UUID? = nil) -> PairedMac { PairedMac(macID: id ?? macID, macName: "Mac", deviceKey: Data(repeating: key, count: 32)) }
+  func mac(_ key: UInt8, id: UUID? = nil) -> PairedMac {
+    PairedMac(macID: id ?? macID, macName: "Mac", deviceKey: Data(repeating: key, count: 32))
+  }
 
   func testInviteIsUniversalLinkWithSecretInFragment() throws {
     let invite = PairingInvite(macID: macID, macName: "Jan Mac", expiresAt: Date(timeIntervalSince1970: 2_000_000_000))
@@ -31,7 +33,8 @@ final class PairingTrustTests: XCTestCase {
   func testSameMacIDIsNotReplacedWithoutConsent() {
     let real = mac(1)
     let attacker = mac(2)
-    XCTAssertEqual(PairingTrust.outcome(for: attacker, paired: [real], active: real.macID), .replace(real, activate: true))
+    XCTAssertEqual(
+      PairingTrust.outcome(for: attacker, paired: [real], active: real.macID), .replace(real, activate: true))
     let kept = PairingTrust.apply(attacker, to: [real], active: real.macID, allowReplace: false)
     XCTAssertEqual(kept.paired, [real])
     XCTAssertFalse(kept.saved)
@@ -61,8 +64,10 @@ final class PairingTrustTests: XCTestCase {
   }
 
   func testCandidatesKeepEveryServiceWithTheSameMacID() {
-    let a = DiscoveredMac(name: " Fake", macID: macID, endpoint: .hostPort(host: "10.0.0.2", port: 1), version: linkProtocolVersion)
-    let b = DiscoveredMac(name: "Real", macID: macID, endpoint: .hostPort(host: "10.0.0.3", port: 1), version: linkProtocolVersion)
+    let a = DiscoveredMac(
+      name: " Fake", macID: macID, endpoint: .hostPort(host: "10.0.0.2", port: 1), version: linkProtocolVersion)
+    let b = DiscoveredMac(
+      name: "Real", macID: macID, endpoint: .hostPort(host: "10.0.0.3", port: 1), version: linkProtocolVersion)
     let other = DiscoveredMac(name: "Other", macID: UUID(), endpoint: .hostPort(host: "10.0.0.4", port: 1))
     XCTAssertEqual(PairingTrust.candidates(for: macID, in: [a, other, b]).map(\.name), [" Fake", "Real"])
   }
@@ -70,8 +75,10 @@ final class PairingTrustTests: XCTestCase {
   /// Verze z Bonjour TXT není ověřená: služba s jinou ohlášenou verzí zůstane kandidátem, jen až za ostatními.
   /// Podvrh tak nemůže sám vyvolat výzvu k aktualizaci; o verzi rozhodne odpověď Macu po TLS.
   func testAdvertisedVersionOnlyOrdersCandidates() {
-    let spoof = DiscoveredMac(name: "Spoof", macID: macID, endpoint: .hostPort(host: "10.0.0.2", port: 1), version: linkProtocolVersion + 1)
-    let real = DiscoveredMac(name: "Real", macID: macID, endpoint: .hostPort(host: "10.0.0.3", port: 1), version: linkProtocolVersion)
+    let spoof = DiscoveredMac(
+      name: "Spoof", macID: macID, endpoint: .hostPort(host: "10.0.0.2", port: 1), version: linkProtocolVersion + 1)
+    let real = DiscoveredMac(
+      name: "Real", macID: macID, endpoint: .hostPort(host: "10.0.0.3", port: 1), version: linkProtocolVersion)
     XCTAssertNotNil(spoof.outdated)
     XCTAssertEqual(PairingTrust.candidates(for: macID, in: [spoof, real]).map(\.name), ["Real", "Spoof"])
     XCTAssertEqual(PairingTrust.candidates(for: macID, in: [spoof]).map(\.name), ["Spoof"])
@@ -82,22 +89,29 @@ final class PairingTrustTests: XCTestCase {
     let phoneID = UUID()
     let paired = PairedMac(macID: macID, macName: "Mac", deviceKey: LinkCrypto.randomBytes(32))
     let identity = LinkCrypto.deviceIdentity(phoneID)
-    let fake = try LinkListener(macID: macID, macName: "Fake", keys: [identity: SymmetricKey(size: .bits256)], advertise: false)
-    let real = try LinkListener(macID: macID, macName: "Real", keys: [identity: LinkCrypto.devicePSK(paired.deviceKey)], advertise: false)
+    let fake = try LinkListener(
+      macID: macID, macName: "Fake", keys: [identity: SymmetricKey(size: .bits256)], advertise: false)
+    let real = try LinkListener(
+      macID: macID, macName: "Real", keys: [identity: LinkCrypto.devicePSK(paired.deviceKey)], advertise: false)
     let macID = self.macID
     real.onConnection = { c in
       let nonce = LinkCrypto.randomBytes(16)
       c.onFrame = { frame in
         guard case .hello(let hello) = frame.message else { return }
         if let proof = hello.proof {
-          if LinkCrypto.verify(proof: proof, deviceKey: paired.deviceKey, nonce: nonce, deviceID: phoneID) { c.send(Frame(.ready(macID: macID, macName: "Real"))) }
-        } else { c.send(Frame(.challenge(nonce: nonce))) }
+          if LinkCrypto.verify(proof: proof, deviceKey: paired.deviceKey, nonce: nonce, deviceID: phoneID) {
+            c.send(Frame(.ready(macID: macID, macName: "Real")))
+          }
+        } else {
+          c.send(Frame(.challenge(nonce: nonce)))
+        }
       }
     }
     for l in [fake, real] { try await start(l) }
     defer { fake.cancel(); real.cancel() }
     let phone = PhoneLink(deviceID: phoneID, deviceName: "iPhone")
-    let session = try await phone.connect(to: paired, candidates: [fake, real].map { .hostPort(host: "127.0.0.1", port: $0.port!) })
+    let session = try await phone.connect(
+      to: paired, candidates: [fake, real].map { .hostPort(host: "127.0.0.1", port: $0.port!) })
     XCTAssertEqual(session.macName, "Real")
     session.close()
     // Jen podvržené služby: neověřeno, ne „Mac iPhone odebral“.
@@ -110,7 +124,8 @@ final class PairingTrustTests: XCTestCase {
 
   /// Nečinná spojení bez TLS z jedné adresy obsadí nejvýš dvě místa a po časovém limitu zmizí.
   func testIdleConnectionsAreLimitedPerHostAndTimedOut() async throws {
-    let listener = try LinkListener(macID: macID, macName: "Mac", keys: ["dev.x": SymmetricKey(size: .bits256)], advertise: false)
+    let listener = try LinkListener(
+      macID: macID, macName: "Mac", keys: ["dev.x": SymmetricKey(size: .bits256)], advertise: false)
     listener.limits = HandshakeLimits(maxPending: 6, perHost: 2, timeout: 1)
     try await start(listener)
     defer { listener.cancel() }

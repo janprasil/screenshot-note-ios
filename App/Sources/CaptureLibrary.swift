@@ -41,7 +41,9 @@ enum CaptureLibrary {
 
   static func assets(withIDs ids: [String]) -> [String: PHAsset] {
     var out: [String: PHAsset] = [:]
-    PHAsset.fetchAssets(withLocalIdentifiers: ids, options: nil).enumerateObjects { a, _, _ in out[a.localIdentifier] = a }
+    PHAsset.fetchAssets(withLocalIdentifiers: ids, options: nil).enumerateObjects { a, _, _ in
+      out[a.localIdentifier] = a
+    }
     return out
   }
 
@@ -50,7 +52,8 @@ enum CaptureLibrary {
       let o = PHImageRequestOptions()
       o.deliveryMode = .highQualityFormat
       o.isNetworkAccessAllowed = true
-      PHImageManager.default().requestImage(for: asset, targetSize: size, contentMode: .aspectFill, options: o) { image, _ in
+      PHImageManager.default().requestImage(for: asset, targetSize: size, contentMode: .aspectFill, options: o) {
+        image, _ in
         c.resume(returning: image)
       }
     }
@@ -92,7 +95,9 @@ enum CaptureLibrary {
       hasher.update(data: chunk)
       size += Int64(chunk.count)
     }
-    let header = ItemHeader(id: asset.localIdentifier, kind: kind, createdAt: asset.creationDate ?? Date(), byteCount: size, sha256: Data(hasher.finalize()), fileExtension: url.pathExtension.lowercased())
+    let header = ItemHeader(
+      id: asset.localIdentifier, kind: kind, createdAt: asset.creationDate ?? Date(), byteCount: size,
+      sha256: Data(hasher.finalize()), fileExtension: url.pathExtension.lowercased())
     return (url, header)
   }
 }

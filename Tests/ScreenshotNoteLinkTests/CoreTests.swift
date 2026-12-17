@@ -6,7 +6,9 @@ final class FramingTests: XCTestCase {
   func testRoundTripAcrossArbitrarySplits() throws {
     let frames = [
       Frame(.listDisplays),
-      Frame(.chunk(ChunkHeader(batchID: UUID(), itemID: "A/L0/001", offset: 4096)), body: Data((0..<5000).map { UInt8($0 % 251) })),
+      Frame(
+        .chunk(ChunkHeader(batchID: UUID(), itemID: "A/L0/001", offset: 4096)),
+        body: Data((0..<5000).map { UInt8($0 % 251) })),
       Frame(.batchEnd(batchID: UUID())),
       Frame(.pairConfirmed),
       Frame(.pairFinished),
@@ -26,7 +28,9 @@ final class FramingTests: XCTestCase {
   }
 
   func testBodyOnlyOnChunks() throws {
-    XCTAssertThrowsError(try FrameCodec.encode(Frame(.listDisplays, body: Data([1])))) { XCTAssertEqual($0 as? FramingError, .unexpectedBody) }
+    XCTAssertThrowsError(try FrameCodec.encode(Frame(.listDisplays, body: Data([1])))) {
+      XCTAssertEqual($0 as? FramingError, .unexpectedBody)
+    }
     let header = try JSONEncoder().encode(LinkMessage.listDisplays)
     var wire = Data([0, 0, 0, UInt8(header.count), 0, 0, 0, 1])
     wire.append(header)
@@ -52,7 +56,8 @@ final class FramingTests: XCTestCase {
 
 final class PairingTests: XCTestCase {
   func testInviteURLRoundTrip() {
-    let invite = PairingInvite(macID: UUID(), macName: "MacBook Pro & spol.", expiresAt: Date(timeIntervalSince1970: 1_800_000_000))
+    let invite = PairingInvite(
+      macID: UUID(), macName: "MacBook Pro & spol.", expiresAt: Date(timeIntervalSince1970: 1_800_000_000))
     let parsed = PairingInvite(url: invite.url)
     XCTAssertEqual(parsed, invite)
   }
@@ -60,7 +65,8 @@ final class PairingTests: XCTestCase {
   func testInviteRejectsForeignOrBrokenURL() {
     XCTAssertNil(PairingInvite(url: URL(string: "https://example.com/pair?v=1")!))
     for url in [PairingInvite(macID: UUID(), macName: "M").url, PairingInvite(macID: UUID(), macName: "M").legacyURL] {
-      let broken = url.absoluteString.replacingOccurrences(of: #"s=[A-Za-z0-9_-]+"#, with: "s=abc", options: .regularExpression)
+      let broken = url.absoluteString.replacingOccurrences(
+        of: #"s=[A-Za-z0-9_-]+"#, with: "s=abc", options: .regularExpression)
       XCTAssertNil(PairingInvite(url: URL(string: broken)!))
     }
   }
@@ -78,9 +84,14 @@ final class PairingTests: XCTestCase {
     let other = LinkCrypto.randomBytes(16)
     let pk = LinkCrypto.randomBytes(32), mk = LinkCrypto.randomBytes(32)
     let a = LinkCrypto.verificationCode(secret: secret, phoneNonce: phone, macNonce: mac, phoneKey: pk, macKey: mk)
-    XCTAssertEqual(a, LinkCrypto.verificationCode(secret: secret, phoneNonce: phone, macNonce: mac, phoneKey: pk, macKey: mk))
-    XCTAssertNotEqual(a, LinkCrypto.verificationCode(secret: secret, phoneNonce: other, macNonce: mac, phoneKey: pk, macKey: mk))
-    XCTAssertNotEqual(a, LinkCrypto.verificationCode(secret: secret, phoneNonce: phone, macNonce: mac, phoneKey: LinkCrypto.randomBytes(32), macKey: mk))
+    XCTAssertEqual(
+      a, LinkCrypto.verificationCode(secret: secret, phoneNonce: phone, macNonce: mac, phoneKey: pk, macKey: mk))
+    XCTAssertNotEqual(
+      a, LinkCrypto.verificationCode(secret: secret, phoneNonce: other, macNonce: mac, phoneKey: pk, macKey: mk))
+    XCTAssertNotEqual(
+      a,
+      LinkCrypto.verificationCode(
+        secret: secret, phoneNonce: phone, macNonce: mac, phoneKey: LinkCrypto.randomBytes(32), macKey: mk))
     XCTAssertEqual(a.count, 7)
   }
 
@@ -92,11 +103,16 @@ final class PairingTests: XCTestCase {
     let onMac = try LinkCrypto.deviceKey(privateKey: mac, peerKey: pk, secret: secret, phoneKey: pk, macKey: mk)
     XCTAssertEqual(onPhone, onMac)
     XCTAssertEqual(onPhone.count, 32)
-    XCTAssertNotEqual(onPhone, try LinkCrypto.deviceKey(privateKey: phone, peerKey: mk, secret: LinkCrypto.randomBytes(32), phoneKey: pk, macKey: mk))
+    XCTAssertNotEqual(
+      onPhone,
+      try LinkCrypto.deviceKey(
+        privateKey: phone, peerKey: mk, secret: LinkCrypto.randomBytes(32), phoneKey: pk, macKey: mk))
   }
 
   func testBatchHeaderValidation() {
-    let ok = ItemHeader(id: "A/L0/001", kind: .screenshot, createdAt: Date(), byteCount: 10, sha256: Data(count: 32), fileExtension: "PNG")
+    let ok = ItemHeader(
+      id: "A/L0/001", kind: .screenshot, createdAt: Date(), byteCount: 10, sha256: Data(count: 32), fileExtension: "PNG"
+    )
     XCTAssertTrue(BatchHeader(batchID: UUID(), target: .existing(id: UUID().uuidString), items: [ok]).isValid)
     var ext = ok, size = ok, hash = ok, id = ok
     ext.fileExtension = "../x"
@@ -108,7 +124,9 @@ final class PairingTests: XCTestCase {
     }
     XCTAssertFalse(BatchHeader(batchID: UUID(), target: .existing(id: UUID().uuidString), items: [ok, ok]).isValid)
     // Nová relace musí mít UUID, ne cestu.
-    XCTAssertFalse(BatchHeader(batchID: UUID(), target: .new(id: "../x", title: "T", folderID: nil, subfolderID: nil), items: [ok]).isValid)
+    XCTAssertFalse(
+      BatchHeader(batchID: UUID(), target: .new(id: "../x", title: "T", folderID: nil, subfolderID: nil), items: [ok])
+        .isValid)
     XCTAssertTrue(BatchHeader(batchID: UUID(), target: .existing(id: "default"), items: [ok]).isValid)
   }
 
@@ -128,7 +146,9 @@ final class DeliveryTests: XCTestCase {
   let sub = UUID().uuidString
   let fixed = UUID().uuidString
 
-  func library(_ sessions: [DeliveryLibrary.Session], folders: Set<LibraryID>? = nil, subs: [LibraryID: LibraryID]? = nil) -> DeliveryLibrary {
+  func library(
+    _ sessions: [DeliveryLibrary.Session], folders: Set<LibraryID>? = nil, subs: [LibraryID: LibraryID]? = nil
+  ) -> DeliveryLibrary {
     DeliveryLibrary(sessions: sessions, liveFolders: folders ?? [folder], liveSubfolders: subs ?? [sub: folder])
   }
 
@@ -149,13 +169,19 @@ final class DeliveryTests: XCTestCase {
   func testTrashedSessionGetsNewSessionWithSameTitle() {
     let id = UUID().uuidString
     let lib = library([.init(id: id, title: "Košík", folderID: folder, subfolderID: sub, trashed: true)])
-    XCTAssertEqual(resolve(.existing(id: id), lib), .create(sessionID: fixed, title: "Košík", folderID: folder, subfolderID: sub, notices: [.sessionWasTrashed]))
+    XCTAssertEqual(
+      resolve(.existing(id: id), lib),
+      .create(sessionID: fixed, title: "Košík", folderID: folder, subfolderID: sub, notices: [.sessionWasTrashed]))
   }
 
   func testTrashedSessionInDeletedFolderGoesToRoot() {
     let id = UUID().uuidString
     let lib = library([.init(id: id, title: "Košík", folderID: folder, trashed: true)], folders: [])
-    XCTAssertEqual(resolve(.existing(id: id), lib), .create(sessionID: fixed, title: "Košík", folderID: nil, subfolderID: nil, notices: [.sessionWasTrashed, .folderMissing]))
+    XCTAssertEqual(
+      resolve(.existing(id: id), lib),
+      .create(
+        sessionID: fixed, title: "Košík", folderID: nil, subfolderID: nil,
+        notices: [.sessionWasTrashed, .folderMissing]))
   }
 
   func testSecondBatchToTrashedSessionReusesReplacement() {
@@ -168,7 +194,8 @@ final class DeliveryTests: XCTestCase {
 
   func testNewSessionInReadOnlyFolderIsRejected() {
     let lib = DeliveryLibrary(sessions: [], liveFolders: [folder], liveSubfolders: [:], readOnlyFolders: [folder])
-    XCTAssertEqual(resolve(.new(id: UUID().uuidString, title: "T", folderID: folder, subfolderID: nil), lib), .reject(.noAccess))
+    XCTAssertEqual(
+      resolve(.new(id: UUID().uuidString, title: "T", folderID: folder, subfolderID: nil), lib), .reject(.noAccess))
   }
 
   func testFolderInfoDecodesKind() throws {
@@ -178,42 +205,50 @@ final class DeliveryTests: XCTestCase {
 
   func testReadOnlySessionIsRejected() {
     let id = UUID().uuidString
-    XCTAssertEqual(resolve(.existing(id: id), library([.init(id: id, title: "T", writable: false)])), .reject(.noAccess))
+    XCTAssertEqual(
+      resolve(.existing(id: id), library([.init(id: id, title: "T", writable: false)])), .reject(.noAccess))
   }
 
   func testNewSessionIsCreatedWithPhoneID() {
     let id = UUID().uuidString
-    XCTAssertEqual(resolve(.new(id: id, title: "Test", folderID: folder, subfolderID: sub), library([])),
-                   .create(sessionID: id, title: "Test", folderID: folder, subfolderID: sub, notices: []))
+    XCTAssertEqual(
+      resolve(.new(id: id, title: "Test", folderID: folder, subfolderID: sub), library([])),
+      .create(sessionID: id, title: "Test", folderID: folder, subfolderID: sub, notices: []))
   }
 
   func testNewSessionWithSameTitleAsExistingIsNotMerged() {
     let id = UUID().uuidString
     let lib = library([.init(id: UUID().uuidString, title: "Test", folderID: folder)])
-    XCTAssertEqual(resolve(.new(id: id, title: "Test", folderID: folder, subfolderID: nil), lib),
-                   .create(sessionID: id, title: "Test", folderID: folder, subfolderID: nil, notices: []))
+    XCTAssertEqual(
+      resolve(.new(id: id, title: "Test", folderID: folder, subfolderID: nil), lib),
+      .create(sessionID: id, title: "Test", folderID: folder, subfolderID: nil, notices: []))
   }
 
   func testRetriedNewSessionAppends() {
     let id = UUID().uuidString
     let lib = library([.init(id: id, title: "Test", folderID: folder)])
-    XCTAssertEqual(resolve(.new(id: id, title: "Test", folderID: folder, subfolderID: nil), lib), .append(sessionID: id, notices: []))
+    XCTAssertEqual(
+      resolve(.new(id: id, title: "Test", folderID: folder, subfolderID: nil), lib), .append(sessionID: id, notices: [])
+    )
   }
 
   func testNewSessionInMissingSubfolderFallsBackToFolder() {
     let id = UUID().uuidString
-    XCTAssertEqual(resolve(.new(id: id, title: "T", folderID: folder, subfolderID: UUID().uuidString), library([])),
-                   .create(sessionID: id, title: "T", folderID: folder, subfolderID: nil, notices: [.subfolderMissing]))
+    XCTAssertEqual(
+      resolve(.new(id: id, title: "T", folderID: folder, subfolderID: UUID().uuidString), library([])),
+      .create(sessionID: id, title: "T", folderID: folder, subfolderID: nil, notices: [.subfolderMissing]))
   }
 
   func testNewSessionInMissingFolderGoesToRoot() {
     let id = UUID().uuidString
-    XCTAssertEqual(resolve(.new(id: id, title: "T", folderID: UUID().uuidString, subfolderID: nil), library([])),
-                   .create(sessionID: id, title: "T", folderID: nil, subfolderID: nil, notices: [.folderMissing]))
+    XCTAssertEqual(
+      resolve(.new(id: id, title: "T", folderID: UUID().uuidString, subfolderID: nil), library([])),
+      .create(sessionID: id, title: "T", folderID: nil, subfolderID: nil, notices: [.folderMissing]))
   }
 
   func testDeduplicator() {
-    let item = ItemHeader(id: "X/L0/001", kind: .screenshot, createdAt: Date(), byteCount: 3, sha256: Data([1]), fileExtension: "png")
+    let item = ItemHeader(
+      id: "X/L0/001", kind: .screenshot, createdAt: Date(), byteCount: 3, sha256: Data([1]), fileExtension: "png")
     var edited = item
     edited.sha256 = Data([2])
     var d = ItemDeduplicator()

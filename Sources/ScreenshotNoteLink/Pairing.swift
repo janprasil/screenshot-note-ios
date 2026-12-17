@@ -14,7 +14,10 @@ public struct PairingInvite: Equatable, Sendable, Identifiable {
   public var secret: Data
   public var expiresAt: Date
 
-  public init(inviteID: UUID = UUID(), macID: UUID, macName: String, secret: Data = LinkCrypto.randomBytes(32), expiresAt: Date = Date().addingTimeInterval(PairingInvite.lifetime)) {
+  public init(
+    inviteID: UUID = UUID(), macID: UUID, macName: String, secret: Data = LinkCrypto.randomBytes(32),
+    expiresAt: Date = Date().addingTimeInterval(PairingInvite.lifetime)
+  ) {
     self.inviteID = inviteID
     self.macID = macID
     self.macName = macName
@@ -92,11 +95,12 @@ public struct PairingInvite: Equatable, Sendable, Identifiable {
   public init?(url: URL) {
     guard let q = Self.parameters(of: url) else { return nil }
     guard q["v"] == String(linkProtocolVersion),
-          let id = q["id"].flatMap(UUID.init(uuidString:)),
-          let mac = q["mac"].flatMap(UUID.init(uuidString:)),
-          let name = q["n"], !name.isEmpty,
-          let secret = q["s"].flatMap(LinkCrypto.fromBase64url), secret.count == 32,
-          let exp = q["exp"].flatMap(TimeInterval.init) else { return nil }
+      let id = q["id"].flatMap(UUID.init(uuidString:)),
+      let mac = q["mac"].flatMap(UUID.init(uuidString:)),
+      let name = q["n"], !name.isEmpty,
+      let secret = q["s"].flatMap(LinkCrypto.fromBase64url), secret.count == 32,
+      let exp = q["exp"].flatMap(TimeInterval.init)
+    else { return nil }
     self.init(inviteID: id, macID: mac, macName: name, secret: secret, expiresAt: Date(timeIntervalSince1970: exp))
   }
 }
@@ -108,11 +112,14 @@ public enum LinkCrypto {
   }
 
   static func derive(_ secret: Data, salt: Data = Data(), info: String) -> SymmetricKey {
-    HKDF<SHA256>.deriveKey(inputKeyMaterial: SymmetricKey(data: secret), salt: salt, info: Data(info.utf8), outputByteCount: 32)
+    HKDF<SHA256>.deriveKey(
+      inputKeyMaterial: SymmetricKey(data: secret), salt: salt, info: Data(info.utf8), outputByteCount: 32)
   }
 
   /// Šestimístný ověřovací kód. Zahrnuje nonce i efemérní klíče obou stran, takže odhalí cizí zařízení i podvržené klíče.
-  public static func verificationCode(secret: Data, phoneNonce: Data, macNonce: Data, phoneKey: Data, macKey: Data) -> String {
+  public static func verificationCode(secret: Data, phoneNonce: Data, macNonce: Data, phoneKey: Data, macKey: Data)
+    -> String
+  {
     let key = derive(secret, salt: phoneNonce + macNonce + phoneKey + macKey, info: "sn-link-sas")
     let n = key.withUnsafeBytes { raw in raw.prefix(4).reduce(UInt32(0)) { $0 << 8 | UInt32($1) } } % 1_000_000
     let digits = String(format: "%06u", n)
@@ -120,10 +127,14 @@ public enum LinkCrypto {
   }
 
   /// Klíč zařízení z X25519 výměny při párování, svázaný s tajemstvím z QR kódu.
-  public static func deviceKey(privateKey: Curve25519.KeyAgreement.PrivateKey, peerKey: Data, secret: Data, phoneKey: Data, macKey: Data) throws -> Data {
+  public static func deviceKey(
+    privateKey: Curve25519.KeyAgreement.PrivateKey, peerKey: Data, secret: Data, phoneKey: Data, macKey: Data
+  ) throws -> Data {
     let peer = try Curve25519.KeyAgreement.PublicKey(rawRepresentation: peerKey)
     let shared = try privateKey.sharedSecretFromKeyAgreement(with: peer)
-    let key = shared.hkdfDerivedSymmetricKey(using: SHA256.self, salt: secret, sharedInfo: Data("sn-link-device-key".utf8) + phoneKey + macKey, outputByteCount: 32)
+    let key = shared.hkdfDerivedSymmetricKey(
+      using: SHA256.self, salt: secret, sharedInfo: Data("sn-link-device-key".utf8) + phoneKey + macKey,
+      outputByteCount: 32)
     return key.withUnsafeBytes { Data($0) }
   }
 
@@ -146,7 +157,8 @@ public enum LinkCrypto {
   public static func deviceIdentity(_ deviceID: UUID) -> String { "dev.\(deviceID.uuidString.lowercased())" }
 
   public static func base64url(_ data: Data) -> String {
-    data.base64EncodedString().replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "")
+    data.base64EncodedString().replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_")
+      .replacingOccurrences(of: "=", with: "")
   }
 
   public static func fromBase64url(_ s: String) -> Data? {

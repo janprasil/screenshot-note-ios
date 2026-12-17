@@ -239,7 +239,9 @@ public final class LinkListener: @unchecked Sendable {
   public var onConnection: ((LinkConnection) -> Void)?
   public var onState: ((NWListener.State) -> Void)?
 
-  public init(macID: UUID, macName: String, keys: [String: SymmetricKey], port: NWEndpoint.Port = .any, advertise: Bool = true) throws {
+  public init(
+    macID: UUID, macName: String, keys: [String: SymmetricKey], port: NWEndpoint.Port = .any, advertise: Bool = true
+  ) throws {
     listener = try NWListener(using: LinkTransport.serverParameters(keys: keys), on: port)
     if advertise {
       let txt = NWTXTRecord(["mac": macID.uuidString, "v": String(linkProtocolVersion)])
@@ -315,7 +317,8 @@ public struct DiscoveredMac: Equatable, Sendable, Identifiable {
 
 /// iPhone: hledá Macy v okolí.
 public final class LinkBrowser: @unchecked Sendable {
-  private let browser = NWBrowser(for: .bonjourWithTXTRecord(type: LinkTransport.serviceType, domain: nil), using: LinkTransport.browseParameters())
+  private let browser = NWBrowser(
+    for: .bonjourWithTXTRecord(type: LinkTransport.serviceType, domain: nil), using: LinkTransport.browseParameters())
   private let queue = DispatchQueue(label: "screenshotnote.link.browser")
 
   public var onChange: (([DiscoveredMac]) -> Void)?

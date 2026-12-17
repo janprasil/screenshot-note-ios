@@ -42,7 +42,9 @@ public enum PairingTrust {
   }
 
   /// Uloží Mac podle výsledku. Nahrazení bez `allowReplace` seznam nezmění.
-  public static func apply(_ mac: PairedMac, to paired: [PairedMac], active: UUID?, allowReplace: Bool) -> (paired: [PairedMac], active: UUID?, saved: Bool) {
+  public static func apply(_ mac: PairedMac, to paired: [PairedMac], active: UUID?, allowReplace: Bool) -> (
+    paired: [PairedMac], active: UUID?, saved: Bool
+  ) {
     switch outcome(for: mac, paired: paired, active: active) {
     case .add(let activate):
       return (paired + [mac], activate ? mac.macID : active, true)

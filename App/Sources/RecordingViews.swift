@@ -16,7 +16,9 @@ struct SessionPicker: View {
     List {
       if query.isEmpty {
         Section {
-          Button { pick(SessionRef.newSession(), String(localized: "Nová relace")) } label: {
+          Button {
+            pick(SessionRef.newSession(), String(localized: "Nová relace"))
+          } label: {
             HStack(spacing: 12) {
               Image(systemName: "plus.circle.fill").font(.title3).foregroundStyle(Color.snAccent)
               VStack(alignment: .leading, spacing: 4) {
@@ -32,12 +34,15 @@ struct SessionPicker: View {
       Section {
         if sessions.isEmpty && !query.isEmpty { Text("Nic nenalezeno.").foregroundStyle(Color.snMuted) }
         ForEach(sessions) { s in
-          Button { pick(.existing(id: s.id), s.title) } label: {
+          Button {
+            pick(.existing(id: s.id), s.title)
+          } label: {
             VStack(alignment: .leading, spacing: 4) {
               Text(s.title).font(.headline).foregroundStyle(isSelected(s.id) ? Color.snAccent : Color.snText)
               HStack(spacing: 6) {
                 badge(for: folderOf(s))
-                Text(path(s) + (s.isOpenOnMac ? " · " + String(localized: "otevřená na Macu") : "")).font(.footnote).foregroundStyle(Color.snMuted).lineLimit(1)
+                Text(path(s) + (s.isOpenOnMac ? " · " + String(localized: "otevřená na Macu") : "")).font(.footnote)
+                  .foregroundStyle(Color.snMuted).lineLimit(1)
               }
             }
           }
@@ -119,7 +124,13 @@ extension SessionRef {
 }
 
 extension FolderKind {
-  var symbol: String { switch self { case .local: "internaldrive"; case .cloud: "icloud"; case .team: "person.2" } }
+  var symbol: String {
+    switch self {
+    case .local: "internaldrive";
+    case .cloud: "icloud";
+    case .team: "person.2"
+    }
+  }
 }
 
 struct RecordSetupView: View {
@@ -136,7 +147,11 @@ struct RecordSetupView: View {
     .navigationDestination(isPresented: $chooseStart) {
       if let picked { StartPointView(target: picked.ref, title: picked.title) }
     }
-    .sheet(isPresented: $askPhotos) { PhotosAccessView { askPhotos = false; chooseStart = true } }
+    .sheet(isPresented: $askPhotos) {
+      PhotosAccessView {
+        askPhotos = false; chooseStart = true
+      }
+    }
   }
 }
 
@@ -161,8 +176,10 @@ struct StartPointView: View {
           .frame(width: 260, height: 260)
           .padding(.vertical, 4)
         VStack(spacing: 4) {
-          Text(minutesBack == 0 ? "Od teď" : "Od \(start(at: context.date).formatted(date: .omitted, time: .shortened))")
-            .font(.title2.bold())
+          Text(
+            minutesBack == 0 ? "Od teď" : "Od \(start(at: context.date).formatted(date: .omitted, time: .shortened))"
+          )
+          .font(.title2.bold())
           Text(foundText).font(.subheadline).foregroundStyle(Color.snMuted)
         }
         HStack(spacing: 8) {
@@ -254,13 +271,15 @@ struct RewindDial: View {
       }
       .frame(width: size, height: size)
       .contentShape(Circle())
-      .gesture(DragGesture(minimumDistance: 0).onChanged { value in
-        let m = RewindDialMath.minutes(dx: value.location.x - radius, dy: value.location.y - radius, current: minutes)
-        if m != minutes {
-          feedback.selectionChanged()
-          minutes = m
+      .gesture(
+        DragGesture(minimumDistance: 0).onChanged { value in
+          let m = RewindDialMath.minutes(dx: value.location.x - radius, dy: value.location.y - radius, current: minutes)
+          if m != minutes {
+            feedback.selectionChanged()
+            minutes = m
+          }
         }
-      })
+      )
       .accessibilityElement()
       .accessibilityLabel("Začátek nahrávání")
       .accessibilityValue(minutes == 0 ? Text("teď") : Text("před \(minutes) minutami"))
@@ -288,16 +307,23 @@ struct PhotosAccessView: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 16) {
-      Text(access == .limited ? "Vidíme jen vybrané fotky" : access == .denied ? "Bez Fotek nahrávání nejde" : "Přístup k Fotkám")
-        .font(.system(size: 28, weight: .bold))
-      Text(access == .undetermined
-           ? "Po ukončení nahrávání vybereme z Fotek screenshoty a záznamy obrazovky z té doby. Zvol „Povolit plný přístup“, s výběrem jen některých fotek nové screenshoty neuvidíme."
-           : "Nové screenshoty do výběru nepatří, takže je po nahrávání nenajdeme. Povol v Nastavení plný přístup.")
-        .foregroundStyle(Color.snMuted)
+      Text(
+        access == .limited
+          ? "Vidíme jen vybrané fotky" : access == .denied ? "Bez Fotek nahrávání nejde" : "Přístup k Fotkám"
+      )
+      .font(.system(size: 28, weight: .bold))
+      Text(
+        access == .undetermined
+          ? "Po ukončení nahrávání vybereme z Fotek screenshoty a záznamy obrazovky z té doby. Zvol „Povolit plný přístup“, s výběrem jen některých fotek nové screenshoty neuvidíme."
+          : "Nové screenshoty do výběru nepatří, takže je po nahrávání nenajdeme. Povol v Nastavení plný přístup."
+      )
+      .foregroundStyle(Color.snMuted)
       Spacer()
       Button(access == .undetermined ? "Pokračovat" : "Otevřít Nastavení") {
         if access == .undetermined {
-          Task { access = await CaptureLibrary.requestAccess(); if access == .full { onDone() } }
+          Task {
+            access = await CaptureLibrary.requestAccess(); if access == .full { onDone() }
+          }
         } else if let url = URL(string: UIApplication.openSettingsURLString) {
           UIApplication.shared.open(url)
         }
@@ -324,23 +350,28 @@ struct RecordingView: View {
           Label("Ukončeno v \(ended.formatted(date: .omitted, time: .shortened))", systemImage: "stop.circle.fill")
             .font(.subheadline.weight(.semibold)).foregroundStyle(Color.snHeroCTA)
         } else {
-          Label("Nahrávání běží", systemImage: "circle.fill").font(.subheadline.weight(.semibold)).foregroundStyle(Color.snRecord)
+          Label("Nahrávání běží", systemImage: "circle.fill").font(.subheadline.weight(.semibold)).foregroundStyle(
+            Color.snRecord)
         }
         Text(elapsed(at: context.date)).font(.system(size: 64, weight: .bold).monospacedDigit())
         VStack(alignment: .leading, spacing: 2) {
           Text("Do relace").font(.footnote).opacity(0.75)
           Text(model.recording?.targetTitle ?? "").font(.title2.bold())
         }
-        Text(model.recording?.endedAt != nil
-             ? "Nahrávání jsi ukončil na zamčené obrazovce. Zkontroluj, co poslat do Macu. Když budeš pokračovat, započítají se i snímky pořízené mezitím."
-             : "Teď můžeš appku zavřít a pořizovat screenshoty nebo záznamy obrazovky. Až skončíš, vrať se sem a nahrávání ukonči.")
-          .font(.subheadline).opacity(0.8)
-          .padding(16).background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 14))
+        Text(
+          model.recording?.endedAt != nil
+            ? "Nahrávání jsi ukončil na zamčené obrazovce. Zkontroluj, co poslat do Macu. Když budeš pokračovat, započítají se i snímky pořízené mezitím."
+            : "Teď můžeš appku zavřít a pořizovat screenshoty nebo záznamy obrazovky. Až skončíš, vrať se sem a nahrávání ukonči."
+        )
+        .font(.subheadline).opacity(0.8)
+        .padding(16).background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 14))
         Spacer()
         Button(model.recording?.endedAt != nil ? "Zkontrolovat" : "Ukončit a zkontrolovat") { review = true }
           .buttonStyle(PrimaryButton(fill: .snHeroCTA, text: .snHero))
-        Button("Zrušit nahrávání") { model.cancelRecording(); model.popToRoot() }
-          .frame(maxWidth: .infinity, minHeight: 44).foregroundStyle(Color.snHeroCTA)
+        Button("Zrušit nahrávání") {
+          model.cancelRecording(); model.popToRoot()
+        }
+        .frame(maxWidth: .infinity, minHeight: 44).foregroundStyle(Color.snHeroCTA)
       }
       .padding(20)
       .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -361,7 +392,8 @@ struct RecordingView: View {
     // Ukončené nahrávání má čas zastavený.
     let end = model.recording?.endedAt ?? now
     let s = max(0, Int(end.timeIntervalSince(model.recording?.startedAt ?? end)))
-    return s >= 3600 ? String(format: "%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60) : String(format: "%d:%02d", s / 60, s % 60)
+    return s >= 3600
+      ? String(format: "%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60) : String(format: "%d:%02d", s / 60, s % 60)
   }
 }
 
@@ -376,11 +408,17 @@ struct ReviewView: View {
     VStack(alignment: .leading, spacing: 14) {
       if loaded && assets.isEmpty {
         Text("Z nahrávání tu nic není").font(.system(size: 28, weight: .bold))
-        Text("Ve Fotkách jsme nenašli žádný screenshot ani záznam obrazovky. Možná jsi ho v náhledu smazal, nebo appka vidí jen vybrané fotky.")
-          .foregroundStyle(Color.snMuted)
+        Text(
+          "Ve Fotkách jsme nenašli žádný screenshot ani záznam obrazovky. Možná jsi ho v náhledu smazal, nebo appka vidí jen vybrané fotky."
+        )
+        .foregroundStyle(Color.snMuted)
         Spacer()
-        Button("Pokračovat v nahrávání") { model.resumeRecording(); dismiss() }.buttonStyle(PrimaryButton())
-        Button("Ukončit bez odeslání") { model.cancelRecording(); popToRoot() }.frame(maxWidth: .infinity, minHeight: 44)
+        Button("Pokračovat v nahrávání") {
+          model.resumeRecording(); dismiss()
+        }.buttonStyle(PrimaryButton())
+        Button("Ukončit bez odeslání") {
+          model.cancelRecording(); popToRoot()
+        }.frame(maxWidth: .infinity, minHeight: 44)
       } else {
         ScrollView {
           LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 8) {
@@ -397,7 +435,9 @@ struct ReviewView: View {
         }
         .buttonStyle(PrimaryButton())
         .disabled(n == 0)
-        Button("Pokračovat v nahrávání") { model.resumeRecording(); dismiss() }.frame(maxWidth: .infinity, minHeight: 44)
+        Button("Pokračovat v nahrávání") {
+          model.resumeRecording(); dismiss()
+        }.frame(maxWidth: .infinity, minHeight: 44)
       }
     }
     .padding(.bottom, 12)
@@ -436,10 +476,14 @@ struct Thumb: View {
       Color.snSecondary
       if let image { Image(uiImage: image).resizable().scaledToFill() }
       Image(systemName: on ? "checkmark.circle.fill" : "circle")
-        .font(.title3).foregroundStyle(on ? Color.snPrimary : Color.white).background(Circle().fill(Color.white).padding(2)).padding(5)
+        .font(.title3).foregroundStyle(on ? Color.snPrimary : Color.white).background(
+          Circle().fill(Color.white).padding(2)
+        ).padding(5)
       if asset.mediaType == .video {
         Label(duration, systemImage: "play.fill").font(.caption2.weight(.semibold)).foregroundStyle(.white)
-          .padding(.horizontal, 6).padding(.vertical, 2).background(Color.snHero.opacity(0.85), in: RoundedRectangle(cornerRadius: 6))
+          .padding(.horizontal, 6).padding(.vertical, 2).background(
+            Color.snHero.opacity(0.85), in: RoundedRectangle(cornerRadius: 6)
+          )
           .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading).padding(5)
       }
     }
@@ -484,13 +528,16 @@ struct QueueView: View {
       ForEach(model.queue.reversed()) { b in
         VStack(alignment: .leading, spacing: 6) {
           Text(verbatim: b.targetTitle + " · " + String(localized: "\(b.assetIDs.count) položek")).font(.headline)
-          Text(describe(b)).font(.footnote).foregroundStyle(b.result?.showsNotices == true || b.status == .failed ? Color.snWarning : Color.snMuted)
+          Text(describe(b)).font(.footnote).foregroundStyle(
+            b.result?.showsNotices == true || b.status == .failed ? Color.snWarning : Color.snMuted)
           if let mac = model.connectedMac, b.status == .failed || (b.status == .waiting && b.macID != mac.macID) {
             // Jiná relace nebo jiný Mac: vybírá se na Macu, který je teď připojený.
             Button(b.macID != mac.macID ? "Poslat do Macu \(mac.macName)" : "Vybrat jinou relaci") {
               let pick = Pick(batchID: b.id, macID: mac.macID)
               // Jiný Mac mohl dávku přijmout bez odpovědi; jen Mac, který odpověděl chybou, ji určitě nemá.
-              let maybeElsewhere = (b.attemptedOn ?? []).contains { $0 != mac.macID && !(b.status == .failed && $0 == b.macID) }
+              let maybeElsewhere = (b.attemptedOn ?? []).contains {
+                $0 != mac.macID && !(b.status == .failed && $0 == b.macID)
+              }
               if maybeElsewhere { confirming = pick } else { picking = pick }
             }
             .buttonStyle(.borderless)
@@ -517,11 +564,19 @@ struct QueueView: View {
         model.retarget(pick.batchID, macID: pick.macID, target: ref, title: title)
       }
     }
-    .confirmationDialog("Dávka možná už je na původním Macu", isPresented: Binding(get: { confirming != nil }, set: { if !$0 { confirming = nil } }), titleVisibility: .visible, presenting: confirming) { pick in
-      Button("Přesto poslat sem") { picking = pick; confirming = nil }
+    .confirmationDialog(
+      "Dávka možná už je na původním Macu",
+      isPresented: Binding(get: { confirming != nil }, set: { if !$0 { confirming = nil } }), titleVisibility: .visible,
+      presenting: confirming
+    ) { pick in
+      Button("Přesto poslat sem") {
+        picking = pick; confirming = nil
+      }
       Button("Zrušit", role: .cancel) { confirming = nil }
     } message: { _ in
-      Text("Přenos na původní Mac skončil bez odpovědi. Pokud ji Mac přijal, čeká tam na kontrolu a tady by vznikla druhá kopie.")
+      Text(
+        "Přenos na původní Mac skončil bez odpovědi. Pokud ji Mac přijal, čeká tam na kontrolu a tady by vznikla druhá kopie."
+      )
     }
     .navigationTitle("Odesílání")
     .toolbar { Button("Vyčistit hotové") { model.clearDelivered() } }
@@ -538,7 +593,10 @@ struct QueueView: View {
 
   func describe(_ b: QueuedBatch) -> String {
     switch b.status {
-    case .waiting: return model.activeMac?.macID == b.macID ? String(localized: "Čeká, až bude Mac nablízku a appka otevřená.") : String(localized: "Pro jiný Mac, ten teď není připojený.")
+    case .waiting:
+      return model.activeMac?.macID == b.macID
+        ? String(localized: "Čeká, až bude Mac nablízku a appka otevřená.")
+        : String(localized: "Pro jiný Mac, ten teď není připojený.")
     case .sending: return String(localized: "Odesílá se…")
     case .failed:
       return b.result?.failure?.message ?? String(localized: "Nepodařilo se doručit.")

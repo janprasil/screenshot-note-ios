@@ -5,7 +5,9 @@ import XCTest
 
 /// Skutečné TLS spojení přes loopback, bez Bonjour.
 final class TransportTests: XCTestCase {
-  func startListener(keys: [String: SymmetricKey], onFrame: @escaping (LinkConnection, Frame) -> Void) throws -> (LinkListener, NWEndpoint.Port) {
+  func startListener(keys: [String: SymmetricKey], onFrame: @escaping (LinkConnection, Frame) -> Void) throws -> (
+    LinkListener, NWEndpoint.Port
+  ) {
     let listener = try LinkListener(macID: UUID(), macName: "Test", keys: keys, advertise: false)
     let ready = expectation(description: "listener ready")
     listener.onState = { if case .ready = $0 { ready.fulfill() } }
@@ -16,7 +18,9 @@ final class TransportTests: XCTestCase {
   }
 
   func connect(port: NWEndpoint.Port, identity: String, key: SymmetricKey) -> LinkConnection {
-    LinkConnection(endpoint: .hostPort(host: "127.0.0.1", port: port), parameters: LinkTransport.clientParameters(identity: identity, key: key))
+    LinkConnection(
+      endpoint: .hostPort(host: "127.0.0.1", port: port),
+      parameters: LinkTransport.clientParameters(identity: identity, key: key))
   }
 
   func testEchoWithMatchingKeyAmongSeveral() throws {
@@ -39,7 +43,9 @@ final class TransportTests: XCTestCase {
     client.onReady = {
       // Jen šifra s efemérní výměnou klíčů.
       let tls = client.connection.metadata(definition: NWProtocolTLS.definition) as? NWProtocolTLS.Metadata
-      XCTAssertEqual(tls.map { sec_protocol_metadata_get_negotiated_tls_ciphersuite($0.securityProtocolMetadata) }, LinkTransport.cipherSuite)
+      XCTAssertEqual(
+        tls.map { sec_protocol_metadata_get_negotiated_tls_ciphersuite($0.securityProtocolMetadata) },
+        LinkTransport.cipherSuite)
       client.send(Frame(.chunk(ChunkHeader(batchID: UUID(), itemID: "x", offset: 0)), body: payload))
     }
     client.onFrame = { frame in
@@ -98,9 +104,14 @@ final class TransportTests: XCTestCase {
     wait(for: [ready], timeout: 5)
     defer { listener.cancel() }
 
-    let client = LinkConnection(endpoint: .hostPort(host: "127.0.0.1", port: try XCTUnwrap(listener.port)), parameters: LinkTransport.clientParameters(identity: "dev.phone", key: key))
+    let client = LinkConnection(
+      endpoint: .hostPort(host: "127.0.0.1", port: try XCTUnwrap(listener.port)),
+      parameters: LinkTransport.clientParameters(identity: "dev.phone", key: key))
     client.onReady = {
-      for i in 0..<4 { client.send(Frame(.chunk(ChunkHeader(batchID: UUID(), itemID: "x", offset: Int64(i))), body: Data(count: 200_000))) }
+      for i in 0..<4 {
+        client.send(
+          Frame(.chunk(ChunkHeader(batchID: UUID(), itemID: "x", offset: Int64(i))), body: Data(count: 200_000)))
+      }
     }
     client.start()
     defer { client.cancel() }

@@ -17,7 +17,8 @@ final class AppModel: ObservableObject {
     didSet { RecordingStore.demoMode = demo }
   }
   @Published private(set) var pairedMacs: [PairedMac] = PairedMacStore.load()
-  @Published var activeMacID: UUID? = UserDefaults.standard.string(forKey: "activeMac").flatMap(UUID.init(uuidString:)) {
+  @Published var activeMacID: UUID? = UserDefaults.standard.string(forKey: "activeMac").flatMap(UUID.init(uuidString:))
+  {
     didSet {
       UserDefaults.standard.set(activeMacID?.uuidString, forKey: "activeMac")
       // Jiný Mac: staré spojení se zahodí, aby nic neodešlo na předchozí Mac.
@@ -95,8 +96,12 @@ final class AppModel: ObservableObject {
 
   init() {
     // Exporty z přerušeného odesílání se nenechávají ležet.
-    if let leftovers = try? FileManager.default.contentsOfDirectory(at: FileManager.default.temporaryDirectory, includingPropertiesForKeys: nil) {
-      for url in leftovers where UUID(uuidString: url.lastPathComponent) != nil { try? FileManager.default.removeItem(at: url) }
+    if let leftovers = try? FileManager.default.contentsOfDirectory(
+      at: FileManager.default.temporaryDirectory, includingPropertiesForKeys: nil)
+    {
+      for url in leftovers where UUID(uuidString: url.lastPathComponent) != nil {
+        try? FileManager.default.removeItem(at: url)
+      }
     }
     if let raw = UserDefaults.standard.string(forKey: "deviceID"), let id = UUID(uuidString: raw) {
       deviceID = id
@@ -119,7 +124,8 @@ final class AppModel: ObservableObject {
     }
     ReminderCenter.shared.onAction = { [weak self] action in self?.openRecording(review: action == .finish) }
     // Ukončit v Live Activity zapisuje stav mimo model.
-    NotificationCenter.default.addObserver(forName: .recordingStoreChanged, object: nil, queue: .main) { [weak self] _ in
+    NotificationCenter.default.addObserver(forName: .recordingStoreChanged, object: nil, queue: .main) {
+      [weak self] _ in
       MainActor.assumeIsolated { self?.reloadRecording() }
     }
   }
@@ -217,7 +223,8 @@ final class AppModel: ObservableObject {
       }
       // Selhání TLS neříká, kdo odmítl: Mac, který iPhone nezná, nebo cizí služba se stejným ID. Zkouší se dál.
       if error.linkDisposition == .unverifiedTLS {
-        connection = .unavailable(String(localized: "Mac se nepodařilo ověřit. Pokud jsi iPhone na Macu odebral, spáruj ho znovu."))
+        connection = .unavailable(
+          String(localized: "Mac se nepodařilo ověřit. Pokud jsi iPhone na Macu odebral, spáruj ho znovu."))
       } else {
         connection = .unavailable(String(localized: "Screenshot Note na Macu neběží"))
       }
@@ -317,7 +324,9 @@ final class AppModel: ObservableObject {
   /// Spáruje iPhone s Macem z pozvánky. Mac se stejným ID nahradí jen s `allowReplace`; nový Mac se aktivním stane,
   /// jen když žádný aktivní není. Klíč se uloží až po potvrzení kódu na iPhonu i na Macu.
   @discardableResult func pair(with invite: PairingInvite, allowReplace: Bool) async throws -> PairedMac {
-    if PairingTrust.existing(for: invite, in: pairedMacs) != nil && !allowReplace { throw PhoneLinkError.rejected(.pairingDeclined) }
+    if PairingTrust.existing(for: invite, in: pairedMacs) != nil && !allowReplace {
+      throw PhoneLinkError.rejected(.pairingDeclined)
+    }
     // Kód patří jen k tomuto pokusu.
     pairingCode = nil
     codeShown = false
@@ -334,7 +343,10 @@ final class AppModel: ObservableObject {
         // Každá nalezená služba se zkusí, i když pokus o pomalý podvrh přesáhne termín hledání. Počet je omezený,
         // aby stále nové podvrhy párování neprotáhly až do vypršení pozvánky.
         guard tried.count < PairingTrust.maxPairingCandidates,
-              let found = PairingTrust.candidates(for: invite.macID, in: discovered).first(where: { !tried.contains($0.endpoint) }) else {
+          let found = PairingTrust.candidates(for: invite.macID, in: discovered).first(where: {
+            !tried.contains($0.endpoint)
+          })
+        else {
           guard Date() < deadline else { throw last }
           try await Task.sleep(nanoseconds: 300_000_000)
           continue
@@ -414,11 +426,14 @@ final class AppModel: ObservableObject {
   // MARK: Vzdálená spoušť
 
   /// Vrátí nil, když je snímek moc brzy po předchozím. Bez odpovědi Macu vyhodí chybu.
-  func capture(displayID: UInt32, seriesID: UUID, target: SessionRef, index: Int = 0, region: CaptureRegion? = nil) async throws -> CaptureResult? {
+  func capture(displayID: UInt32, seriesID: UUID, target: SessionRef, index: Int = 0, region: CaptureRegion? = nil)
+    async throws -> CaptureResult?
+  {
     guard lastShot.allow() else { return nil }
     if demo { return CaptureResult(requestID: UUID(), indexInSeries: index + 1) }
     guard let session else { throw PhoneLinkError.timeout }
-    let result = try await session.capture(CaptureRequest(seriesID: seriesID, displayID: displayID, target: target, region: region))
+    let result = try await session.capture(
+      CaptureRequest(seriesID: seriesID, displayID: displayID, target: target, region: region))
     // Displej zmizel nebo cíl neplatí: seznamy na iPhonu jsou zastaralé.
     if result.failure == .displayGone || result.failure == .targetUnavailable { await refreshLibrary() }
     return result
@@ -506,8 +521,11 @@ final class AppModel: ObservableObject {
     guard let recording else { return }
     // Ukázka nic nezařazuje; dávka by se po restartu poslala.
     if !assets.isEmpty && !demo {
-      queue.append(QueuedBatch(id: UUID(), macID: recording.macID, target: recording.target, targetTitle: recording.targetTitle, assetIDs: assets.map(\.localIdentifier), createdAt: Date(),
-        macKeyID: pairedMacs.first { $0.macID == recording.macID }?.keyID))
+      queue.append(
+        QueuedBatch(
+          id: UUID(), macID: recording.macID, target: recording.target, targetTitle: recording.targetTitle,
+          assetIDs: assets.map(\.localIdentifier), createdAt: Date(),
+          macKeyID: pairedMacs.first { $0.macID == recording.macID }?.keyID))
       saveQueue()
     }
     cancelRecording()
@@ -528,7 +546,11 @@ final class AppModel: ObservableObject {
     var skipped: Set<UUID> = []
     // Dávka odejde jen Macu s klíčem, pro který vznikla (ne jinému Macu se stejným ID).
     while let session, let macID = session.macID, let mac = pairedMacs.first(where: { $0.macID == macID }),
-          let batch = queue.first(where: { $0.status == .waiting && PairingTrust.deliverable(batchMacID: $0.macID, batchKeyID: $0.macKeyID, to: mac) && !skipped.contains($0.id) }) {
+      let batch = queue.first(where: {
+        $0.status == .waiting && PairingTrust.deliverable(batchMacID: $0.macID, batchKeyID: $0.macKeyID, to: mac)
+          && !skipped.contains($0.id)
+      })
+    {
       let gen = generation
       if let i = queue.firstIndex(where: { $0.id == batch.id }), queue[i].attemptedOn?.contains(macID) != true {
         queue[i].attemptedOn = (queue[i].attemptedOn ?? []) + [macID]
@@ -588,15 +610,18 @@ final class AppModel: ObservableObject {
       items.append(header)
     }
     let header = BatchHeader(batchID: batch.id, target: batch.target, items: items, missingItemIDs: missing)
-    return try await session.send(batch: header, read: { item, offset, size in
-      guard let file = files[item.id], offset >= 0 else { throw PhoneLinkError.unexpected("bad read") }
-      let h = try FileHandle(forReadingFrom: file)
-      defer { try? h.close() }
-      try h.seek(toOffset: UInt64(offset))
-      return try h.read(upToCount: size) ?? Data()
-    }, progress: { sent, total in
-      Task { @MainActor in self.sendProgress = (sent, total) }
-    })
+    return try await session.send(
+      batch: header,
+      read: { item, offset, size in
+        guard let file = files[item.id], offset >= 0 else { throw PhoneLinkError.unexpected("bad read") }
+        let h = try FileHandle(forReadingFrom: file)
+        defer { try? h.close() }
+        try h.seek(toOffset: UInt64(offset))
+        return try h.read(upToCount: size) ?? Data()
+      },
+      progress: { sent, total in
+        Task { @MainActor in self.sendProgress = (sent, total) }
+      })
   }
 
   enum ExportError: Error { case noFullAccess, failed }
@@ -612,7 +637,8 @@ final class AppModel: ObservableObject {
 
   /// Nový cíl dávky: jiná relace, jiný Mac nebo jen nový pokus. Dávka se zařadí znovu.
   func retarget(_ id: UUID, macID: UUID, target: SessionRef, title: String) {
-    guard let i = queue.firstIndex(where: { $0.id == id }), queue[i].status != .sending, queue[i].status != .delivered else { return }
+    guard let i = queue.firstIndex(where: { $0.id == id }), queue[i].status != .sending, queue[i].status != .delivered
+    else { return }
     queue[i].macID = macID
     // Klíč nového cíle, jinak by dávka pro jiný Mac zůstala nedoručitelná.
     queue[i].macKeyID = pairedMacs.first { $0.macID == macID }?.keyID
@@ -681,7 +707,9 @@ enum DemoScreen: String, Hashable, Identifiable {
 
 /// Ukázka bez Macu, hlavně pro App Review.
 enum DemoData {
-  static let mac = PairedMac(macID: UUID(uuidString: "00000000-0000-0000-0000-00000000000A")!, macName: String(localized: "Ukázkový Mac"), deviceKey: Data(count: 32))
+  static let mac = PairedMac(
+    macID: UUID(uuidString: "00000000-0000-0000-0000-00000000000A")!, macName: String(localized: "Ukázkový Mac"),
+    deviceKey: Data(count: 32))
   static let displays = [
     DisplayInfo(id: 1, name: String(localized: "Vestavěný displej"), width: 3024, height: 1964),
     DisplayInfo(id: 2, name: String(localized: "Externí monitor"), width: 3840, height: 2160),
@@ -689,12 +717,17 @@ enum DemoData {
   static let folderApp = UUID().uuidString
   static let library = LibrarySnapshot(
     sessions: [
-      SessionInfo(id: UUID().uuidString, title: String(localized: "Onboarding v2"), folderID: folderApp, updatedAt: Date(), isOpenOnMac: true),
-      SessionInfo(id: UUID().uuidString, title: String(localized: "Košík a platba"), folderID: folderApp, updatedAt: Date().addingTimeInterval(-86400)),
+      SessionInfo(
+        id: UUID().uuidString, title: String(localized: "Onboarding v2"), folderID: folderApp, updatedAt: Date(),
+        isOpenOnMac: true),
+      SessionInfo(
+        id: UUID().uuidString, title: String(localized: "Košík a platba"), folderID: folderApp,
+        updatedAt: Date().addingTimeInterval(-86400)),
     ],
     folders: [
       FolderInfo(id: folderApp, name: String(localized: "Mobilní appka"), kind: .cloud),
-      FolderInfo(id: UUID().uuidString, name: String(localized: "Chyby"), kind: .team, ownerName: String(localized: "Tým QA")),
+      FolderInfo(
+        id: UUID().uuidString, name: String(localized: "Chyby"), kind: .team, ownerName: String(localized: "Tým QA")),
       FolderInfo(id: UUID().uuidString, name: String(localized: "Poznámky"), kind: .local),
     ])
 }

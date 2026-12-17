@@ -10,7 +10,10 @@ public struct DeliveryLibrary: Sendable {
     public var trashed: Bool
     public var writable: Bool
 
-    public init(id: LibraryID, title: String, folderID: LibraryID? = nil, subfolderID: LibraryID? = nil, trashed: Bool = false, writable: Bool = true) {
+    public init(
+      id: LibraryID, title: String, folderID: LibraryID? = nil, subfolderID: LibraryID? = nil, trashed: Bool = false,
+      writable: Bool = true
+    ) {
       self.id = id
       self.title = title
       self.folderID = folderID
@@ -30,7 +33,10 @@ public struct DeliveryLibrary: Sendable {
   /// Složky, kam uživatel nesmí přidávat (třeba bez práva v týmu).
   public var readOnlyFolders: Set<LibraryID>
 
-  public init(sessions: [Session], liveFolders: Set<LibraryID>, liveSubfolders: [LibraryID: LibraryID], replacements: [LibraryID: LibraryID] = [:], readOnlyFolders: Set<LibraryID> = []) {
+  public init(
+    sessions: [Session], liveFolders: Set<LibraryID>, liveSubfolders: [LibraryID: LibraryID],
+    replacements: [LibraryID: LibraryID] = [:], readOnlyFolders: Set<LibraryID> = []
+  ) {
     self.sessions = Dictionary(uniqueKeysWithValues: sessions.map { ($0.id, $0) })
     self.liveFolders = liveFolders
     self.liveSubfolders = liveSubfolders
@@ -41,13 +47,16 @@ public struct DeliveryLibrary: Sendable {
 
 public enum DeliveryDecision: Equatable, Sendable {
   case append(sessionID: LibraryID, notices: [DeliveryNotice])
-  case create(sessionID: LibraryID, title: String, folderID: LibraryID?, subfolderID: LibraryID?, notices: [DeliveryNotice])
+  case create(
+    sessionID: LibraryID, title: String, folderID: LibraryID?, subfolderID: LibraryID?, notices: [DeliveryNotice])
   case reject(DeliveryFailure)
 }
 
 /// Kam uložit odloženou dávku. Relace a složky se hledají jen podle ID, nikdy podle názvu.
 public enum DeliveryResolver {
-  public static func resolve(_ target: SessionRef, in library: DeliveryLibrary, newID: () -> LibraryID = { UUID().uuidString }) -> DeliveryDecision {
+  public static func resolve(
+    _ target: SessionRef, in library: DeliveryLibrary, newID: () -> LibraryID = { UUID().uuidString }
+  ) -> DeliveryDecision {
     switch target {
     case .existing(let id):
       guard let session = library.sessions[id] else { return .reject(.unknownSession) }
@@ -58,24 +67,33 @@ public enum DeliveryResolver {
       if let session = library.sessions[id] { return decide(for: session, library: library, newID: newID) }
       let place = placement(folderID: folderID, subfolderID: subfolderID, library: library)
       guard place.folder.map({ !library.readOnlyFolders.contains($0) }) ?? true else { return .reject(.noAccess) }
-      return .create(sessionID: id, title: title, folderID: place.folder, subfolderID: place.subfolder, notices: place.notices)
+      return .create(
+        sessionID: id, title: title, folderID: place.folder, subfolderID: place.subfolder, notices: place.notices)
     }
   }
 
-  private static func decide(for session: DeliveryLibrary.Session, library: DeliveryLibrary, newID: () -> LibraryID) -> DeliveryDecision {
+  private static func decide(for session: DeliveryLibrary.Session, library: DeliveryLibrary, newID: () -> LibraryID)
+    -> DeliveryDecision
+  {
     guard session.writable else { return .reject(.noAccess) }
     guard session.trashed else { return .append(sessionID: session.id, notices: []) }
     // Další dávky do stejné relace v koši jdou do už založené náhrady.
-    if let replacementID = library.replacements[session.id], let replacement = library.sessions[replacementID], !replacement.trashed, replacement.writable {
+    if let replacementID = library.replacements[session.id], let replacement = library.sessions[replacementID],
+      !replacement.trashed, replacement.writable
+    {
       return .append(sessionID: replacementID, notices: [.sessionWasTrashed])
     }
     // Relace v koši zůstane, kde je; položky dostane nová relace se stejným názvem.
     let place = placement(folderID: session.folderID, subfolderID: session.subfolderID, library: library)
     guard place.folder.map({ !library.readOnlyFolders.contains($0) }) ?? true else { return .reject(.noAccess) }
-    return .create(sessionID: newID(), title: session.title, folderID: place.folder, subfolderID: place.subfolder, notices: [.sessionWasTrashed] + place.notices)
+    return .create(
+      sessionID: newID(), title: session.title, folderID: place.folder, subfolderID: place.subfolder,
+      notices: [.sessionWasTrashed] + place.notices)
   }
 
-  private static func placement(folderID: LibraryID?, subfolderID: LibraryID?, library: DeliveryLibrary) -> (folder: LibraryID?, subfolder: LibraryID?, notices: [DeliveryNotice]) {
+  private static func placement(folderID: LibraryID?, subfolderID: LibraryID?, library: DeliveryLibrary) -> (
+    folder: LibraryID?, subfolder: LibraryID?, notices: [DeliveryNotice]
+  ) {
     guard let folderID else { return (nil, nil, []) }
     guard library.liveFolders.contains(folderID) else { return (nil, nil, [.folderMissing]) }
     guard let subfolderID else { return (folderID, nil, []) }

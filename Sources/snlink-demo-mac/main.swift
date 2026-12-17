@@ -9,8 +9,14 @@ import ScreenshotNoteLink
 
 struct DemoState: Codable {
   struct Device: Codable { var id: UUID; var name: String; var key: Data }
-  struct Session: Codable { var id: String; var title: String; var folderID: String?; var subfolderID: String?; var trashed: Bool; var updatedAt: Date }
-  struct Folder: Codable { var id: String; var name: String; var parentID: String?; var trashed: Bool; var kind: String? = nil; var ownerName: String? = nil; var readOnly: Bool? = nil }
+  struct Session: Codable {
+    var id: String; var title: String; var folderID: String?; var subfolderID: String?; var trashed: Bool;
+    var updatedAt: Date
+  }
+  struct Folder: Codable {
+    var id: String; var name: String; var parentID: String?; var trashed: Bool; var kind: String? = nil;
+    var ownerName: String? = nil; var readOnly: Bool? = nil
+  }
   struct Item: Codable, Hashable { var itemID: String; var sha256: Data }
 
   var macID = UUID()
@@ -44,15 +50,24 @@ struct DemoState: Codable {
     var s = DemoState()
     let app = Folder(id: UUID().uuidString, name: "Mobilní appka", parentID: nil, trashed: false, kind: "cloud")
     let release = Folder(id: UUID().uuidString, name: "Release 3.2", parentID: app.id, trashed: false, kind: "cloud")
-    let qa = Folder(id: UUID().uuidString, name: "Chyby", parentID: nil, trashed: false, kind: "team", ownerName: "Tým QA")
-    let archive = Folder(id: UUID().uuidString, name: "Archiv", parentID: nil, trashed: false, kind: "team", ownerName: "Tým QA", readOnly: true)
+    let qa = Folder(
+      id: UUID().uuidString, name: "Chyby", parentID: nil, trashed: false, kind: "team", ownerName: "Tým QA")
+    let archive = Folder(
+      id: UUID().uuidString, name: "Archiv", parentID: nil, trashed: false, kind: "team", ownerName: "Tým QA",
+      readOnly: true)
     let local = Folder(id: UUID().uuidString, name: "Poznámky", parentID: nil, trashed: false, kind: "local")
     s.folders = [app, release, qa, archive, local]
-    let onboarding = Session(id: UUID().uuidString, title: "Onboarding v2", folderID: app.id, subfolderID: release.id, trashed: false, updatedAt: Date())
+    let onboarding = Session(
+      id: UUID().uuidString, title: "Onboarding v2", folderID: app.id, subfolderID: release.id, trashed: false,
+      updatedAt: Date())
     s.sessions = [
       onboarding,
-      Session(id: UUID().uuidString, title: "Košík a platba", folderID: app.id, subfolderID: release.id, trashed: false, updatedAt: Date().addingTimeInterval(-86400)),
-      Session(id: UUID().uuidString, title: "Chyby z testování", folderID: qa.id, trashed: false, updatedAt: Date().addingTimeInterval(-172800)),
+      Session(
+        id: UUID().uuidString, title: "Košík a platba", folderID: app.id, subfolderID: release.id, trashed: false,
+        updatedAt: Date().addingTimeInterval(-86400)),
+      Session(
+        id: UUID().uuidString, title: "Chyby z testování", folderID: qa.id, trashed: false,
+        updatedAt: Date().addingTimeInterval(-172800)),
     ]
     s.openSessionID = onboarding.id
     return s
@@ -80,7 +95,8 @@ final class Demo: @unchecked Sendable {
   }
 
   let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent("received")
-  let stateURL = URL(fileURLWithPath: ProcessInfo.processInfo.environment["SNLINK_DIR"] ?? NSHomeDirectory()).appendingPathComponent(".snlink-demo.json")
+  let stateURL = URL(fileURLWithPath: ProcessInfo.processInfo.environment["SNLINK_DIR"] ?? NSHomeDirectory())
+    .appendingPathComponent(".snlink-demo.json")
   let q = DispatchQueue(label: "demo.state")
   let macName = Host.current().localizedName ?? "Mac"
 
@@ -213,13 +229,19 @@ final class Demo: @unchecked Sendable {
       let macNonce = LinkCrypto.randomBytes(16)
       let ephemeral = Curve25519.KeyAgreement.PrivateKey()
       let macKey = ephemeral.publicKey.rawRepresentation
-      guard let deviceKey = try? LinkCrypto.deviceKey(privateKey: ephemeral, peerKey: r.phoneKey, secret: invite.secret, phoneKey: r.phoneKey, macKey: macKey) else {
+      guard
+        let deviceKey = try? LinkCrypto.deviceKey(
+          privateKey: ephemeral, peerKey: r.phoneKey, secret: invite.secret, phoneKey: r.phoneKey, macKey: macKey)
+      else {
         reject(c, .malformed); return
       }
-      let code = LinkCrypto.verificationCode(secret: invite.secret, phoneNonce: r.phoneNonce, macNonce: macNonce, phoneKey: r.phoneKey, macKey: macKey)
+      let code = LinkCrypto.verificationCode(
+        secret: invite.secret, phoneNonce: r.phoneNonce, macNonce: macNonce, phoneKey: r.phoneKey, macKey: macKey)
       pendingPair = PendingPair(connection: c, request: r, inviteID: invite.inviteID, deviceKey: deviceKey, code: code)
       c.send(Frame(.pairChallenge(macNonce: macNonce, macKey: macKey)))
-      print("\nSpárovat \(r.phoneName)? Kód: \(code). Potvrď „y \(code.replacingOccurrences(of: " ", with: ""))“, odmítni „n“.")
+      print(
+        "\nSpárovat \(r.phoneName)? Kód: \(code). Potvrď „y \(code.replacingOccurrences(of: " ", with: ""))“, odmítni „n“."
+      )
 
     case .pairConfirmed:
       // Ukázka ukládá klíč hned; skutečný Mac ho nechá platit až teď.
@@ -230,7 +252,9 @@ final class Demo: @unchecked Sendable {
       guard h.version == linkProtocolVersion else { reject(c, .versionMismatch); return }
       guard let device = state.devices.first(where: { $0.id == h.deviceID }) else { reject(c, .notPaired); return }
       if let proof = h.proof, let nonce = nonces.removeValue(forKey: id) {
-        guard LinkCrypto.verify(proof: proof, deviceKey: device.key, nonce: nonce, deviceID: device.id) else { reject(c, .badProof); return }
+        guard LinkCrypto.verify(proof: proof, deviceKey: device.key, nonce: nonce, deviceID: device.id) else {
+          reject(c, .badProof); return
+        }
         authed[id] = (device.id, c)
         c.send(Frame(.ready(macID: state.macID, macName: macName)))
         print("připojeno: \(device.name)")
@@ -242,7 +266,9 @@ final class Demo: @unchecked Sendable {
 
     default:
       // Zařízení mohlo být mezitím odebrané.
-      guard let device = authed[id]?.device, state.devices.contains(where: { $0.id == device }) else { reject(c, .notPaired); return }
+      guard let device = authed[id]?.device, state.devices.contains(where: { $0.id == device }) else {
+        reject(c, .notPaired); return
+      }
       handleAuthed(frame, from: c, id: id, device: device)
     }
   }
@@ -254,22 +280,31 @@ final class Demo: @unchecked Sendable {
 
     case .listLibrary:
       let sessions = state.sessions.filter { !$0.trashed }.map {
-        SessionInfo(id: $0.id, title: $0.title, folderID: $0.folderID, subfolderID: $0.subfolderID, updatedAt: $0.updatedAt, isOpenOnMac: $0.id == state.openSessionID)
+        SessionInfo(
+          id: $0.id, title: $0.title, folderID: $0.folderID, subfolderID: $0.subfolderID, updatedAt: $0.updatedAt,
+          isOpenOnMac: $0.id == state.openSessionID)
       }
       let folders = state.folders.filter { !$0.trashed }.map {
-        FolderInfo(id: $0.id, name: $0.name, parentFolderID: $0.parentID, kind: $0.kind.flatMap(FolderKind.init(rawValue:)) ?? .local, ownerName: $0.ownerName, writable: $0.readOnly != true)
+        FolderInfo(
+          id: $0.id, name: $0.name, parentFolderID: $0.parentID,
+          kind: $0.kind.flatMap(FolderKind.init(rawValue:)) ?? .local, ownerName: $0.ownerName,
+          writable: $0.readOnly != true)
       }
       c.send(Frame(.library(LibrarySnapshot(sessions: sessions, folders: folders))))
 
     case .capture(let r):
       guard r.target.isWellFormed else { reject(c, .malformed); return }
-      guard throttle.allow() else { c.send(Frame(.captureResult(CaptureResult(requestID: r.requestID, failure: .tooSoon)))); return }
+      guard throttle.allow() else {
+        c.send(Frame(.captureResult(CaptureResult(requestID: r.requestID, failure: .tooSoon)))); return
+      }
       // Cíl série se zafixuje prvním snímkem.
       let sid: String
       if let fixed = seriesSessions[r.seriesID], isWritable(fixed) {
         sid = fixed
       } else {
-        guard let decided = apply(DeliveryResolver.resolve(r.target, in: library()), original: r.target).flatMap(sessionID) else {
+        guard
+          let decided = apply(DeliveryResolver.resolve(r.target, in: library()), original: r.target).flatMap(sessionID)
+        else {
           c.send(Frame(.captureResult(CaptureResult(requestID: r.requestID, failure: .targetUnavailable)))); return
         }
         sid = decided
@@ -288,8 +323,12 @@ final class Demo: @unchecked Sendable {
         do { try p.run(); p.waitUntilExit() } catch {}
       }
       let ok = (headless || p.terminationStatus == 0) && FileManager.default.fileExists(atPath: file.path)
-      c.send(Frame(.captureResult(CaptureResult(requestID: r.requestID, failure: ok ? nil : .noScreenPermission, indexInSeries: n))))
-      print(ok ? "vzdálený snímek \(n) → \(file.lastPathComponent) (zatím neotevírám)" : "snímek selhal, chybí oprávnění?")
+      c.send(
+        Frame(
+          .captureResult(
+            CaptureResult(requestID: r.requestID, failure: ok ? nil : .noScreenPermission, indexInSeries: n))))
+      print(
+        ok ? "vzdálený snímek \(n) → \(file.lastPathComponent) (zatím neotevírám)" : "snímek selhal, chybí oprávnění?")
 
     case .finishSeries(let seriesID):
       print("série dokončena (\(seriesCounts[seriesID] ?? 0) snímků), otevírám relaci")
@@ -309,14 +348,20 @@ final class Demo: @unchecked Sendable {
       print("dávka \(h.batchID.uuidString.prefix(8)): \(h.items.count) položek")
 
     case .chunk(let ch):
-      guard let b = batches[id], b.header.batchID == ch.batchID, let item = b.header.items.first(where: { $0.id == ch.itemID }) else {
+      guard let b = batches[id], b.header.batchID == ch.batchID,
+        let item = b.header.items.first(where: { $0.id == ch.itemID })
+      else {
         reject(c, .malformed); return
       }
       // Jen souvislý zápis v rámci ohlášené velikosti.
       let current = partSize(device, ch.batchID, item)
-      guard ch.offset == current, ch.offset + Int64(frame.body.count) <= item.byteCount else { reject(c, .malformed); return }
+      guard ch.offset == current, ch.offset + Int64(frame.body.count) <= item.byteCount else {
+        reject(c, .malformed); return
+      }
       let url = partURL(device, ch.batchID, item)
-      if !FileManager.default.fileExists(atPath: url.path) { FileManager.default.createFile(atPath: url.path, contents: nil) }
+      if !FileManager.default.fileExists(atPath: url.path) {
+        FileManager.default.createFile(atPath: url.path, contents: nil)
+      }
       do {
         let fh = try FileHandle(forWritingTo: url)
         defer { try? fh.close() }
@@ -331,7 +376,9 @@ final class Demo: @unchecked Sendable {
       guard let b = batches.removeValue(forKey: id), b.header.batchID == batchID else { reject(c, .malformed); return }
       let result = commit(b)
       c.send(Frame(.batchResult(result)))
-      print("dávka hotová: \(result.delivered) nových, \(result.skippedDuplicates) duplicit, upozornění \(result.notices.map(\.rawValue)), chyba \(result.failure?.rawValue ?? "-")")
+      print(
+        "dávka hotová: \(result.delivered) nových, \(result.skippedDuplicates) duplicit, upozornění \(result.notices.map(\.rawValue)), chyba \(result.failure?.rawValue ?? "-")"
+      )
       if result.failure == nil, let sid = result.sessionID { reveal(folder(for: sid)) }
 
     default:
@@ -352,7 +399,9 @@ final class Demo: @unchecked Sendable {
     // Cíl se rozhoduje až teď; relace mohla během přenosu skončit v koši.
     let decision = DeliveryResolver.resolve(h.target, in: library())
     guard let applied = apply(decision, original: h.target), let sid = sessionID(applied) else {
-      if case .reject(let f) = decision { return BatchResult(batchID: h.batchID, sessionID: nil, delivered: 0, failure: f) }
+      if case .reject(let f) = decision {
+        return BatchResult(batchID: h.batchID, sessionID: nil, delivered: 0, failure: f)
+      }
       return BatchResult(batchID: h.batchID, sessionID: nil, delivered: 0, failure: .internalError)
     }
     var notices: [DeliveryNotice]
@@ -374,8 +423,10 @@ final class Demo: @unchecked Sendable {
         continue
       }
       // ID položky i otisk v názvu: různé položky nikdy nesdílí soubor.
-      let hash = LinkCrypto.sha256(Data(item.id.utf8) + item.sha256).prefix(8).map { String(format: "%02x", $0) }.joined()
-      let name = "\(Int(item.createdAt.timeIntervalSince1970 * 1000))-\(item.kind.rawValue)-\(hash).\(item.fileExtension.lowercased())"
+      let hash = LinkCrypto.sha256(Data(item.id.utf8) + item.sha256).prefix(8).map { String(format: "%02x", $0) }
+        .joined()
+      let name =
+        "\(Int(item.createdAt.timeIntervalSince1970 * 1000))-\(item.kind.rawValue)-\(hash).\(item.fileExtension.lowercased())"
       let dest = dir.appendingPathComponent(name)
       do {
         if FileManager.default.fileExists(atPath: dest.path) { try FileManager.default.removeItem(at: dest) }
@@ -390,7 +441,8 @@ final class Demo: @unchecked Sendable {
     }
     if dupes > 0 { notices.append(.duplicatesSkipped) }
     if !h.missingItemIDs.isEmpty { notices.append(.itemsMissingOnPhone) }
-    let result = BatchResult(batchID: h.batchID, sessionID: sid, delivered: added.count, skippedDuplicates: dupes, notices: notices)
+    let result = BatchResult(
+      batchID: h.batchID, sessionID: sid, delivered: added.count, skippedDuplicates: dupes, notices: notices)
     state.items[sid, default: []].append(contentsOf: added)
     state.results[resultKey(b.device, h.batchID)] = result
     save()
@@ -410,7 +462,8 @@ final class Demo: @unchecked Sendable {
     case .append: return decision
     case .create(let id, let title, let folderID, let subfolderID, _):
       if !state.sessions.contains(where: { $0.id == id }) {
-        state.sessions.append(.init(id: id, title: title, folderID: folderID, subfolderID: subfolderID, trashed: false, updatedAt: Date()))
+        state.sessions.append(
+          .init(id: id, title: title, folderID: folderID, subfolderID: subfolderID, trashed: false, updatedAt: Date()))
       }
       if let original, original.id != id { state.replacements[original.id] = id }
       save()
@@ -432,7 +485,9 @@ final class Demo: @unchecked Sendable {
   func library() -> DeliveryLibrary {
     let live = state.folders.filter { !$0.trashed }
     return DeliveryLibrary(
-      sessions: state.sessions.map { .init(id: $0.id, title: $0.title, folderID: $0.folderID, subfolderID: $0.subfolderID, trashed: $0.trashed) },
+      sessions: state.sessions.map {
+        .init(id: $0.id, title: $0.title, folderID: $0.folderID, subfolderID: $0.subfolderID, trashed: $0.trashed)
+      },
       liveFolders: Set(live.filter { $0.parentID == nil }.map(\.id)),
       liveSubfolders: Dictionary(uniqueKeysWithValues: live.compactMap { f in f.parentID.map { (f.id, $0) } }),
       replacements: state.replacements,
@@ -442,8 +497,13 @@ final class Demo: @unchecked Sendable {
   /// Název složky jen z bezpečných znaků; o cestě rozhoduje ID relace, ne název od iPhonu.
   func folder(for sessionID: String) -> URL {
     let title = state.sessions.first { $0.id == sessionID }?.title ?? "relace"
-    let safe = String(title.unicodeScalars.map { CharacterSet.alphanumerics.contains($0) || $0 == " " || $0 == "-" ? Character($0) : "_" }.prefix(60))
-    let safeID = String(sessionID.unicodeScalars.map { CharacterSet.alphanumerics.contains($0) || $0 == "-" ? Character($0) : "_" }.prefix(64))
+    let safe = String(
+      title.unicodeScalars.map {
+        CharacterSet.alphanumerics.contains($0) || $0 == " " || $0 == "-" ? Character($0) : "_"
+      }.prefix(60))
+    let safeID = String(
+      sessionID.unicodeScalars.map { CharacterSet.alphanumerics.contains($0) || $0 == "-" ? Character($0) : "_" }
+        .prefix(64))
     let url = root.appendingPathComponent("\(safe) (\(safeID))", isDirectory: true)
     try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
     return url
@@ -453,12 +513,15 @@ final class Demo: @unchecked Sendable {
   func partURL(_ device: UUID, _ batchID: UUID, _ item: ItemHeader) -> URL {
     let dir = root.appendingPathComponent(".parts", isDirectory: true)
     try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-    let key = Data((device.uuidString + batchID.uuidString + item.id).utf8) + item.sha256 + withUnsafeBytes(of: item.byteCount.bigEndian) { Data($0) }
+    let key =
+      Data((device.uuidString + batchID.uuidString + item.id).utf8) + item.sha256
+      + withUnsafeBytes(of: item.byteCount.bigEndian) { Data($0) }
     return dir.appendingPathComponent(LinkCrypto.sha256(key).map { String(format: "%02x", $0) }.joined())
   }
 
   func partSize(_ device: UUID, _ batchID: UUID, _ item: ItemHeader) -> Int64 {
-    ((try? FileManager.default.attributesOfItem(atPath: partURL(device, batchID, item).path))?[.size] as? NSNumber)?.int64Value ?? 0
+    ((try? FileManager.default.attributesOfItem(atPath: partURL(device, batchID, item).path))?[.size] as? NSNumber)?
+      .int64Value ?? 0
   }
 
   func fileSHA256(_ url: URL) -> Data? {
@@ -474,7 +537,9 @@ final class Demo: @unchecked Sendable {
       NSScreen.screens.compactMap { s in
         guard let n = s.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber else { return nil }
         let px = s.frame.size
-        return DisplayInfo(id: n.uint32Value, name: s.localizedName, width: Int(px.width * s.backingScaleFactor), height: Int(px.height * s.backingScaleFactor))
+        return DisplayInfo(
+          id: n.uint32Value, name: s.localizedName, width: Int(px.width * s.backingScaleFactor),
+          height: Int(px.height * s.backingScaleFactor))
       }
     }
   }
@@ -490,12 +555,16 @@ final class Demo: @unchecked Sendable {
       guard let p = pendingPair else { print("nic nečeká na potvrzení"); return }
       guard parts.first == "y" else { pendingPair = nil; reject(p.connection, .pairingDeclined); return }
       // Potvrzení musí jmenovat zobrazený kód, ne jen „ten, co zrovna čeká“.
-      guard parts.count == 2, parts[1].replacingOccurrences(of: " ", with: "") == p.code.replacingOccurrences(of: " ", with: "") else {
+      guard parts.count == 2,
+        parts[1].replacingOccurrences(of: " ", with: "") == p.code.replacingOccurrences(of: " ", with: "")
+      else {
         print("napiš „y <kód>“ s kódem z iPhonu"); return
       }
       pendingPair = nil
       // Pozvánka mohla mezitím vypršet nebo být nahrazená.
-      guard p.inviteID == invite.inviteID, !invite.isExpired(), !inviteUsed else { reject(p.connection, .inviteExpired); print("pozvánka už neplatí"); return }
+      guard p.inviteID == invite.inviteID, !invite.isExpired(), !inviteUsed else {
+        reject(p.connection, .inviteExpired); print("pozvánka už neplatí"); return
+      }
       let r = p.request
       state.devices.removeAll { $0.id == r.phoneID }
       state.devices.append(.init(id: r.phoneID, name: r.phoneName, key: p.deviceKey))
@@ -517,7 +586,9 @@ final class Demo: @unchecked Sendable {
       for s in state.sessions { print("\(s.trashed ? "[koš] " : "")\(s.title)  \(s.id)") }
       for d in state.devices { print("iPhone: \(d.name)  \(d.id)") }
     case "trash", "restore":
-      guard parts.count == 2, let i = state.sessions.firstIndex(where: { $0.title == parts[1] }) else { print("relace nenalezena"); return }
+      guard parts.count == 2, let i = state.sessions.firstIndex(where: { $0.title == parts[1] }) else {
+        print("relace nenalezena"); return
+      }
       state.sessions[i].trashed = parts[0] == "trash"
       save()
       print("\(parts[1]): \(state.sessions[i].trashed ? "v koši" : "obnoveno")")
@@ -547,7 +618,8 @@ func printQR(_ text: String) {
   let ctx = CIContext()
   let w = Int(img.extent.width), h = Int(img.extent.height)
   var px = [UInt8](repeating: 0, count: w * h * 4)
-  ctx.render(img, toBitmap: &px, rowBytes: w * 4, bounds: img.extent, format: .RGBA8, colorSpace: CGColorSpaceCreateDeviceRGB())
+  ctx.render(
+    img, toBitmap: &px, rowBytes: w * 4, bounds: img.extent, format: .RGBA8, colorSpace: CGColorSpaceCreateDeviceRGB())
   func dark(_ x: Int, _ y: Int) -> Bool { x >= 0 && y >= 0 && x < w && y < h && px[(y * w + x) * 4] < 128 }
   // Dva řádky QR na jeden řádek terminálu, s okrajem.
   for y in stride(from: -2, to: h + 2, by: 2) {
