@@ -22,7 +22,7 @@ jobs:
   checks:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       # The package is shared by the iPhone and the Mac, so no UI frameworks.
       - run: scripts/check-package-imports.sh
       # Catalogs: English source, en + cs for every key, no stale keys; no Czech text in Swift literals or comments.
@@ -31,7 +31,7 @@ jobs:
   package:
     runs-on: macos-15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       # Style from .swift-format (same as the Mac app); fix with `swift format -i -r Package.swift App Sources Tests
       # Widgets scripts`.
       - run: swift format lint --strict -r --parallel Package.swift App Sources Tests Widgets scripts
@@ -40,7 +40,7 @@ jobs:
   app:
     runs-on: macos-15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: brew install xcodegen
       - run: xcodegen generate
       # Simulator without signing; CI has no certificate.
