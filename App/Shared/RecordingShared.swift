@@ -106,8 +106,8 @@ struct RecordingActivityAttributes: ActivityAttributes {
 
 /// Ukončí nahrávání z Live Activity. Nic neposílá, výběr položek proběhne v appce.
 struct StopRecordingIntent: LiveActivityIntent {
-  static var title: LocalizedStringResource = "Ukončit nahrávání"
-  static var description = IntentDescription("Ukončí nahrávání do relace. Co poslat do Macu, vybereš v appce.")
+  static var title: LocalizedStringResource = "liveActivity.stopRecording"
+  static var description = IntentDescription("liveActivity.stopsRecordingSessionChoose")
   static var isDiscoverable = false
 
   init() {}

@@ -13,28 +13,28 @@ struct RecordingView: View {
     TimelineView(.periodic(from: .now, by: 1)) { context in
       VStack(alignment: .leading, spacing: 18) {
         if let ended = model.recording?.endedAt {
-          Label("Ukončeno v \(ended.formatted(date: .omitted, time: .shortened))", systemImage: "stop.circle.fill")
+          Label("record.stopped \(ended.formatted(date: .omitted, time: .shortened))", systemImage: "stop.circle.fill")
             .font(.subheadline.weight(.semibold)).foregroundStyle(Color.snHeroCTA)
         } else {
-          Label("Nahrávání běží", systemImage: "circle.fill").font(.subheadline.weight(.semibold)).foregroundStyle(
+          Label("record.recording", systemImage: "circle.fill").font(.subheadline.weight(.semibold)).foregroundStyle(
             Color.snRecord)
         }
         Text(elapsed(at: context.date)).font(.system(size: 64, weight: .bold).monospacedDigit())
         VStack(alignment: .leading, spacing: 2) {
-          Text("Do relace").font(.footnote).opacity(0.75)
+          Text("common.session").font(.footnote).opacity(0.75)
           Text(model.recording?.targetTitle ?? "").font(.title2.bold())
         }
         Text(
           model.recording?.endedAt != nil
-            ? "Nahrávání jsi ukončil na zamčené obrazovce. Zkontroluj, co poslat do Macu. Když budeš pokračovat, započítají se i snímky pořízené mezitím."
-            : "Teď můžeš appku zavřít a pořizovat screenshoty nebo záznamy obrazovky. Až skončíš, vrať se sem a nahrávání ukonči."
+            ? "record.stoppedRecordingLockScreen"
+            : "record.canCloseAppNow"
         )
         .font(.subheadline).opacity(0.8)
         .padding(16).background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 14))
         Spacer()
-        Button(model.recording?.endedAt != nil ? "Zkontrolovat" : "Ukončit a zkontrolovat") { review = true }
+        Button(model.recording?.endedAt != nil ? "record.review" : "record.stopReview") { review = true }
           .buttonStyle(PrimaryButton(fill: .snHeroCTA, text: .snHero))
-        Button("Zrušit nahrávání") {
+        Button("record.cancelRecording") {
           model.cancelRecording(); model.popToRoot()
         }
         .frame(maxWidth: .infinity, minHeight: 44).foregroundStyle(Color.snHeroCTA)

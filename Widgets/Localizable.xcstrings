@@ -1,38 +1,14 @@
 {
-  "sourceLanguage" : "cs",
+  "sourceLanguage" : "en",
   "strings" : {
-    "Nahrává se" : {
+    "liveActivity.openAppChooseWhat" : {
       "localizations" : {
-        "en" : {
+        "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Recording"
+            "value" : "Otevři appku a vyber, co poslat do Macu."
           }
-        }
-      }
-    },
-    "Nahrávám do relace" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Recording into session"
-          }
-        }
-      }
-    },
-    "Nahrávání ukončeno" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Recording stopped"
-          }
-        }
-      }
-    },
-    "Otevři appku a vyber, co poslat do Macu." : {
-      "localizations" : {
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
@@ -41,8 +17,62 @@
         }
       }
     },
-    "Relace na Macu" : {
+    "liveActivity.recording" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nahrává se"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recording"
+          }
+        }
+      }
+    },
+    "liveActivity.recordingSession" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nahrávám do relace"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recording into session"
+          }
+        }
+      }
+    },
+    "liveActivity.recordingStopped" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nahrávání ukončeno"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recording stopped"
+          }
+        }
+      }
+    },
+    "liveActivity.sessionMac" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Relace na Macu"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
@@ -51,28 +81,14 @@
         }
       }
     },
-    "Ukončeno" : {
+    "liveActivity.stop" : {
       "localizations" : {
-        "en" : {
+        "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Stopped"
+            "value" : "Ukončit"
           }
-        }
-      }
-    },
-    "Ukončí nahrávání do relace. Co poslat do Macu, vybereš v appce." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Stops recording into the session. You choose what to send to your Mac in the app."
-          }
-        }
-      }
-    },
-    "Ukončit" : {
-      "localizations" : {
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
@@ -81,12 +97,50 @@
         }
       }
     },
-    "Ukončit nahrávání" : {
+    "liveActivity.stopRecording" : {
       "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ukončit nahrávání"
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Stop recording"
+          }
+        }
+      }
+    },
+    "liveActivity.stopped" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ukončeno"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stopped"
+          }
+        }
+      }
+    },
+    "liveActivity.stopsRecordingSessionChoose" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ukončí nahrávání do relace. Co poslat do Macu, vybereš v appce."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stops recording into the session. You choose what to send to your Mac in the app."
           }
         }
       }

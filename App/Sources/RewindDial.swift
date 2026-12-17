@@ -41,7 +41,7 @@ struct RewindDial: View {
           .offset(y: -(radius - 54) / 2)
           .rotationEffect(.degrees(-Double(minutes) * 6))
         Circle().fill(Color.snAccent).frame(width: 18, height: 18)
-        Text(minutes == 0 ? "teď" : "−\(minutes) min")
+        Text(minutes == 0 ? "record.start.nowLowercase" : "record.start.minutesBack \(minutes)")
           .font(.system(size: 17, weight: .bold).monospacedDigit())
           .foregroundStyle(Color.snAccent)
           .offset(y: radius * 0.32)
@@ -58,8 +58,8 @@ struct RewindDial: View {
         }
       )
       .accessibilityElement()
-      .accessibilityLabel("Začátek nahrávání")
-      .accessibilityValue(minutes == 0 ? Text("teď") : Text("před \(minutes) minutami"))
+      .accessibilityLabel("record.start.recordingStart")
+      .accessibilityValue(minutes == 0 ? Text("record.start.nowLowercase") : Text("record.start.minutesAgo \(minutes)"))
       .accessibilityAdjustableAction { dir in
         switch dir {
         case .increment: minutes = RewindDialMath.adjusted(minutes, increment: true)

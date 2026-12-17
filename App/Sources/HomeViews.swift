@@ -18,17 +18,17 @@ struct HomeView: View {
           RemoteView()
         } label: {
           ActionCard(
-            symbol: "viewfinder", title: "Vyfotit obrazovku Macu",
+            symbol: "viewfinder", title: "home.captureMacScreen",
             text: model.isConnected
-              ? "Vyber displej a zmáčkni spoušť. Snímek pořídí Mac." : "Spoušť potřebuje připojený Mac.")
+              ? "home.pickDisplayPressShutter" : "home.shutterNeedsConnectedMac")
         }
         .disabled(!model.isConnected)
         NavigationLink {
           RecordSetupView()
         } label: {
           ActionCard(
-            symbol: "iphone.radiowaves.left.and.right", title: "Nahrát obrazovku iPhonu",
-            text: "Zapni nahrávání a pořizuj screenshoty i záznamy obrazovky. Na konci je pošleš do jedné relace.")
+            symbol: "iphone.radiowaves.left.and.right", title: "home.recordIPhoneScreen",
+            text: "home.startRecordingTakeScreenshots")
         }
         .disabled(model.recording != nil || (model.activeMac == nil && !model.demo))
         QueueSummary()
@@ -36,14 +36,14 @@ struct HomeView: View {
       .padding(.top, 8)
     }
     .screen()
-    .navigationTitle("Screenshot Note")
+    .navigationTitle("home.title")
     .toolbar {
       NavigationLink {
         SettingsView()
       } label: {
         Image(systemName: "gearshape")
       }
-      .accessibilityLabel("Nastavení")
+      .accessibilityLabel("settings.title")
     }
     .refreshable {
       await model.connectIfPossible(); await model.refreshLibrary()
@@ -107,8 +107,8 @@ struct RecordingBanner: View {
       } label: {
         Label(
           recording.endedAt != nil
-            ? "Nahrávání do \(recording.targetTitle) je ukončené, zkontroluj ho"
-            : "Nahrávání do \(recording.targetTitle) běží",
+            ? "home.recordingStoppedReview \(recording.targetTitle)"
+            : "home.recording \(recording.targetTitle)",
           systemImage: recording.endedAt != nil ? "stop.circle" : "record.circle"
         )
         .font(.headline).foregroundStyle(.white)
@@ -127,7 +127,11 @@ struct MacStatusCard: View {
         Image(systemName: "laptopcomputer").foregroundStyle(Color.snAccent)
           .frame(width: 40, height: 40).background(Color.snSecondary, in: RoundedRectangle(cornerRadius: 10))
         VStack(alignment: .leading, spacing: 2) {
-          Text(model.demo ? DemoData.mac.macName : model.activeMac?.macName ?? String(localized: "Žádný Mac")).font(
+          Text(
+            model.demo
+              ? DemoData.mac.macName
+              : model.activeMac?.macName ?? String(localized: "home.noMac", defaultValue: "No Mac")
+          ).font(
             .headline)
           Text(status).font(.footnote).foregroundStyle(color)
         }
@@ -136,19 +140,19 @@ struct MacStatusCard: View {
           Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Color.snMuted)
         }
         if !model.demo, case .unavailable = model.connection {
-          Button("Zkusit znovu") { Task { await model.retryConnect() } }.font(.subheadline.weight(.semibold))
+          Button("common.tryAgain") { Task { await model.retryConnect() } }.font(.subheadline.weight(.semibold))
         }
       }
     }
   }
 
   var status: String {
-    if model.demo { return String(localized: "Ukázka, nic se neposílá") }
+    if model.demo { return String(localized: "common.demoNothingSent", defaultValue: "Demo, nothing is sent") }
     switch model.connection {
-    case .noMac: return String(localized: "Klepni pro spárování")
-    case .searching: return String(localized: "Hledám v okolí…")
-    case .connecting: return String(localized: "Připojuji…")
-    case .connected: return String(localized: "Připojeno, přímé spojení")
+    case .noMac: return String(localized: "home.tapPair", defaultValue: "Tap to pair")
+    case .searching: return String(localized: "home.searchingNearby", defaultValue: "Searching nearby…")
+    case .connecting: return String(localized: "common.connecting", defaultValue: "Connecting…")
+    case .connected: return String(localized: "home.connectedDirectLink", defaultValue: "Connected, direct link")
     case .unavailable(let reason): return reason
     }
   }
@@ -192,8 +196,8 @@ struct QueueSummary: View {
     } label: {
       Label(
         waiting.isEmpty
-          ? "Fronta je prázdná. Vše je odeslané do Macu."
-          : "Ve frontě: \(String(localized: "\(waiting.reduce(0) { $0 + $1.assetIDs.count }) položek")) z \(waiting.count) nahrávání",
+          ? "home.queueEmptyEverythingBeen"
+          : "home.queue.summary \(waiting.reduce(0) { $0 + $1.assetIDs.count }) \(waiting.count)",
         systemImage: waiting.isEmpty ? "checkmark.circle" : "clock"
       )
       .font(.subheadline).foregroundStyle(waiting.isEmpty ? Color.snMuted : Color.snWarning)
@@ -237,7 +241,7 @@ struct RemoteView: View {
     }
     .padding(.bottom, 12)
     .screen()
-    .navigationTitle("Vyfotit Mac")
+    .navigationTitle("remote.captureMac")
     .fullScreenCover(item: $regionDisplay) { display in
       RegionPicker(display: display) { region in shoot(region: region, on: display.id) }
     }
@@ -248,17 +252,17 @@ struct RemoteView: View {
         message = nil
       }
     }
-    .confirmationDialog("Rozfocená série", isPresented: $askSeries, titleVisibility: .visible) {
-      Button("Dokončit a ukázat na Macu") { finish() }
-      Button("Zahodit sérii", role: .destructive) {
+    .confirmationDialog("remote.seriesProgress", isPresented: $askSeries, titleVisibility: .visible) {
+      Button("remote.finishShowMac") { finish() }
+      Button("remote.discardSeries", role: .destructive) {
         resetSeries()
         // Otevřená relace na Macu je cíl i po zahození; výběr by ho hned přepsal zpět.
         followOpenSession()
         if !lockedToOpen { picking = true }
       }
-      Button("Zrušit", role: .cancel) {}
+      Button("common.cancel", role: .cancel) {}
     } message: {
-      Text("Série má \(series.shots) snímků v relaci \(series.title). Dokonči ji, nebo ji zahoď a vyber jinou relaci.")
+      Text("remote.seriesShotsFinishDiscard \(series.shots) \(series.title)")
     }
     .toolbar { TimerMenu(delay: $delay) }
     .task { await refreshLoop(every: 30) { await model.refreshDisplays() } }
@@ -306,7 +310,7 @@ struct RemoteView: View {
     series.finished = false
     Task {
       if delay > 0 {
-        message = String(localized: "Fotím za \(delay) s…")
+        message = String(localized: "remote.capturingS", defaultValue: "Capturing in \(delay) s…")
         try? await Task.sleep(nanoseconds: UInt64(delay) * 1_000_000_000)
       }
       async let cooldown: Void = {
@@ -317,7 +321,8 @@ struct RemoteView: View {
           displayID: displayID, seriesID: seriesID, target: target, index: series.shots, region: region)
         if let result { show(series.apply(result, seriesID: seriesID, wantedRegion: region != nil), on: displayID) }
       } catch {
-        message = String(localized: "Mac neodpověděl. Zkontroluj, že je zapnutý a ve stejné síti.")
+        message = String(
+          localized: "remote.macDidNotRespond", defaultValue: "The Mac didn't respond. Check that it's on and nearby.")
       }
       await cooldown
       cooling = false
@@ -336,7 +341,10 @@ struct RemoteView: View {
     case .added(let regionIgnored):
       message =
         regionIgnored && !model.demo
-        ? String(localized: "Mac vyfotil celou obrazovku. Výřez umí novější Screenshot Note na Macu.") : nil
+        ? String(
+          localized: "remote.macCapturedWholeScreen",
+          defaultValue: "The Mac captured the whole screen. A newer Screenshot Note on the Mac can capture a region.")
+        : nil
       saveSeries()
     }
   }
@@ -355,7 +363,9 @@ struct RemoteView: View {
         await model.refreshLibraryOnly()
       } else {
         // Série zůstává; Dokončit jde zkusit znovu.
-        message = String(localized: "Mac Dokončit nepřevzal. Zkontroluj spojení a zkus to znovu.")
+        message = String(
+          localized: "remote.macDidNotReceive",
+          defaultValue: "The Mac didn't receive Finish. Check the connection and try again.")
       }
     }
   }
@@ -388,12 +398,12 @@ struct RemoteTargetCard: View {
       HStack {
         Image(systemName: "folder").foregroundStyle(Color.snAccent)
         VStack(alignment: .leading) {
-          Text(locked ? "Do relace otevřené na Macu" : "Do relace").font(.caption).foregroundStyle(Color.snMuted)
-          (title.isEmpty ? Text("Vyber relaci") : Text(verbatim: title)).font(.headline)
+          Text(locked ? "remote.sessionOpenMac" : "common.session").font(.caption).foregroundStyle(Color.snMuted)
+          (title.isEmpty ? Text("remote.chooseSession") : Text(verbatim: title)).font(.headline)
         }
         Spacer()
         if !locked {
-          Button("Změnit", action: change).disabled(disabled)
+          Button("remote.change", action: change).disabled(disabled)
         }
       }
     }
@@ -447,10 +457,10 @@ struct Shutter: View {
       .frame(maxWidth: .infinity)
       .accessibilityElement()
       .accessibilityAddTraits(.isButton)
-      .accessibilityLabel("Vyfotit vybraný displej")
+      .accessibilityLabel("remote.captureSelectedDisplay")
       .accessibilityAction { shoot() }
-      .accessibilityAction(named: "Vyfotit výřez") { pickRegion() }
-    Text("Podrž pro výřez").font(.caption).foregroundStyle(Color.snMuted).frame(maxWidth: .infinity)
+      .accessibilityAction(named: "remote.captureRegion") { pickRegion() }
+    Text("remote.holdRegion").font(.caption).foregroundStyle(Color.snMuted).frame(maxWidth: .infinity)
   }
 }
 
@@ -468,17 +478,17 @@ struct SeriesFooter: View {
             ShotThumbnail(image: thumb.image)
           }
         }
-        Text("\(series.shots) snímků, na Macu zatím skryté")
+        Text("remote.shotsStillHiddenMac \(series.shots)")
           .font(.subheadline).foregroundStyle(Color.snMuted)
           .padding(.leading, series.thumbs.isEmpty ? 0 : 14)
       }
       .accessibilityElement(children: .combine)
     }
     if series.finished {
-      Text("Série čeká na Macu na kontrolu a uložení.").font(.subheadline).foregroundStyle(Color.snSuccess).frame(
+      Text("remote.seriesWaitingMacReview").font(.subheadline).foregroundStyle(Color.snSuccess).frame(
         maxWidth: .infinity)
     }
-    Button("Dokončit a ukázat na Macu", action: finish)
+    Button("remote.finishShowMac", action: finish)
       .buttonStyle(
         PrimaryButton(fill: series.shots > 0 ? .snHero : .snSecondary, text: series.shots > 0 ? .white : .snMuted)
       )
@@ -492,16 +502,16 @@ struct TimerMenu: View {
 
   var body: some View {
     Menu {
-      Picker("Časovač", selection: $delay) {
-        Text("Ihned").tag(0)
-        Text("Za 3 sekundy").tag(3)
-        Text("Za 5 sekund").tag(5)
+      Picker("remote.timer", selection: $delay) {
+        Text("remote.immediately").tag(0)
+        Text("remote.timerIn3Seconds").tag(3)
+        Text("remote.timerIn5Seconds").tag(5)
       }
     } label: {
-      Label(delay == 0 ? "Časovač" : "\(delay) s", systemImage: "timer")
+      Label(delay == 0 ? "remote.timer" : "remote.timerSecondsShort \(delay)", systemImage: "timer")
         .labelStyle(.titleAndIcon)
     }
-    .accessibilityLabel(delay == 0 ? Text("Časovač vypnutý") : Text("Časovač \(delay) sekund"))
+    .accessibilityLabel(delay == 0 ? Text("remote.timerOff") : Text("remote.timerSeconds \(delay)"))
   }
 }
 
