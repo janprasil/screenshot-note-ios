@@ -22,9 +22,12 @@ public struct CaptureRegion: Codable, Equatable, Sendable {
   /// Obdélník kolem tahu prstem; body v poměrech 0–1, mimo plochu se ořízne.
   /// nil, když je tah moc malý nebo celý mimo plochu.
   public static func enclosing(_ points: [CGPoint]) -> CaptureRegion? {
-    let clamped = points.filter { $0.x.isFinite && $0.y.isFinite }.map { CGPoint(x: min(max($0.x, 0), 1), y: min(max($0.y, 0), 1)) }
+    let clamped = points.filter { $0.x.isFinite && $0.y.isFinite }.map {
+      CGPoint(x: min(max($0.x, 0), 1), y: min(max($0.y, 0), 1))
+    }
     guard let minX = clamped.map(\.x).min(), let maxX = clamped.map(\.x).max(),
-          let minY = clamped.map(\.y).min(), let maxY = clamped.map(\.y).max() else { return nil }
+      let minY = clamped.map(\.y).min(), let maxY = clamped.map(\.y).max()
+    else { return nil }
     let region = CaptureRegion(x: minX, y: minY, width: maxX - minX, height: maxY - minY)
     return region.isWellFormed ? region : nil
   }
@@ -42,10 +45,12 @@ public struct CaptureRegion: Codable, Equatable, Sendable {
   /// nil pro nevalidní výřez: Mac pak vyfotí celý displej.
   public func rect(in bounds: CGRect) -> CGRect? {
     guard isWellFormed, bounds.width > 0, bounds.height > 0 else { return nil }
-    let raw = CGRect(x: bounds.minX + x * bounds.width, y: bounds.minY + y * bounds.height,
-                     width: width * bounds.width, height: height * bounds.height)
-    let rounded = CGRect(x: raw.minX.rounded(.down), y: raw.minY.rounded(.down),
-                         width: raw.maxX.rounded(.up) - raw.minX.rounded(.down), height: raw.maxY.rounded(.up) - raw.minY.rounded(.down))
+    let raw = CGRect(
+      x: bounds.minX + x * bounds.width, y: bounds.minY + y * bounds.height,
+      width: width * bounds.width, height: height * bounds.height)
+    let rounded = CGRect(
+      x: raw.minX.rounded(.down), y: raw.minY.rounded(.down),
+      width: raw.maxX.rounded(.up) - raw.minX.rounded(.down), height: raw.maxY.rounded(.up) - raw.minY.rounded(.down))
     let result = rounded.intersection(bounds)
     return result.isNull || result.isEmpty ? nil : result
   }

@@ -7,9 +7,15 @@ struct WelcomeView: View {
     VStack(alignment: .leading, spacing: 22) {
       Text("Screenshoty z iPhonu rovnou do relace na Macu")
         .font(.system(size: 32, weight: .bold)).tracking(-0.8)
-      Feature(symbol: "iphone", title: "Nahrávej testování", text: "Screenshoty a záznamy obrazovky tvé appky skončí v jedné relaci.")
-      Feature(symbol: "viewfinder", title: "Vyfoť Mac na dálku", text: "Telefon jako spoušť, když nechceš sahat na klávesnici.")
-      Feature(symbol: "lock", title: "Jen mezi tvými zařízeními", text: "Bez účtu a bez cloudu. iPhone mluví jen s tvým Macem.")
+      Feature(
+        symbol: "iphone", title: "Nahrávej testování",
+        text: "Screenshoty a záznamy obrazovky tvé appky skončí v jedné relaci.")
+      Feature(
+        symbol: "viewfinder", title: "Vyfoť Mac na dálku",
+        text: "Telefon jako spoušť, když nechceš sahat na klávesnici.")
+      Feature(
+        symbol: "lock", title: "Jen mezi tvými zařízeními",
+        text: "Bez účtu a bez cloudu. iPhone mluví jen s tvým Macem.")
       Spacer()
       Text("Potřebuješ Screenshot Note pro Mac. Je zdarma.")
         .font(.footnote).foregroundStyle(Color.snMuted).frame(maxWidth: .infinity)
@@ -46,7 +52,8 @@ struct LocalNetworkPrimerView: View {
     VStack(alignment: .leading, spacing: 18) {
       Image(systemName: "laptopcomputer.and.iphone")
         .font(.system(size: 64)).foregroundStyle(Color.snAccent)
-        .frame(maxWidth: .infinity, minHeight: 180).background(Color.snSecondary, in: RoundedRectangle(cornerRadius: 20))
+        .frame(maxWidth: .infinity, minHeight: 180).background(
+          Color.snSecondary, in: RoundedRectangle(cornerRadius: 20))
       Text("Najdeme tvůj Mac v okolí").font(.system(size: 30, weight: .bold))
       Text("iPhone se s Macem spojí přímo přes Wi‑Fi nebo bez ní, když jsou blízko u sebe. Nic nejde přes internet.")
         .foregroundStyle(Color.snMuted)
@@ -90,7 +97,7 @@ struct FindMacView: View {
             source = .scanner
             invite = i
           }
-            .frame(height: 300).clipShape(RoundedRectangle(cornerRadius: 20))
+          .frame(height: 300).clipShape(RoundedRectangle(cornerRadius: 20))
         } else {
           Card {
             VStack(alignment: .leading, spacing: 8) {
@@ -100,17 +107,25 @@ struct FindMacView: View {
                 .textInputAutocapitalization(.never).autocorrectionDisabled()
               Button("Spárovat") {
                 guard let url = URL(string: pasted) else { return }
-                if let outdated = LinkOutdated.of(inviteURL: url) { notice = outdated.message } else { notice = nil; source = .link; invite = PairingInvite(url: url) }
+                if let outdated = LinkOutdated.of(inviteURL: url) {
+                  notice = outdated.message
+                } else {
+                  notice = nil; source = .link; invite = PairingInvite(url: url)
+                }
               }
-                .disabled(URL(string: pasted).map { PairingInvite(url: $0) == nil && LinkOutdated.of(inviteURL: $0) == nil } ?? true)
+              .disabled(
+                URL(string: pasted).map { PairingInvite(url: $0) == nil && LinkOutdated.of(inviteURL: $0) == nil }
+                  ?? true)
             }
           }
         }
         if let notice {
           Label(notice, systemImage: "exclamationmark.triangle").foregroundStyle(Color.snDanger)
         }
-        Label("Spojení je šifrované a jde jen mezi tímto iPhonem a Macem. Do cloudu nahrává až Mac.", systemImage: "lock")
-          .font(.footnote).foregroundStyle(Color.snMuted)
+        Label(
+          "Spojení je šifrované a jde jen mezi tímto iPhonem a Macem. Do cloudu nahrává až Mac.", systemImage: "lock"
+        )
+        .font(.footnote).foregroundStyle(Color.snMuted)
         if !model.discovered.isEmpty {
           Text("Macy v okolí").font(.footnote.weight(.semibold)).foregroundStyle(Color.snMuted)
           ForEach(model.discovered) { mac in
@@ -120,8 +135,8 @@ struct FindMacView: View {
                 Text(outdated.message).font(.footnote).foregroundStyle(Color.snDanger)
               }
             }
-              .frame(maxWidth: .infinity, alignment: .leading)
-              .padding(14).background(Color.snSurface, in: RoundedRectangle(cornerRadius: 12))
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(14).background(Color.snSurface, in: RoundedRectangle(cornerRadius: 12))
           }
         }
         // Hlavně pro App Review; běžný uživatel páruje.
@@ -142,7 +157,8 @@ struct QRScanner: UIViewControllerRepresentable {
   var onURL: (URL) -> Void
 
   func makeUIViewController(context: Context) -> DataScannerViewController {
-    let vc = DataScannerViewController(recognizedDataTypes: [.barcode(symbologies: [.qr])], qualityLevel: .balanced, isHighlightingEnabled: true)
+    let vc = DataScannerViewController(
+      recognizedDataTypes: [.barcode(symbologies: [.qr])], qualityLevel: .balanced, isHighlightingEnabled: true)
     vc.delegate = context.coordinator
     try? vc.startScanning()
     return vc
@@ -193,40 +209,51 @@ struct PairingView: View {
       } else if needsConsent && !consented {
         Text("Spárovat s \(invite.macName)?").font(.title2.bold()).multilineTextAlignment(.center)
         if let existing {
-          Text("Mac „\(existing.macName)“ už je spárovaný. Párování ho nahradí. Pokračuj, jen když jsi kód právě zobrazil na svém Macu.")
-            .multilineTextAlignment(.center).foregroundStyle(Color.snDanger)
+          Text(
+            "Mac „\(existing.macName)“ už je spárovaný. Párování ho nahradí. Pokračuj, jen když jsi kód právě zobrazil na svém Macu."
+          )
+          .multilineTextAlignment(.center).foregroundStyle(Color.snDanger)
         } else {
-          Text("Pokračuj, jen když jsi kód právě zobrazil na svém Macu. Spárovaný Mac dostává screenshoty z tohoto iPhonu.")
-            .multilineTextAlignment(.center).foregroundStyle(Color.snMuted)
+          Text(
+            "Pokračuj, jen když jsi kód právě zobrazil na svém Macu. Spárovaný Mac dostává screenshoty z tohoto iPhonu."
+          )
+          .multilineTextAlignment(.center).foregroundStyle(Color.snMuted)
         }
         Button(existing == nil ? "Spárovat" : "Nahradit a spárovat") { consented = true }.buttonStyle(PrimaryButton())
         Button("Zrušit", role: .cancel) { dismiss() }.frame(maxWidth: .infinity, minHeight: 44)
       } else {
-      Text("Párování s \(invite.macName)").font(.title2.bold())
-      if let code = model.pairingCode {
-        Text(codeConfirmed ? "Potvrď párování i na Macu." : "Mac musí ukazovat stejný kód. Sedí?")
-          .multilineTextAlignment(.center).foregroundStyle(Color.snMuted)
-        Text(code).font(.system(size: 40, weight: .semibold).monospacedDigit()).tracking(4).foregroundStyle(Color.snAccent)
-        if !codeConfirmed {
-          // Velká tlačítka s odstupem: překlep tady páruje nebo ruší.
-          VStack(spacing: 12) {
-            Button("Kód se shoduje") { codeConfirmed = true; model.answerCode(true) }.buttonStyle(PrimaryButton())
-            Button("Neshoduje se", role: .destructive) { model.answerCode(false) }.buttonStyle(SecondaryButton(tint: .snDanger))
+        Text("Párování s \(invite.macName)").font(.title2.bold())
+        if let code = model.pairingCode {
+          Text(codeConfirmed ? "Potvrď párování i na Macu." : "Mac musí ukazovat stejný kód. Sedí?")
+            .multilineTextAlignment(.center).foregroundStyle(Color.snMuted)
+          Text(code).font(.system(size: 40, weight: .semibold).monospacedDigit()).tracking(4).foregroundStyle(
+            Color.snAccent)
+          if !codeConfirmed {
+            // Velká tlačítka s odstupem: překlep tady páruje nebo ruší.
+            VStack(spacing: 12) {
+              Button("Kód se shoduje") {
+                codeConfirmed = true; model.answerCode(true)
+              }.buttonStyle(PrimaryButton())
+              Button("Neshoduje se", role: .destructive) { model.answerCode(false) }.buttonStyle(
+                SecondaryButton(tint: .snDanger))
+            }
           }
+        } else if let error {
+          Text(error).foregroundStyle(Color.snDanger).multilineTextAlignment(.center)
+        } else {
+          ProgressView("Hledám Mac…")
         }
-      } else if let error {
-        Text(error).foregroundStyle(Color.snDanger).multilineTextAlignment(.center)
-      } else {
-        ProgressView("Hledám Mac…")
-      }
-      Button("Zrušit") { dismiss() }.frame(maxWidth: .infinity, minHeight: 44).padding(.top, 4)
+        Button("Zrušit") { dismiss() }.frame(maxWidth: .infinity, minHeight: 44).padding(.top, 4)
       }
     }
     .padding(24)
     // Velká tlačítka se do poloviny obrazovky nevejdou.
     .presentationDetents([.fraction(0.65), .large])
     // Pod otevřeným sheetem by se upozornění z kořene appky neukázalo.
-    .alert(model.versionNotice ?? "", isPresented: Binding(get: { model.versionNotice != nil }, set: { if !$0 { model.versionNotice = nil } })) {
+    .alert(
+      model.versionNotice ?? "",
+      isPresented: Binding(get: { model.versionNotice != nil }, set: { if !$0 { model.versionNotice = nil } })
+    ) {
       Button("OK", role: .cancel) {}
     }
     // Úspěch platí i při zavření tažením; onboarding končí až po zavření, jinak by kořen appky sheet zrušil.
@@ -237,7 +264,11 @@ struct PairingView: View {
       guard !(PairingTrust.needsConsent(source) || existing != nil) || consented else { return }
       // Stejná pozvánka podruhé: párování už proběhlo, nebo kód neplatí.
       guard !model.usedInvites.contains(invite.inviteID) else {
-        if model.pairedMacs.contains(where: { $0.macID == invite.macID }) && !consented { dismiss() } else { error = LinkErrorCode.inviteUsed.message }
+        if model.pairedMacs.contains(where: { $0.macID == invite.macID }) && !consented {
+          dismiss()
+        } else {
+          error = LinkErrorCode.inviteUsed.message
+        }
         return
       }
       do {
@@ -249,11 +280,13 @@ struct PairingView: View {
       } catch PhoneLinkError.outdated(let outdated) {
         error = outdated.message
       } catch PhoneLinkError.timeout {
-        self.error = String(localized: "Mac se nepodařilo najít. Měj obě zařízení blízko u sebe a appku na Macu spuštěnou.")
+        self.error = String(
+          localized: "Mac se nepodařilo najít. Měj obě zařízení blízko u sebe a appku na Macu spuštěnou.")
       } catch let error where error.linkDisposition == .cancelled {
       } catch {
         // Bez zobrazeného kódu pozvánka zůstává platná (žádná služba ji neověřila); po kódu je spotřebovaná.
-        self.error = model.usedInvites.contains(invite.inviteID)
+        self.error =
+          model.usedInvites.contains(invite.inviteID)
           ? String(localized: "Kód už neplatí. Na Macu zobraz nový.")
           : String(localized: "Mac se nepodařilo ověřit. Zkus kód znovu, nebo na Macu zobraz nový.")
       }

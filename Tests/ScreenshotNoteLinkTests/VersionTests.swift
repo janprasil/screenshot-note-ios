@@ -28,7 +28,10 @@ final class VersionTests: XCTestCase {
     XCTAssertEqual(PairingInvite.protocolVersion(of: invite.url), linkProtocolVersion)
 
     for url in [invite.url, invite.legacyURL] {
-      let future = try XCTUnwrap(URL(string: url.absoluteString.replacingOccurrences(of: "v=\(linkProtocolVersion)&", with: "v=\(linkProtocolVersion + 1)&")))
+      let future = try XCTUnwrap(
+        URL(
+          string: url.absoluteString.replacingOccurrences(
+            of: "v=\(linkProtocolVersion)&", with: "v=\(linkProtocolVersion + 1)&")))
       XCTAssertNil(PairingInvite(url: future))
       XCTAssertEqual(PairingInvite.protocolVersion(of: future), linkProtocolVersion + 1)
     }
@@ -38,16 +41,21 @@ final class VersionTests: XCTestCase {
   func testDiscoveredMacVersion() {
     let endpoint = NWEndpoint.hostPort(host: "127.0.0.1", port: 1)
     XCTAssertNil(DiscoveredMac(name: "A", macID: nil, endpoint: endpoint, version: linkProtocolVersion).outdated)
-    XCTAssertEqual(DiscoveredMac(name: "B", macID: nil, endpoint: endpoint, version: linkProtocolVersion + 1).outdated, .phoneApp)
+    XCTAssertEqual(
+      DiscoveredMac(name: "B", macID: nil, endpoint: endpoint, version: linkProtocolVersion + 1).outdated, .phoneApp)
     XCTAssertNil(DiscoveredMac(name: "C", macID: nil, endpoint: endpoint).outdated)
   }
 
   /// Mac odmítne hello pro nesouhlas verzí; iPhone dostane, kterou appku aktualizovat.
   func testPhoneReportsWhichAppToUpdate() async throws {
-    for (macVersion, expected) in [(linkProtocolVersion + 1, LinkOutdated.phoneApp), (linkProtocolVersion - 1, .macApp), (nil, .unknown)] as [(Int?, LinkOutdated)] {
+    for (macVersion, expected) in [
+      (linkProtocolVersion + 1, LinkOutdated.phoneApp), (linkProtocolVersion - 1, .macApp), (nil, .unknown),
+    ] as [(Int?, LinkOutdated)] {
       let deviceID = UUID()
       let mac = PairedMac(macID: UUID(), macName: "Test", deviceKey: LinkCrypto.randomBytes(32))
-      let listener = try LinkListener(macID: mac.macID, macName: "Test", keys: [LinkCrypto.deviceIdentity(deviceID): LinkCrypto.devicePSK(mac.deviceKey)], advertise: false)
+      let listener = try LinkListener(
+        macID: mac.macID, macName: "Test",
+        keys: [LinkCrypto.deviceIdentity(deviceID): LinkCrypto.devicePSK(mac.deviceKey)], advertise: false)
       let ready = expectation(description: "listener ready")
       listener.onState = { if case .ready = $0 { ready.fulfill() } }
       listener.onConnection = { c in
@@ -60,7 +68,8 @@ final class VersionTests: XCTestCase {
       defer { listener.cancel() }
       let port = try XCTUnwrap(listener.port)
       do {
-        _ = try await PhoneLink(deviceID: deviceID, deviceName: "Phone").connect(to: mac, endpoint: .hostPort(host: "127.0.0.1", port: port))
+        _ = try await PhoneLink(deviceID: deviceID, deviceName: "Phone").connect(
+          to: mac, endpoint: .hostPort(host: "127.0.0.1", port: port))
         XCTFail("connected despite a version mismatch")
       } catch PhoneLinkError.outdated(let side) {
         XCTAssertEqual(side, expected, "mac version \(String(describing: macVersion))")

@@ -11,7 +11,9 @@ enum PairedMacStore {
     query[kSecReturnData as String] = true
     query[kSecMatchLimit as String] = kSecMatchLimitOne
     var item: CFTypeRef?
-    guard SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess, let data = item as? Data else { return [] }
+    guard SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess, let data = item as? Data else {
+      return []
+    }
     return (try? JSONDecoder().decode([PairedMac].self, from: data)) ?? []
   }
 
@@ -25,7 +27,10 @@ enum PairedMacStore {
   }
 
   private static func base() -> [String: Any] {
-    [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service, kSecAttrAccount as String: "all"]
+    [
+      kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
+      kSecAttrAccount as String: "all",
+    ]
   }
 }
 
@@ -63,7 +68,9 @@ struct RemoteSeriesState: Codable {
   static let file = "remote-series.json"
 
   static func load(macID: UUID?, now: Date = Date()) -> RemoteSeriesState? {
-    guard let s = FileStore.load(file, as: RemoteSeriesState.self), s.macID == macID, now.timeIntervalSince(s.updatedAt) < lifetime else { return nil }
+    guard let s = FileStore.load(file, as: RemoteSeriesState.self), s.macID == macID,
+      now.timeIntervalSince(s.updatedAt) < lifetime
+    else { return nil }
     return s
   }
 }
@@ -81,7 +88,9 @@ enum FileStore {
   }
 
   /// Fronta a stav série patří jen tomuto iPhonu: nejdou do zálohy. Náhledy obrazovky Macu se čtou jen odemčené.
-  static func save<T: Encodable>(_ value: T?, as name: String, protection: Data.WritingOptions = .completeFileProtectionUntilFirstUserAuthentication) {
+  static func save<T: Encodable>(
+    _ value: T?, as name: String, protection: Data.WritingOptions = .completeFileProtectionUntilFirstUserAuthentication
+  ) {
     var url = directory.appendingPathComponent(name)
     guard let value else { try? FileManager.default.removeItem(at: url); return }
     guard (try? JSONEncoder().encode(value).write(to: url, options: [.atomic, protection])) != nil else { return }

@@ -32,9 +32,16 @@ struct ScreenshotNoteApp: App {
         } else if url.scheme == PairingInvite.scheme {
           // Vlastní schéma může zachytit i jiná appka: pozvánka z něj se nepřijímá.
           model.versionNotice = String(localized: "Párovací kód naskenuj přímo ve Screenshot Note (Spárovat s Macem).")
-        } else if let outdated = LinkOutdated.of(inviteURL: url) { model.versionNotice = outdated.message } else { invite = PairingInvite(url: url) }
+        } else if let outdated = LinkOutdated.of(inviteURL: url) {
+          model.versionNotice = outdated.message
+        } else {
+          invite = PairingInvite(url: url)
+        }
       }
-      .alert(model.versionNotice ?? "", isPresented: Binding(get: { model.versionNotice != nil }, set: { if !$0 { model.versionNotice = nil } })) {
+      .alert(
+        model.versionNotice ?? "",
+        isPresented: Binding(get: { model.versionNotice != nil }, set: { if !$0 { model.versionNotice = nil } })
+      ) {
         Button("OK", role: .cancel) {}
       }
       .sheet(item: $invite) { PairingView(invite: $0, source: .link).environmentObject(model) }

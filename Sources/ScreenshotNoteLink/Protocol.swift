@@ -125,7 +125,10 @@ public struct FolderInfo: Codable, Equatable, Sendable, Identifiable {
   /// Smí se sem přidávat relace.
   public var writable: Bool
 
-  public init(id: LibraryID, name: String, parentFolderID: LibraryID? = nil, kind: FolderKind = .local, ownerName: String? = nil, accountName: String? = nil, writable: Bool = true) {
+  public init(
+    id: LibraryID, name: String, parentFolderID: LibraryID? = nil, kind: FolderKind = .local, ownerName: String? = nil,
+    accountName: String? = nil, writable: Bool = true
+  ) {
     self.id = id
     self.name = name
     self.parentFolderID = parentFolderID
@@ -144,7 +147,10 @@ public struct SessionInfo: Codable, Equatable, Sendable, Identifiable {
   public var updatedAt: Date
   public var isOpenOnMac: Bool
 
-  public init(id: LibraryID, title: String, folderID: LibraryID? = nil, subfolderID: LibraryID? = nil, updatedAt: Date, isOpenOnMac: Bool = false) {
+  public init(
+    id: LibraryID, title: String, folderID: LibraryID? = nil, subfolderID: LibraryID? = nil, updatedAt: Date,
+    isOpenOnMac: Bool = false
+  ) {
     self.id = id
     self.title = title
     self.folderID = folderID
@@ -172,7 +178,9 @@ public struct CaptureRequest: Codable, Equatable, Sendable {
   /// Jen výřez displeje; nil = celý displej. Starší Mac pole ignoruje.
   public var region: CaptureRegion?
 
-  public init(requestID: UUID = UUID(), seriesID: UUID, displayID: UInt32, target: SessionRef, region: CaptureRegion? = nil) {
+  public init(
+    requestID: UUID = UUID(), seriesID: UUID, displayID: UInt32, target: SessionRef, region: CaptureRegion? = nil
+  ) {
     self.requestID = requestID
     self.seriesID = seriesID
     self.displayID = displayID
@@ -193,7 +201,10 @@ public struct CaptureResult: Codable, Equatable, Sendable {
   /// Výřez, který Mac opravdu vyfotil. Nil: celý displej (i starší Mac, který výřez nezná).
   public var region: CaptureRegion?
 
-  public init(requestID: UUID, failure: CaptureFailure? = nil, indexInSeries: Int = 0, thumbnail: Data? = nil, region: CaptureRegion? = nil) {
+  public init(
+    requestID: UUID, failure: CaptureFailure? = nil, indexInSeries: Int = 0, thumbnail: Data? = nil,
+    region: CaptureRegion? = nil
+  ) {
     self.requestID = requestID
     self.failure = failure
     self.indexInSeries = indexInSeries
@@ -298,7 +309,10 @@ public struct BatchResult: Codable, Equatable, Sendable {
   public var notices: [DeliveryNotice]
   public var failure: DeliveryFailure?
 
-  public init(batchID: UUID, sessionID: LibraryID?, delivered: Int, skippedDuplicates: Int = 0, notices: [DeliveryNotice] = [], failure: DeliveryFailure? = nil) {
+  public init(
+    batchID: UUID, sessionID: LibraryID?, delivered: Int, skippedDuplicates: Int = 0, notices: [DeliveryNotice] = [],
+    failure: DeliveryFailure? = nil
+  ) {
     self.batchID = batchID
     self.sessionID = sessionID
     self.delivered = delivered

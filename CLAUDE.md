@@ -12,4 +12,5 @@ Read `README.md` first.
 - Keep at least `minimumCaptureInterval` between remote shots on both sides.
 - Run `swift test` after protocol changes; build the app with `xcodebuild -scheme ScreenshotNote -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build`.
 - Comments: short sentences.
+- Style: `.swift-format` (shared with the Mac app), checked in CI. Fix with `swift format -i -r Package.swift App Sources Tests Widgets scripts`. `git config blame.ignoreRevsFile .git-blame-ignore-revs` hides the formatting commit from blame.
 - UI text is Czech (source) and English in String Catalogs (`App/Resources/*.xcstrings`, `Widgets/Localizable.xcstrings`). Text built as `String` must use `String(localized:)`; counts use plural variations. Refresh keys with `xcodebuild -exportLocalizations` and translate new ones.

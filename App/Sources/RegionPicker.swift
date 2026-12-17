@@ -40,7 +40,11 @@ struct RegionPicker: View {
       .toolbar {
         ToolbarItem(placement: .cancellationAction) { Button("Zrušit") { dismiss() } }
         if region != nil {
-          ToolbarItem(placement: .primaryAction) { Button("Znovu") { stroke = []; region = nil } }
+          ToolbarItem(placement: .primaryAction) {
+            Button("Znovu") {
+              stroke = []; region = nil
+            }
+          }
         }
       }
       .task { await model.refreshDisplays() }
@@ -54,9 +58,13 @@ struct RegionPicker: View {
         preview.frame(width: size.width, height: size.height)
         // Mimo výřez ztmavené.
         if let region {
-          let rect = CGRect(x: region.x * size.width, y: region.y * size.height, width: region.width * size.width, height: region.height * size.height)
-          Path { p in p.addRect(CGRect(origin: .zero, size: size)); p.addRect(rect) }
-            .fill(Color.black.opacity(0.45), style: FillStyle(eoFill: true))
+          let rect = CGRect(
+            x: region.x * size.width, y: region.y * size.height, width: region.width * size.width,
+            height: region.height * size.height)
+          Path { p in
+            p.addRect(CGRect(origin: .zero, size: size)); p.addRect(rect)
+          }
+          .fill(Color.black.opacity(0.45), style: FillStyle(eoFill: true))
           Rectangle().path(in: rect).stroke(Color.snHeroCTA, lineWidth: 2)
         }
         Path { p in

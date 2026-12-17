@@ -35,7 +35,9 @@ struct SettingsView: View {
           }
         }
         ForEach(model.pairedMacs) { mac in
-          NavigationLink { MacDetailView(macID: mac.macID) } label: {
+          NavigationLink {
+            MacDetailView(macID: mac.macID)
+          } label: {
             HStack {
               Text(mac.macName)
               Spacer()
@@ -43,7 +45,11 @@ struct SettingsView: View {
             }
           }
         }
-        NavigationLink { FindMacView() } label: { Text("Přidat Mac").fontWeight(.semibold).foregroundStyle(Color.snAccent) }
+        NavigationLink {
+          FindMacView()
+        } label: {
+          Text("Přidat Mac").fontWeight(.semibold).foregroundStyle(Color.snAccent)
+        }
       } header: {
         Text("Macy")
       } footer: {
@@ -56,7 +62,9 @@ struct SettingsView: View {
         Text("Chování")
       } footer: {
         if activitiesEnabled {
-          Text("Na zamčené obrazovce a v Dynamic Islandu ukáže běžící nahrávání s tlačítkem Ukončit. Název relace se tam a v připomínce ukáže, jen když ho zapneš.")
+          Text(
+            "Na zamčené obrazovce a v Dynamic Islandu ukáže běžící nahrávání s tlačítkem Ukončit. Název relace se tam a v připomínce ukáže, jen když ho zapneš."
+          )
         } else {
           Text("Živé aktivity jsou pro Screenshot Note vypnuté v Nastavení iOS.")
         }
@@ -71,13 +79,23 @@ struct SettingsView: View {
       Section("O aplikaci") {
         // Během nahrávání by se ukázka smíchala se skutečným nahráváním.
         if model.demo {
-          Button { model.exitDemo() } label: { SettingsRow(title: "Ukončit ukázku", symbol: nil) }
+          Button {
+            model.exitDemo()
+          } label: {
+            SettingsRow(title: "Ukončit ukázku", symbol: nil)
+          }
         } else if model.recording == nil {
-          Button { model.enterDemo() } label: { SettingsRow(title: "Vyzkoušet ukázku", symbol: nil) }
+          Button {
+            model.enterDemo()
+          } label: {
+            SettingsRow(title: "Vyzkoušet ukázku", symbol: nil)
+          }
         }
         Link(destination: WebLinks.privacy) { SettingsRow(title: "Ochrana osobních údajů", symbol: "arrow.up.right") }
         Link(destination: WebLinks.terms) { SettingsRow(title: "Podmínky použití", symbol: "arrow.up.right") }
-        Link(destination: WebLinks.sourceLicense) { SettingsRow(title: "Licence open source", symbol: "arrow.up.right") }
+        Link(destination: WebLinks.sourceLicense) {
+          SettingsRow(title: "Licence open source", symbol: "arrow.up.right")
+        }
         Link(destination: WebLinks.help) { SettingsRow(title: "Podpora a zpětná vazba", symbol: "arrow.up.right") }
       }
       Section {
@@ -89,7 +107,9 @@ struct SettingsView: View {
     }
     .navigationTitle("Nastavení")
     // Přepínač v Nastavení iOS se mohl mezitím změnit.
-    .onChange(of: scenePhase, initial: true) { _, _ in activitiesEnabled = ActivityAuthorizationInfo().areActivitiesEnabled }
+    .onChange(of: scenePhase, initial: true) { _, _ in
+      activitiesEnabled = ActivityAuthorizationInfo().areActivitiesEnabled
+    }
   }
 
   static var version: String {
@@ -109,7 +129,10 @@ struct SettingsRow: View {
     HStack {
       Text(title).foregroundStyle(Color.snText)
       Spacer()
-      if let symbol { Image(systemName: symbol).font(.footnote.weight(.semibold)).foregroundStyle(Color.snMuted).accessibilityHidden(true) }
+      if let symbol {
+        Image(systemName: symbol).font(.footnote.weight(.semibold)).foregroundStyle(Color.snMuted).accessibilityHidden(
+          true)
+      }
     }
   }
 }
@@ -152,7 +175,9 @@ struct MacDetailView: View {
         Section {
           LabeledContent("Název", value: mac.macName)
           LabeledContent("Stav") { MacStatusText(mac: mac) }
-          if mac.macID == model.activeMacID, case .unavailable(let reason) = model.connection, model.discovered.contains(where: { $0.macID == mac.macID }) {
+          if mac.macID == model.activeMacID, case .unavailable(let reason) = model.connection,
+            model.discovered.contains(where: { $0.macID == mac.macID })
+          {
             Text(reason).font(.footnote).foregroundStyle(Color.snMuted)
           }
           if waiting > 0 {
@@ -191,9 +216,13 @@ struct MacDetailView: View {
       Button("Zrušit", role: .cancel) {}
     } message: {
       if lastMac, pending > 0 || recordingHere {
-        Text("iPhone zapomene klíč k tomuto Macu. Dávky ve frontě zůstanou a odejdou, až tento Mac znovu spáruješ. Frontu můžeš i smazat.")
+        Text(
+          "iPhone zapomene klíč k tomuto Macu. Dávky ve frontě zůstanou a odejdou, až tento Mac znovu spáruješ. Frontu můžeš i smazat."
+        )
       } else if waiting > 0 || recordingHere {
-        Text("iPhone zapomene klíč k tomuto Macu. Dávky ve frontě i z běžícího nahrávání zůstanou a půjde je poslat do jiného Macu.")
+        Text(
+          "iPhone zapomene klíč k tomuto Macu. Dávky ve frontě i z běžícího nahrávání zůstanou a půjde je poslat do jiného Macu."
+        )
       } else {
         Text("iPhone zapomene klíč k tomuto Macu. Pro další spojení bude potřeba nové párování.")
       }

@@ -25,19 +25,23 @@ enum LiveActivityController {
       default: return nil
       }
     }
-    let steps = LiveActivityPlan.steps(recordingKey: recording?.key, ended: recording?.endedAt != nil, enabled: enabled, existing: existing)
+    let steps = LiveActivityPlan.steps(
+      recordingKey: recording?.key, ended: recording?.endedAt != nil, enabled: enabled, existing: existing)
     for step in steps {
       switch step {
       case .remove(let id):
         await activities.first { $0.id == id }?.end(nil, dismissalPolicy: .immediate)
       case .showEnded(let id):
-        if let recording { await activities.first { $0.id == id }?.end(RecordingActivity.content(recording), dismissalPolicy: .default) }
+        if let recording {
+          await activities.first { $0.id == id }?.end(RecordingActivity.content(recording), dismissalPolicy: .default)
+        }
       case .update(let id):
         if let recording { await activities.first { $0.id == id }?.update(RecordingActivity.content(recording)) }
       case .request:
         guard let recording, ActivityAuthorizationInfo().areActivitiesEnabled else { continue }
         _ = try? Activity.request(
-          attributes: RecordingActivityAttributes(key: recording.key, targetTitle: showsTitle ? recording.targetTitle : ""),
+          attributes: RecordingActivityAttributes(
+            key: recording.key, targetTitle: showsTitle ? recording.targetTitle : ""),
           content: RecordingActivity.content(recording),
           pushType: nil)
       }

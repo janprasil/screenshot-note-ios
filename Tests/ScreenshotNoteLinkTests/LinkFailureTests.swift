@@ -17,8 +17,10 @@ final class LinkFailureTests: XCTestCase {
     XCTAssertEqual((NWError.tls(errSSLHandshakeFail) as Error).linkDisposition, .unverifiedTLS)
     XCTAssertEqual(PhoneLinkError.unverified.linkDisposition, .unverifiedTLS)
     // Služba, která spojení nedokončí nebo odpoví nesmyslem, nezastaví hledání dalších.
-    for error: Error in [PhoneLinkError.timeout, PhoneLinkError.closed, PhoneLinkError.unexpected("mac mismatch"),
-                         NWError.posix(.ECONNREFUSED), NWError.posix(.ECONNRESET), URLError(.badServerResponse)] {
+    for error: Error in [
+      PhoneLinkError.timeout, PhoneLinkError.closed, PhoneLinkError.unexpected("mac mismatch"),
+      NWError.posix(.ECONNREFUSED), NWError.posix(.ECONNRESET), URLError(.badServerResponse),
+    ] {
       XCTAssertEqual(error.linkDisposition, .tryNextCandidate, "\(error)")
     }
     XCTAssertTrue(LinkFailureDisposition.tryNextCandidate.triesNext && LinkFailureDisposition.unverifiedTLS.triesNext)
@@ -35,7 +37,11 @@ final class LinkFailureTests: XCTestCase {
     let real = try await realMac(phoneID: phoneID, paired: paired)
     defer { real.cancel() }
     let phone = PhoneLink(deviceID: phoneID, deviceName: "iPhone")
-    let session = try await phone.connect(to: paired, candidates: [.hostPort(host: "127.0.0.1", port: try await spoof.port()), .hostPort(host: "127.0.0.1", port: real.port!)])
+    let session = try await phone.connect(
+      to: paired,
+      candidates: [
+        .hostPort(host: "127.0.0.1", port: try await spoof.port()), .hostPort(host: "127.0.0.1", port: real.port!),
+      ])
     XCTAssertEqual(session.macName, "Real")
     session.close()
   }
@@ -44,7 +50,9 @@ final class LinkFailureTests: XCTestCase {
   func testRejectionFromTheVerifiedMacIsTerminal() async throws {
     let phoneID = UUID(), macID = self.macID
     let paired = PairedMac(macID: macID, macName: "Mac", deviceKey: LinkCrypto.randomBytes(32))
-    let rejecting = try LinkListener(macID: macID, macName: "Rejecting", keys: [LinkCrypto.deviceIdentity(phoneID): LinkCrypto.devicePSK(paired.deviceKey)], advertise: false)
+    let rejecting = try LinkListener(
+      macID: macID, macName: "Rejecting",
+      keys: [LinkCrypto.deviceIdentity(phoneID): LinkCrypto.devicePSK(paired.deviceKey)], advertise: false)
     rejecting.onConnection = { c in c.onFrame = { _ in c.send(Frame(.error(.notPaired))) } }
     try await start(rejecting)
     defer { rejecting.cancel() }
@@ -52,7 +60,8 @@ final class LinkFailureTests: XCTestCase {
     defer { real.cancel() }
     let phone = PhoneLink(deviceID: phoneID, deviceName: "iPhone")
     do {
-      _ = try await phone.connect(to: paired, candidates: [rejecting, real].map { .hostPort(host: "127.0.0.1", port: $0.port!) })
+      _ = try await phone.connect(
+        to: paired, candidates: [rejecting, real].map { .hostPort(host: "127.0.0.1", port: $0.port!) })
       XCTFail("a verified rejection must not fall through to the next service")
     } catch PhoneLinkError.rejected(.notPaired) {
     } catch { XCTFail("unexpected \(error)") }
@@ -65,18 +74,29 @@ final class LinkFailureTests: XCTestCase {
     let paired = PairedMac(macID: macID, macName: "Mac", deviceKey: LinkCrypto.randomBytes(32))
     let closing = try RawSpoof(reply: nil)
     defer { closing.cancel() }
-    let foreign = try LinkListener(macID: macID, macName: "Foreign", keys: [LinkCrypto.deviceIdentity(phoneID): SymmetricKey(size: .bits256)], advertise: false)
+    let foreign = try LinkListener(
+      macID: macID, macName: "Foreign", keys: [LinkCrypto.deviceIdentity(phoneID): SymmetricKey(size: .bits256)],
+      advertise: false)
     try await start(foreign)
     defer { foreign.cancel() }
     let real = try await realMac(phoneID: phoneID, paired: paired)
     defer { real.cancel() }
     let phone = PhoneLink(deviceID: phoneID, deviceName: "iPhone")
     let closingPort = try await closing.port()
-    let session = try await phone.connect(to: paired, candidates: [.hostPort(host: "127.0.0.1", port: closingPort), .hostPort(host: "127.0.0.1", port: foreign.port!), .hostPort(host: "127.0.0.1", port: real.port!)])
+    let session = try await phone.connect(
+      to: paired,
+      candidates: [
+        .hostPort(host: "127.0.0.1", port: closingPort), .hostPort(host: "127.0.0.1", port: foreign.port!),
+        .hostPort(host: "127.0.0.1", port: real.port!),
+      ])
     XCTAssertEqual(session.macName, "Real")
     session.close()
     do {
-      _ = try await phone.connect(to: paired, candidates: [.hostPort(host: "127.0.0.1", port: closingPort), .hostPort(host: "127.0.0.1", port: foreign.port!)])
+      _ = try await phone.connect(
+        to: paired,
+        candidates: [
+          .hostPort(host: "127.0.0.1", port: closingPort), .hostPort(host: "127.0.0.1", port: foreign.port!),
+        ])
       XCTFail("connected without the real Mac")
     } catch {
       XCTAssertNotEqual(error as? PhoneLinkError, .unverified)
@@ -89,7 +109,9 @@ final class LinkFailureTests: XCTestCase {
     let phoneID = UUID(), macID = self.macID
     let paired = PairedMac(macID: macID, macName: "Mac", deviceKey: LinkCrypto.randomBytes(32))
     // Zná klíč iPhonu, ale hlásí jiné macID.
-    let mismatch = try LinkListener(macID: UUID(), macName: "Other", keys: [LinkCrypto.deviceIdentity(phoneID): LinkCrypto.devicePSK(paired.deviceKey)], advertise: false)
+    let mismatch = try LinkListener(
+      macID: UUID(), macName: "Other",
+      keys: [LinkCrypto.deviceIdentity(phoneID): LinkCrypto.devicePSK(paired.deviceKey)], advertise: false)
     mismatch.onConnection = { c in
       let nonce = LinkCrypto.randomBytes(16)
       c.onFrame = { frame in
@@ -99,18 +121,22 @@ final class LinkFailureTests: XCTestCase {
     }
     try await start(mismatch)
     defer { mismatch.cancel() }
-    let foreign = try LinkListener(macID: macID, macName: "Foreign", keys: [LinkCrypto.deviceIdentity(phoneID): SymmetricKey(size: .bits256)], advertise: false)
+    let foreign = try LinkListener(
+      macID: macID, macName: "Foreign", keys: [LinkCrypto.deviceIdentity(phoneID): SymmetricKey(size: .bits256)],
+      advertise: false)
     try await start(foreign)
     defer { foreign.cancel() }
     let phone = PhoneLink(deviceID: phoneID, deviceName: "iPhone")
     do {
-      _ = try await phone.connect(to: paired, candidates: [mismatch, foreign].map { .hostPort(host: "127.0.0.1", port: $0.port!) })
+      _ = try await phone.connect(
+        to: paired, candidates: [mismatch, foreign].map { .hostPort(host: "127.0.0.1", port: $0.port!) })
       XCTFail("connected without the real Mac")
     } catch PhoneLinkError.unexpected(let reason) {
       XCTAssertEqual(reason, "mac mismatch")
     } catch { XCTFail("unexpected \(error)") }
     do {
-      _ = try await phone.connect(to: paired, candidates: [foreign].map { .hostPort(host: "127.0.0.1", port: $0.port!) })
+      _ = try await phone.connect(
+        to: paired, candidates: [foreign].map { .hostPort(host: "127.0.0.1", port: $0.port!) })
       XCTFail("connected to a foreign key")
     } catch { XCTAssertEqual(error as? PhoneLinkError, .unverified, "only TLS failures: \(error)") }
     do {
@@ -127,7 +153,8 @@ final class LinkFailureTests: XCTestCase {
     let closing = try RawSpoof(reply: nil)
     defer { closing.cancel() }
     let otherSecret = PairingInvite(inviteID: invite.inviteID, macID: macID, macName: "Spoof")
-    let foreign = try LinkListener(macID: macID, macName: "Spoof", keys: [otherSecret.pskIdentity: otherSecret.psk], advertise: false)
+    let foreign = try LinkListener(
+      macID: macID, macName: "Spoof", keys: [otherSecret.pskIdentity: otherSecret.psk], advertise: false)
     try await start(foreign)
     defer { foreign.cancel() }
     let real = try LinkListener(macID: macID, macName: "Real", keys: [invite.pskIdentity: invite.psk], advertise: false)
@@ -135,7 +162,11 @@ final class LinkFailureTests: XCTestCase {
       c.onFrame = { frame in
         switch frame.message {
         case .pairRequest:
-          c.send(Frame(.pairChallenge(macNonce: LinkCrypto.randomBytes(16), macKey: Curve25519.KeyAgreement.PrivateKey().publicKey.rawRepresentation)))
+          c.send(
+            Frame(
+              .pairChallenge(
+                macNonce: LinkCrypto.randomBytes(16),
+                macKey: Curve25519.KeyAgreement.PrivateKey().publicKey.rawRepresentation)))
           c.send(Frame(.pairAccepted(PairAccepted(macID: macID, macName: "Real"))))
         case .pairConfirmed: c.send(Frame(.pairFinished))
         default: break
@@ -147,14 +178,19 @@ final class LinkFailureTests: XCTestCase {
     let phone = PhoneLink(deviceID: UUID(), deviceName: "iPhone")
     var codes = 0
     let closingPort = try await closing.port()
-    for endpoint: NWEndpoint in [.hostPort(host: "127.0.0.1", port: closingPort), .hostPort(host: "127.0.0.1", port: foreign.port!)] {
+    for endpoint: NWEndpoint in [
+      .hostPort(host: "127.0.0.1", port: closingPort), .hostPort(host: "127.0.0.1", port: foreign.port!),
+    ] {
       do {
-        _ = try await phone.pair(invite: invite, endpoint: endpoint) { _ in codes += 1; return true }
+        _ = try await phone.pair(invite: invite, endpoint: endpoint) { _ in
+          codes += 1; return true
+        }
         XCTFail("paired with a spoof")
       } catch { XCTAssertTrue(error.linkDisposition.triesNext, "\(error)") }
     }
     XCTAssertEqual(codes, 0, "a spoof never gets as far as the code")
-    let mac = try await phone.pair(invite: invite, endpoint: .hostPort(host: "127.0.0.1", port: real.port!)) { _ in true }
+    let mac = try await phone.pair(invite: invite, endpoint: .hostPort(host: "127.0.0.1", port: real.port!)) { _ in true
+    }
     XCTAssertEqual(mac.macName, "Real")
   }
 
@@ -174,15 +210,21 @@ final class LinkFailureTests: XCTestCase {
   // MARK: Pomocníci
 
   func realMac(phoneID: UUID, paired: PairedMac) async throws -> LinkListener {
-    let real = try LinkListener(macID: paired.macID, macName: "Real", keys: [LinkCrypto.deviceIdentity(phoneID): LinkCrypto.devicePSK(paired.deviceKey)], advertise: false)
+    let real = try LinkListener(
+      macID: paired.macID, macName: "Real",
+      keys: [LinkCrypto.deviceIdentity(phoneID): LinkCrypto.devicePSK(paired.deviceKey)], advertise: false)
     let macID = paired.macID
     real.onConnection = { c in
       let nonce = LinkCrypto.randomBytes(16)
       c.onFrame = { frame in
         guard case .hello(let hello) = frame.message else { return }
         if let proof = hello.proof {
-          if LinkCrypto.verify(proof: proof, deviceKey: paired.deviceKey, nonce: nonce, deviceID: phoneID) { c.send(Frame(.ready(macID: macID, macName: "Real"))) }
-        } else { c.send(Frame(.challenge(nonce: nonce))) }
+          if LinkCrypto.verify(proof: proof, deviceKey: paired.deviceKey, nonce: nonce, deviceID: phoneID) {
+            c.send(Frame(.ready(macID: macID, macName: "Real")))
+          }
+        } else {
+          c.send(Frame(.challenge(nonce: nonce)))
+        }
       }
     }
     try await start(real)

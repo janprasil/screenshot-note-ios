@@ -13,26 +13,43 @@ struct HomeView: View {
     ScrollView {
       VStack(alignment: .leading, spacing: 20) {
         if model.activeMac == nil, !model.demo {
-          NavigationLink { FindMacView() } label: { MacStatusCard() }.buttonStyle(.plain)
+          NavigationLink {
+            FindMacView()
+          } label: {
+            MacStatusCard()
+          }.buttonStyle(.plain)
         } else {
           MacStatusCard()
         }
         if let recording = model.recording {
-          NavigationLink { RecordingView() } label: {
-            Label(recording.endedAt != nil ? "Nahrávání do \(recording.targetTitle) je ukončené, zkontroluj ho" : "Nahrávání do \(recording.targetTitle) běží",
-                  systemImage: recording.endedAt != nil ? "stop.circle" : "record.circle")
-              .font(.headline).foregroundStyle(.white)
-              .frame(maxWidth: .infinity, minHeight: 54).background(Color.snHero, in: RoundedRectangle(cornerRadius: 14))
+          NavigationLink {
+            RecordingView()
+          } label: {
+            Label(
+              recording.endedAt != nil
+                ? "Nahrávání do \(recording.targetTitle) je ukončené, zkontroluj ho"
+                : "Nahrávání do \(recording.targetTitle) běží",
+              systemImage: recording.endedAt != nil ? "stop.circle" : "record.circle"
+            )
+            .font(.headline).foregroundStyle(.white)
+            .frame(maxWidth: .infinity, minHeight: 54).background(Color.snHero, in: RoundedRectangle(cornerRadius: 14))
           }
         }
-        NavigationLink { RemoteView() } label: {
-          ActionCard(symbol: "viewfinder", title: "Vyfotit obrazovku Macu",
-                     text: model.isConnected ? "Vyber displej a zmáčkni spoušť. Snímek pořídí Mac." : "Spoušť potřebuje připojený Mac.")
+        NavigationLink {
+          RemoteView()
+        } label: {
+          ActionCard(
+            symbol: "viewfinder", title: "Vyfotit obrazovku Macu",
+            text: model.isConnected
+              ? "Vyber displej a zmáčkni spoušť. Snímek pořídí Mac." : "Spoušť potřebuje připojený Mac.")
         }
         .disabled(!model.isConnected)
-        NavigationLink { RecordSetupView() } label: {
-          ActionCard(symbol: "iphone.radiowaves.left.and.right", title: "Nahrát obrazovku iPhonu",
-                     text: "Zapni nahrávání a pořizuj screenshoty i záznamy obrazovky. Na konci je pošleš do jedné relace.")
+        NavigationLink {
+          RecordSetupView()
+        } label: {
+          ActionCard(
+            symbol: "iphone.radiowaves.left.and.right", title: "Nahrát obrazovku iPhonu",
+            text: "Zapni nahrávání a pořizuj screenshoty i záznamy obrazovky. Na konci je pošleš do jedné relace.")
         }
         .disabled(model.recording != nil || (model.activeMac == nil && !model.demo))
         QueueSummary()
@@ -42,10 +59,16 @@ struct HomeView: View {
     .screen()
     .navigationTitle("Screenshot Note")
     .toolbar {
-      NavigationLink { SettingsView() } label: { Image(systemName: "gearshape") }
-        .accessibilityLabel("Nastavení")
+      NavigationLink {
+        SettingsView()
+      } label: {
+        Image(systemName: "gearshape")
+      }
+      .accessibilityLabel("Nastavení")
     }
-    .refreshable { await model.connectIfPossible(); await model.refreshLibrary() }
+    .refreshable {
+      await model.connectIfPossible(); await model.refreshLibrary()
+    }
     .navigationDestination(item: $route) { route in
       RecordingView(reviewOnAppear: route == .review)
     }
@@ -56,7 +79,9 @@ struct HomeView: View {
       case .settings: SettingsView()
       }
     }
-    .onAppear { takeRoute(); takeShot() }
+    .onAppear {
+      takeRoute(); takeShot()
+    }
     .onChange(of: model.demo) { _, _ in takeShot() }
     .onChange(of: model.recordingRoute) { _, _ in takeRoute() }
   }
@@ -84,7 +109,8 @@ struct MacStatusCard: View {
         Image(systemName: "laptopcomputer").foregroundStyle(Color.snAccent)
           .frame(width: 40, height: 40).background(Color.snSecondary, in: RoundedRectangle(cornerRadius: 10))
         VStack(alignment: .leading, spacing: 2) {
-          Text(model.demo ? DemoData.mac.macName : model.activeMac?.macName ?? String(localized: "Žádný Mac")).font(.headline)
+          Text(model.demo ? DemoData.mac.macName : model.activeMac?.macName ?? String(localized: "Žádný Mac")).font(
+            .headline)
           Text(status).font(.footnote).foregroundStyle(color)
         }
         Spacer()
@@ -110,7 +136,8 @@ struct MacStatusCard: View {
   }
 
   var color: Color {
-    model.isConnected ? .snSuccess : (model.connection == .searching || model.connection == .connecting ? .snMuted : .snWarning)
+    model.isConnected
+      ? .snSuccess : (model.connection == .searching || model.connection == .connecting ? .snMuted : .snWarning)
   }
 }
 
@@ -142,12 +169,18 @@ struct QueueSummary: View {
 
   var body: some View {
     let waiting = model.queue.filter { $0.status != .delivered }
-    NavigationLink { QueueView() } label: {
-      Label(waiting.isEmpty ? "Fronta je prázdná. Vše je odeslané do Macu." : "Ve frontě: \(String(localized: "\(waiting.reduce(0) { $0 + $1.assetIDs.count }) položek")) z \(waiting.count) nahrávání",
-            systemImage: waiting.isEmpty ? "checkmark.circle" : "clock")
-        .font(.subheadline).foregroundStyle(waiting.isEmpty ? Color.snMuted : Color.snWarning)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(14).background(Color.snSecondary, in: RoundedRectangle(cornerRadius: 12))
+    NavigationLink {
+      QueueView()
+    } label: {
+      Label(
+        waiting.isEmpty
+          ? "Fronta je prázdná. Vše je odeslané do Macu."
+          : "Ve frontě: \(String(localized: "\(waiting.reduce(0) { $0 + $1.assetIDs.count }) položek")) z \(waiting.count) nahrávání",
+        systemImage: waiting.isEmpty ? "checkmark.circle" : "clock"
+      )
+      .font(.subheadline).foregroundStyle(waiting.isEmpty ? Color.snMuted : Color.snWarning)
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .padding(14).background(Color.snSecondary, in: RoundedRectangle(cornerRadius: 12))
     }
   }
 }
@@ -189,7 +222,8 @@ struct RemoteView: View {
         HStack {
           Image(systemName: "folder").foregroundStyle(Color.snAccent)
           VStack(alignment: .leading) {
-            Text(lockedToOpen ? "Do relace otevřené na Macu" : "Do relace").font(.caption).foregroundStyle(Color.snMuted)
+            Text(lockedToOpen ? "Do relace otevřené na Macu" : "Do relace").font(.caption).foregroundStyle(
+              Color.snMuted)
             (targetTitle.isEmpty ? Text("Vyber relaci") : Text(verbatim: targetTitle)).font(.headline)
           }
           Spacer()
@@ -202,7 +236,9 @@ struct RemoteView: View {
       }
       LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
         ForEach(model.displays) { d in
-          Button { displayID = d.id } label: {
+          Button {
+            displayID = d.id
+          } label: {
             VStack(alignment: .leading, spacing: 4) {
               DisplayPreview(data: d.thumbnail)
               Text(d.name).font(.subheadline.weight(.semibold)).lineLimit(1)
@@ -210,7 +246,9 @@ struct RemoteView: View {
             }
             .padding(12).frame(maxWidth: .infinity, alignment: .leading)
             .background(Color.snSurface, in: RoundedRectangle(cornerRadius: 14))
-            .overlay(RoundedRectangle(cornerRadius: 14).stroke(displayID == d.id ? Color.snPrimary : Color.snBorder, lineWidth: 2))
+            .overlay(
+              RoundedRectangle(cornerRadius: 14).stroke(
+                displayID == d.id ? Color.snPrimary : Color.snBorder, lineWidth: 2))
           }
           .buttonStyle(.plain)
           .accessibilityAddTraits(displayID == d.id ? .isSelected : [])
@@ -234,7 +272,8 @@ struct RemoteView: View {
         .accessibilityAction(named: "Vyfotit výřez") { pickRegion() }
       Text("Podrž pro výřez").font(.caption).foregroundStyle(Color.snMuted).frame(maxWidth: .infinity)
       if let message {
-        Text(message).font(.footnote).foregroundStyle(Color.snMuted).multilineTextAlignment(.center).frame(maxWidth: .infinity)
+        Text(message).font(.footnote).foregroundStyle(Color.snMuted).multilineTextAlignment(.center).frame(
+          maxWidth: .infinity)
       }
       Spacer()
       if shots > 0 {
@@ -251,12 +290,13 @@ struct RemoteView: View {
         .accessibilityElement(children: .combine)
       }
       if finished {
-        Text("Série čeká na Macu na kontrolu a uložení.").font(.subheadline).foregroundStyle(Color.snSuccess).frame(maxWidth: .infinity)
+        Text("Série čeká na Macu na kontrolu a uložení.").font(.subheadline).foregroundStyle(Color.snSuccess).frame(
+          maxWidth: .infinity)
       }
       Button("Dokončit a ukázat na Macu") { finish() }
-      .buttonStyle(PrimaryButton(fill: shots > 0 ? .snHero : .snSecondary, text: shots > 0 ? .white : .snMuted))
-      // Snímek v letu patří do téhle série; Dokončit počká na něj.
-      .disabled(shots == 0 || cooling || finishing)
+        .buttonStyle(PrimaryButton(fill: shots > 0 ? .snHero : .snSecondary, text: shots > 0 ? .white : .snMuted))
+        // Snímek v letu patří do téhle série; Dokončit počká na něj.
+        .disabled(shots == 0 || cooling || finishing)
     }
     .padding(.bottom, 12)
     .screen()
@@ -321,7 +361,8 @@ struct RemoteView: View {
       // Série rozpracovaná před ukončením appky pokračuje.
       if shots == 0, !model.demo, let saved = RemoteSeriesState.load(macID: model.activeMacID) {
         seriesID = saved.seriesID; target = saved.target; targetTitle = saved.title; shots = saved.shots
-        thumbData = saved.thumbs; thumbs = saved.thumbs.compactMap { LinkThumbnail.image($0).map(UIImage.init(cgImage:)) }
+        thumbData = saved.thumbs;
+        thumbs = saved.thumbs.compactMap { LinkThumbnail.image($0).map(UIImage.init(cgImage:)) }
       }
       followOpenSession()
       // Bez otevřené relace na Macu je výchozí nová relace.
@@ -362,15 +403,20 @@ struct RemoteView: View {
         message = String(localized: "Fotím za \(delay) s…")
         try? await Task.sleep(nanoseconds: UInt64(delay) * 1_000_000_000)
       }
-      async let cooldown: Void = { try? await Task.sleep(nanoseconds: UInt64(minimumCaptureInterval * 1_000_000_000)) }()
+      async let cooldown: Void = {
+        try? await Task.sleep(nanoseconds: UInt64(minimumCaptureInterval * 1_000_000_000))
+      }()
       do {
-        let result = try await model.capture(displayID: displayID, seriesID: series, target: target, index: shots, region: region)
+        let result = try await model.capture(
+          displayID: displayID, seriesID: series, target: target, index: shots, region: region)
         // Mezitím jiná relace: odpověď patří staré sérii.
         if let result, series == seriesID {
           if let failure = result.failure {
             message = failure.message
             // Odpojený displej: výběr přejde na displej, který Mac pořád má.
-            if failure == .displayGone, !model.displays.contains(where: { $0.id == displayID }) { self.displayID = model.displays.first?.id }
+            if failure == .displayGone, !model.displays.contains(where: { $0.id == displayID }) {
+              self.displayID = model.displays.first?.id
+            }
             if failure == .targetUnavailable { targetLost = true }
           } else {
             // Pořadí drží Mac; iPhone ho jen ukazuje.
@@ -380,7 +426,8 @@ struct RemoteView: View {
               thumbs = Array((thumbs + [image]).suffix(4)); thumbData = Array((thumbData + [data]).suffix(4))
             }
             // Starší Mac výřez nezná a vyfotí celý displej.
-            message = region != nil && result.region == nil && !model.demo
+            message =
+              region != nil && result.region == nil && !model.demo
               ? String(localized: "Mac vyfotil celou obrazovku. Výřez umí novější Screenshot Note na Macu.") : nil
             finished = false
             saveSeries()
@@ -422,7 +469,10 @@ struct RemoteView: View {
 
   func saveSeries() {
     guard !model.demo, let target, let macID = model.activeMacID else { return }
-    FileStore.save(RemoteSeriesState(seriesID: seriesID, macID: macID, target: target, title: targetTitle, shots: shots, thumbs: thumbData, updatedAt: Date()), as: RemoteSeriesState.file, protection: .completeFileProtection)
+    FileStore.save(
+      RemoteSeriesState(
+        seriesID: seriesID, macID: macID, target: target, title: targetTitle, shots: shots, thumbs: thumbData,
+        updatedAt: Date()), as: RemoteSeriesState.file, protection: .completeFileProtection)
   }
 }
 
@@ -455,10 +505,10 @@ struct ShotThumbnail: View {
   let image: UIImage
   var body: some View {
     Image(uiImage: image).resizable().aspectRatio(contentMode: .fill)
-    .frame(width: 44, height: 30).clipped()
-    .clipShape(RoundedRectangle(cornerRadius: 5))
-    .overlay(RoundedRectangle(cornerRadius: 5).stroke(Color.white, lineWidth: 2))
-    .shadow(color: .black.opacity(0.2), radius: 1.5, y: 1)
-    .accessibilityHidden(true)
+      .frame(width: 44, height: 30).clipped()
+      .clipShape(RoundedRectangle(cornerRadius: 5))
+      .overlay(RoundedRectangle(cornerRadius: 5).stroke(Color.white, lineWidth: 2))
+      .shadow(color: .black.opacity(0.2), radius: 1.5, y: 1)
+      .accessibilityHidden(true)
   }
 }

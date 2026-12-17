@@ -36,7 +36,9 @@ enum RecordingStore {
   /// Bez nároku na App Group (nepodepsaný build) zůstává stav v Application Support appky.
   static var directory: URL {
     let fm = FileManager.default
-    let url = fm.containerURL(forSecurityApplicationGroupIdentifier: appGroup) ?? fm.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+    let url =
+      fm.containerURL(forSecurityApplicationGroupIdentifier: appGroup)
+      ?? fm.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
     try? fm.createDirectory(at: url, withIntermediateDirectories: true)
     return url
   }
@@ -47,7 +49,9 @@ enum RecordingStore {
       return try? JSONDecoder().decode(RecordingState.self, from: data)
     }
     migrateOnce()
-    guard let data = (try? Data(contentsOf: directory.appendingPathComponent(file))) ?? (try? Data(contentsOf: legacyURL)) else { return nil }
+    guard
+      let data = (try? Data(contentsOf: directory.appendingPathComponent(file))) ?? (try? Data(contentsOf: legacyURL))
+    else { return nil }
     return try? JSONDecoder().decode(RecordingState.self, from: data)
   }
 
@@ -59,11 +63,14 @@ enum RecordingStore {
       if !demoMode, legacyURL != url { try? FileManager.default.removeItem(at: legacyURL) }
       return
     }
-    try? JSONEncoder().encode(state).write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+    try? JSONEncoder().encode(state).write(
+      to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
   }
 
   nonisolated(unsafe) private static var migrated = false
-  private static var legacyURL: URL { FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent(file) }
+  private static var legacyURL: URL {
+    FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent(file)
+  }
 
   /// Starší verze ukládala stav jen pro appku; jednou se přesune do App Group.
   /// Běží při každém prvním čtení, i když appku spustí jen akce z oznámení.

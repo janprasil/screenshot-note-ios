@@ -23,13 +23,15 @@ final class ReminderCenter: NSObject, UNUserNotificationCenterDelegate {
   /// Volá se při spuštění, aby akce z oznámení došla i do zavřené appky.
   func register() {
     center.delegate = self
-    center.setNotificationCategories([UNNotificationCategory(
-      identifier: Self.categoryID,
-      actions: [
-        UNNotificationAction(identifier: Self.finishID, title: String(localized: "Dokončit"), options: [.foreground]),
-        UNNotificationAction(identifier: Self.continueID, title: String(localized: "Pokračovat"), options: []),
-      ],
-      intentIdentifiers: [])])
+    center.setNotificationCategories([
+      UNNotificationCategory(
+        identifier: Self.categoryID,
+        actions: [
+          UNNotificationAction(identifier: Self.finishID, title: String(localized: "Dokončit"), options: [.foreground]),
+          UNNotificationAction(identifier: Self.continueID, title: String(localized: "Pokračovat"), options: []),
+        ],
+        intentIdentifiers: [])
+    ])
   }
 
   /// O oprávnění žádá jen poprvé, až když nahrávání začne.
@@ -56,7 +58,8 @@ final class ReminderCenter: NSObject, UNUserNotificationCenterDelegate {
     let hours = RecordingReminder.hours(startedAt: recording.startedAt, at: fire)
     let content = UNMutableNotificationContent()
     content.title = String(localized: "Nahrávání běží \(hours) h")
-    content.body = LiveActivityController.showsTitle
+    content.body =
+      LiveActivityController.showsTitle
       ? String(localized: "Do relace \(recording.targetTitle). Dokonči ho, nebo pokračuj dál.")
       : String(localized: "Dokonči ho, nebo pokračuj dál.")
     content.sound = .default
@@ -88,19 +91,26 @@ final class ReminderCenter: NSObject, UNUserNotificationCenterDelegate {
     if let onAction { onAction(action) } else { pending = action }
   }
 
-  nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+  nonisolated func userNotificationCenter(
+    _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse
+  ) async {
     let id = response.actionIdentifier
     await handle(id)
   }
 
-  nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
+  nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification)
+    async -> UNNotificationPresentationOptions
+  {
     [.banner, .sound]
   }
 }
 
 /// Delegát oznámení musí být nastavený dřív, než appka doběhne spuštění.
 final class AppDelegate: NSObject, UIApplicationDelegate {
-  func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+  func application(
+    _ application: UIApplication,
+    didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
+  ) -> Bool {
     MainActor.assumeIsolated { ReminderCenter.shared.register() }
     return true
   }

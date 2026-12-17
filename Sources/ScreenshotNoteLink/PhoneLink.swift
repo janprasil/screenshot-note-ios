@@ -208,13 +208,17 @@ public final class PhoneSession: @unchecked Sendable {
   func send(_ frame: Frame) async throws { try await link.send(frame) }
 
   /// Čeká na odpověď; chybová zpráva od Macu se vyhodí.
-  func expect<T>(timeout: TimeInterval = LinkTiming.requestTimeout, _ pick: @escaping (LinkMessage) -> T?) async throws -> (T, Frame) {
+  func expect<T>(timeout: TimeInterval = LinkTiming.requestTimeout, _ pick: @escaping (LinkMessage) -> T?) async throws
+    -> (T, Frame)
+  {
     let frame = try await inbox.next(timeout: timeout) { f in
       if case .error = f.message { return true }
       return pick(f.message) != nil
     }
     if case .error(let code, let macVersion) = frame.message {
-      if code == .versionMismatch { throw PhoneLinkError.outdated(LinkOutdated.between(phone: linkProtocolVersion, mac: macVersion) ?? .unknown) }
+      if code == .versionMismatch {
+        throw PhoneLinkError.outdated(LinkOutdated.between(phone: linkProtocolVersion, mac: macVersion) ?? .unknown)
+      }
       throw PhoneLinkError.rejected(code)
     }
     return (pick(frame.message)!, frame)
@@ -222,17 +226,23 @@ public final class PhoneSession: @unchecked Sendable {
 
   public func displays() async throws -> [DisplayInfo] {
     try await send(Frame(.listDisplays))
-    return try await expect { if case .displays(let d) = $0 { return d }; return nil }.0
+    return try await expect {
+      if case .displays(let d) = $0 { return d }; return nil
+    }.0
   }
 
   public func library() async throws -> LibrarySnapshot {
     try await send(Frame(.listLibrary))
-    return try await expect { if case .library(let l) = $0 { return l }; return nil }.0
+    return try await expect {
+      if case .library(let l) = $0 { return l }; return nil
+    }.0
   }
 
   public func capture(_ request: CaptureRequest) async throws -> CaptureResult {
     try await send(Frame(.capture(request)))
-    return try await expect(timeout: LinkTiming.captureTimeout) { if case .captureResult(let r) = $0, r.requestID == request.requestID { return r }; return nil }.0
+    return try await expect(timeout: LinkTiming.captureTimeout) {
+      if case .captureResult(let r) = $0, r.requestID == request.requestID { return r }; return nil
+    }.0
   }
 
   public func finishSeries(_ seriesID: UUID) async throws {
@@ -240,7 +250,10 @@ public final class PhoneSession: @unchecked Sendable {
   }
 
   /// Pošle dávku; naváže tam, kde Mac skončil. `read` vrací kousek souboru od daného offsetu.
-  public func send(batch: BatchHeader, read: @escaping (ItemHeader, Int64, Int) async throws -> Data, progress: ((Int64, Int64) -> Void)? = nil) async throws -> BatchResult {
+  public func send(
+    batch: BatchHeader, read: @escaping (ItemHeader, Int64, Int) async throws -> Data,
+    progress: ((Int64, Int64) -> Void)? = nil
+  ) async throws -> BatchResult {
     try await send(Frame(.batchBegin(batch)))
     enum BeginReply { case resume(ResumeState), result(BatchResult) }
     let reply = try await expect { m -> BeginReply? in
@@ -270,7 +283,9 @@ public final class PhoneSession: @unchecked Sendable {
       }
     }
     try await send(Frame(.batchEnd(batchID: batch.batchID)))
-    return try await expect(timeout: LinkTiming.batchEndTimeout) { if case .batchResult(let r) = $0, r.batchID == batch.batchID { return r }; return nil }.0
+    return try await expect(timeout: LinkTiming.batchEndTimeout) {
+      if case .batchResult(let r) = $0, r.batchID == batch.batchID { return r }; return nil
+    }.0
   }
 
   public func close() { link.cancel() }
@@ -294,25 +309,41 @@ public struct PhoneLink: Sendable {
   /// Spáruje se s Macem. `confirm` ukáže ověřovací kód (stejný jako na Macu) a vrátí, jestli ho uživatel na iPhonu potvrdil.
   /// Mac se vrátí, až potvrdí obě strany a Mac klíč uloží; jinak `rejected(.pairingDeclined)`.
   /// `confirm` musí reagovat na zrušení úlohy (selhání na straně Macu ji zruší).
-  public func pair(invite: PairingInvite, endpoint: NWEndpoint, confirm: @escaping @Sendable (String) async -> Bool) async throws -> PairedMac {
+  public func pair(invite: PairingInvite, endpoint: NWEndpoint, confirm: @escaping @Sendable (String) async -> Bool)
+    async throws -> PairedMac
+  {
     guard !invite.isExpired() else { throw PhoneLinkError.rejected(.inviteExpired) }
-    let session = PhoneSession(link: LinkConnection(endpoint: endpoint, parameters: LinkTransport.clientParameters(identity: invite.pskIdentity, key: invite.psk)))
+    let session = PhoneSession(
+      link: LinkConnection(
+        endpoint: endpoint, parameters: LinkTransport.clientParameters(identity: invite.pskIdentity, key: invite.psk)))
     defer { session.close() }
     try await session.open()
     let nonce = LinkCrypto.randomBytes(16)
     let ephemeral = Curve25519.KeyAgreement.PrivateKey()
     let phoneKey = ephemeral.publicKey.rawRepresentation
-    try await session.send(Frame(.pairRequest(PairRequest(inviteID: invite.inviteID, phoneID: deviceID, phoneName: deviceName, phoneNonce: nonce, phoneKey: phoneKey))))
+    try await session.send(
+      Frame(
+        .pairRequest(
+          PairRequest(
+            inviteID: invite.inviteID, phoneID: deviceID, phoneName: deviceName, phoneNonce: nonce, phoneKey: phoneKey))
+      ))
     let (macNonce, macKey) = try await session.expect { m -> (Data, Data)? in
       if case .pairChallenge(let n, let k) = m { return (n, k) }
       return nil
     }.0
-    let deviceKey = try LinkCrypto.deviceKey(privateKey: ephemeral, peerKey: macKey, secret: invite.secret, phoneKey: phoneKey, macKey: macKey)
-    let code = LinkCrypto.verificationCode(secret: invite.secret, phoneNonce: nonce, macNonce: macNonce, phoneKey: phoneKey, macKey: macKey)
+    let deviceKey = try LinkCrypto.deviceKey(
+      privateKey: ephemeral, peerKey: macKey, secret: invite.secret, phoneKey: phoneKey, macKey: macKey)
+    let code = LinkCrypto.verificationCode(
+      secret: invite.secret, phoneNonce: nonce, macNonce: macNonce, phoneKey: phoneKey, macKey: macKey)
     // Potvrzení na Macu a na iPhonu běží souběžně; chyba nebo odmítnutí jedné strany zruší druhou.
     let accepted = try await withThrowingTaskGroup(of: PairStep.self) { group -> PairAccepted in
       group.addTask { .phone(await confirm(code)) }
-      group.addTask { .mac(try await session.expect(timeout: PairingInvite.lifetime) { if case .pairAccepted(let a) = $0 { return a }; return nil }.0) }
+      group.addTask {
+        .mac(
+          try await session.expect(timeout: PairingInvite.lifetime) {
+            if case .pairAccepted(let a) = $0 { return a }; return nil
+          }.0)
+      }
       var phoneConfirmed = false, macAccepted: PairAccepted?
       do {
         while let step = try await group.next() {
@@ -347,7 +378,9 @@ public struct PhoneLink: Sendable {
     // Klíč platí, až ho Mac uloží; bez potvrzení by každá strana měla jiný.
     let paired = PairedMac(macID: accepted.macID, macName: accepted.macName, deviceKey: deviceKey)
     do {
-      _ = try await session.expect { if case .pairFinished = $0 { return true }; return nil }
+      _ = try await session.expect {
+        if case .pairFinished = $0 { return true }; return nil
+      }
     } catch {
       // Odmítnutí od Macu nebo zrušení platí; ztracené potvrzení ověří přihlášení novým klíčem.
       if [.terminal, .cancelled].contains(error.linkDisposition) { throw error }
@@ -381,11 +414,17 @@ public struct PhoneLink: Sendable {
   }
 
   public func connect(to mac: PairedMac, endpoint: NWEndpoint) async throws -> PhoneSession {
-    let session = PhoneSession(link: LinkConnection(endpoint: endpoint, parameters: LinkTransport.clientParameters(identity: LinkCrypto.deviceIdentity(deviceID), key: LinkCrypto.devicePSK(mac.deviceKey))))
+    let session = PhoneSession(
+      link: LinkConnection(
+        endpoint: endpoint,
+        parameters: LinkTransport.clientParameters(
+          identity: LinkCrypto.deviceIdentity(deviceID), key: LinkCrypto.devicePSK(mac.deviceKey))))
     do {
       try await session.open()
       try await session.send(Frame(.hello(Hello(deviceID: deviceID, deviceName: deviceName))))
-      let nonce = try await session.expect { if case .challenge(let n) = $0 { return n }; return nil }.0
+      let nonce = try await session.expect {
+        if case .challenge(let n) = $0 { return n }; return nil
+      }.0
       let proof = LinkCrypto.proof(deviceKey: mac.deviceKey, nonce: nonce, deviceID: deviceID)
       try await session.send(Frame(.hello(Hello(deviceID: deviceID, deviceName: deviceName, proof: proof))))
       let (ready, _) = try await session.expect { m -> (UUID, String)? in
