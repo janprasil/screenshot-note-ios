@@ -24,6 +24,8 @@ jobs:
       - uses: actions/checkout@v4
       # Balík sdílí iPhone i Mac, proto bez UI frameworků.
       - run: scripts/check-package-imports.sh
+      # Catalogs: English source, en + cs for every key, no stale keys, no Czech text in Swift literals.
+      - run: scripts/check-localization.py
       # Style from .swift-format (same as the Mac app); fix with `swift format -i -r Package.swift App Sources Tests Widgets scripts`.
       - run: swift format lint --strict -r --parallel Package.swift App Sources Tests Widgets scripts
       - run: swift test
