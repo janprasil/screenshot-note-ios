@@ -4,7 +4,8 @@ Read `README.md` first.
 
 ## Layout
 - `Sources/ScreenshotNoteLink`: shared protocol; the Mac app will depend on it. Keep it free of UIKit/AppKit.
-- `App/Sources`: SwiftUI app. `AppModel` holds connection, recording and the queue.
+- `App/Sources`: SwiftUI app. `AppModel` holds connection, pairing, recording and the queue, one extension file per area (`AppModel+Connection` …). Rules without UI live in plain types (`RemoteSeries`, `QueuedBatch` extensions) so they can be tested.
+- `App/Tests`: app unit tests (`xcodebuild test -scheme ScreenshotNote -destination 'platform=iOS Simulator,name=iPhone 17' CODE_SIGNING_ALLOWED=NO`).
 - `project.yml`: XcodeGen spec; the `.xcodeproj` is generated and not committed.
 
 ## Rules

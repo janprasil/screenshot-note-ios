@@ -45,6 +45,25 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         CODE_SIGN_STYLE: Automatic
         DEVELOPMENT_TEAM: 9NWSHFDN9T
+    scheme:
+      testTargets:
+        - ScreenshotNoteTests
+  # Unit tests for app logic without UI (runs inside the app on a simulator).
+  ScreenshotNoteTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - App/Tests
+    dependencies:
+      - target: ScreenshotNote
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: cz.janprasil.screenshotnote.ios.tests
+        # The app's product name has a space; XcodeGen's default host path uses the target name.
+        TEST_HOST: $(BUILT_PRODUCTS_DIR)/Screenshot Note.app/Screenshot Note
+        BUNDLE_LOADER: $(TEST_HOST)
+        GENERATE_INFOPLIST_FILE: YES
+        TARGETED_DEVICE_FAMILY: "1"
   # Live Activity nahrávání (iOS 17+).
   ScreenshotNoteWidgets:
     type: app-extension

@@ -18,6 +18,72 @@ enum WebLinks {
   }
 }
 
+struct MacsSection: View {
+  @EnvironmentObject var model: AppModel
+
+  var body: some View {
+    Section {
+      // Ukázka má jen svůj Mac, bez detailu a odebrání.
+      if model.demo {
+        HStack {
+          Text(DemoData.mac.macName)
+          Spacer()
+          Text("Ukázka, nic se neposílá").font(.subheadline).foregroundStyle(Color.snSuccess)
+        }
+      }
+      ForEach(model.pairedMacs) { mac in
+        NavigationLink {
+          MacDetailView(macID: mac.macID)
+        } label: {
+          HStack {
+            Text(mac.macName)
+            Spacer()
+            MacStatusText(mac: mac)
+          }
+        }
+      }
+      NavigationLink {
+        FindMacView()
+      } label: {
+        Text("Přidat Mac").fontWeight(.semibold).foregroundStyle(Color.snAccent)
+      }
+    } header: {
+      Text("Macy")
+    } footer: {
+      if model.pairedMacs.isEmpty && !model.demo { Text("Zatím žádný spárovaný Mac.") }
+    }
+  }
+}
+
+struct AboutSection: View {
+  @EnvironmentObject var model: AppModel
+
+  var body: some View {
+    Section("O aplikaci") {
+      // Během nahrávání by se ukázka smíchala se skutečným nahráváním.
+      if model.demo {
+        Button {
+          model.exitDemo()
+        } label: {
+          SettingsRow(title: "Ukončit ukázku", symbol: nil)
+        }
+      } else if model.recording == nil {
+        Button {
+          model.enterDemo()
+        } label: {
+          SettingsRow(title: "Vyzkoušet ukázku", symbol: nil)
+        }
+      }
+      Link(destination: WebLinks.privacy) { SettingsRow(title: "Ochrana osobních údajů", symbol: "arrow.up.right") }
+      Link(destination: WebLinks.terms) { SettingsRow(title: "Podmínky použití", symbol: "arrow.up.right") }
+      Link(destination: WebLinks.sourceLicense) {
+        SettingsRow(title: "Licence open source", symbol: "arrow.up.right")
+      }
+      Link(destination: WebLinks.help) { SettingsRow(title: "Podpora a zpětná vazba", symbol: "arrow.up.right") }
+    }
+  }
+}
+
 struct SettingsView: View {
   @EnvironmentObject var model: AppModel
   @Environment(\.scenePhase) private var scenePhase
@@ -25,36 +91,7 @@ struct SettingsView: View {
 
   var body: some View {
     List {
-      Section {
-        // Ukázka má jen svůj Mac, bez detailu a odebrání.
-        if model.demo {
-          HStack {
-            Text(DemoData.mac.macName)
-            Spacer()
-            Text("Ukázka, nic se neposílá").font(.subheadline).foregroundStyle(Color.snSuccess)
-          }
-        }
-        ForEach(model.pairedMacs) { mac in
-          NavigationLink {
-            MacDetailView(macID: mac.macID)
-          } label: {
-            HStack {
-              Text(mac.macName)
-              Spacer()
-              MacStatusText(mac: mac)
-            }
-          }
-        }
-        NavigationLink {
-          FindMacView()
-        } label: {
-          Text("Přidat Mac").fontWeight(.semibold).foregroundStyle(Color.snAccent)
-        }
-      } header: {
-        Text("Macy")
-      } footer: {
-        if model.pairedMacs.isEmpty && !model.demo { Text("Zatím žádný spárovaný Mac.") }
-      }
+      MacsSection()
       Section {
         Toggle("Live Activity při nahrávání", isOn: $model.liveActivityEnabled)
         Toggle("Název relace na zamčené obrazovce", isOn: $model.lockScreenTitle)
@@ -76,28 +113,7 @@ struct SettingsView: View {
       } footer: {
         Text("Pošli si odkaz do Macu, třeba přes AirDrop. Appka pro Mac je zdarma.")
       }
-      Section("O aplikaci") {
-        // Během nahrávání by se ukázka smíchala se skutečným nahráváním.
-        if model.demo {
-          Button {
-            model.exitDemo()
-          } label: {
-            SettingsRow(title: "Ukončit ukázku", symbol: nil)
-          }
-        } else if model.recording == nil {
-          Button {
-            model.enterDemo()
-          } label: {
-            SettingsRow(title: "Vyzkoušet ukázku", symbol: nil)
-          }
-        }
-        Link(destination: WebLinks.privacy) { SettingsRow(title: "Ochrana osobních údajů", symbol: "arrow.up.right") }
-        Link(destination: WebLinks.terms) { SettingsRow(title: "Podmínky použití", symbol: "arrow.up.right") }
-        Link(destination: WebLinks.sourceLicense) {
-          SettingsRow(title: "Licence open source", symbol: "arrow.up.right")
-        }
-        Link(destination: WebLinks.help) { SettingsRow(title: "Podpora a zpětná vazba", symbol: "arrow.up.right") }
-      }
+      AboutSection()
       Section {
         Text("Screenshot Note pro iPhone \(Self.version)")
           .font(.footnote).foregroundStyle(Color.snMuted)
@@ -163,6 +179,27 @@ struct MacStatusText: View {
   var isNearby: Bool { model.discovered.contains { $0.macID == mac.macID } }
 }
 
+struct MacInfoSection: View {
+  @EnvironmentObject var model: AppModel
+  let mac: PairedMac
+  let waiting: Int
+
+  var body: some View {
+    Section {
+      LabeledContent("Název", value: mac.macName)
+      LabeledContent("Stav") { MacStatusText(mac: mac) }
+      if mac.macID == model.activeMacID, case .unavailable(let reason) = model.connection,
+        model.discovered.contains(where: { $0.macID == mac.macID })
+      {
+        Text(reason).font(.footnote).foregroundStyle(Color.snMuted)
+      }
+      if waiting > 0 {
+        LabeledContent("Dávky ve frontě", value: "\(waiting)")
+      }
+    }
+  }
+}
+
 struct MacDetailView: View {
   @EnvironmentObject var model: AppModel
   @Environment(\.dismiss) private var dismiss
@@ -172,18 +209,7 @@ struct MacDetailView: View {
   var body: some View {
     List {
       if let mac {
-        Section {
-          LabeledContent("Název", value: mac.macName)
-          LabeledContent("Stav") { MacStatusText(mac: mac) }
-          if mac.macID == model.activeMacID, case .unavailable(let reason) = model.connection,
-            model.discovered.contains(where: { $0.macID == mac.macID })
-          {
-            Text(reason).font(.footnote).foregroundStyle(Color.snMuted)
-          }
-          if waiting > 0 {
-            LabeledContent("Dávky ve frontě", value: "\(waiting)")
-          }
-        }
+        MacInfoSection(mac: mac, waiting: waiting)
         Section {
           if model.activeMacID == mac.macID {
             Label("Tento Mac se používá", systemImage: "checkmark").foregroundStyle(Color.snMuted)
@@ -215,17 +241,21 @@ struct MacDetailView: View {
       }
       Button("Zrušit", role: .cancel) {}
     } message: {
-      if lastMac, pending > 0 || recordingHere {
-        Text(
-          "iPhone zapomene klíč k tomuto Macu. Dávky ve frontě zůstanou a odejdou, až tento Mac znovu spáruješ. Frontu můžeš i smazat."
-        )
-      } else if waiting > 0 || recordingHere {
-        Text(
-          "iPhone zapomene klíč k tomuto Macu. Dávky ve frontě i z běžícího nahrávání zůstanou a půjde je poslat do jiného Macu."
-        )
-      } else {
-        Text("iPhone zapomene klíč k tomuto Macu. Pro další spojení bude potřeba nové párování.")
-      }
+      forgetMessage
+    }
+  }
+
+  @ViewBuilder var forgetMessage: some View {
+    if lastMac, pending > 0 || recordingHere {
+      Text(
+        "iPhone zapomene klíč k tomuto Macu. Dávky ve frontě zůstanou a odejdou, až tento Mac znovu spáruješ. Frontu můžeš i smazat."
+      )
+    } else if waiting > 0 || recordingHere {
+      Text(
+        "iPhone zapomene klíč k tomuto Macu. Dávky ve frontě i z běžícího nahrávání zůstanou a půjde je poslat do jiného Macu."
+      )
+    } else {
+      Text("iPhone zapomene klíč k tomuto Macu. Pro další spojení bude potřeba nové párování.")
     }
   }
 
