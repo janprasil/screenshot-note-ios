@@ -7,11 +7,22 @@ extension DeliveryNotice {
   /// Doplněk k „Doručeno N“; počet přeskočených položek nese výsledek dávky.
   func message(skipped: Int) -> String {
     switch self {
-    case .sessionWasTrashed: return String(localized: "relace byla v koši, Mac založil novou")
-    case .folderMissing: return String(localized: "složka chybí, relace je v kořeni")
-    case .subfolderMissing: return String(localized: "podsložka chybí, položky čekají v kořeni složky")
-    case .duplicatesSkipped: return String(localized: "\(skipped) už na Macu bylo")
-    case .itemsMissingOnPhone: return String(localized: "některé položky už ve Fotkách nejsou")
+    case .sessionWasTrashed:
+      return String(
+        localized: "link.notice.sessionTrashMacCreated",
+        defaultValue: "the session was in the trash, the Mac created a new one")
+    case .folderMissing:
+      return String(
+        localized: "link.notice.folderMissingSessionTop",
+        defaultValue: "the folder is missing, the session is at the top level")
+    case .subfolderMissing:
+      return String(
+        localized: "link.notice.subfolderNoLongerExists",
+        defaultValue: "the subfolder no longer exists, the items wait in the folder root")
+    case .duplicatesSkipped:
+      return String(localized: "link.notice.wereAlreadyMac", defaultValue: "\(skipped) were already on the Mac")
+    case .itemsMissingOnPhone:
+      return String(localized: "link.notice.someItemsNoLonger", defaultValue: "some items are no longer in Photos")
     }
   }
 }
@@ -36,11 +47,22 @@ extension BatchResult {
 extension DeliveryFailure {
   var message: String {
     switch self {
-    case .unknownSession: return String(localized: "Mac relaci nezná. Vyber jinou.")
-    case .noAccess: return String(localized: "K relaci už nemáš přístup. Vyber jinou.")
-    case .diskFull: return String(localized: "Na Macu dochází místo. Uvolni ho a zkus to znovu.")
-    case .checksumMismatch: return String(localized: "Přenos se poškodil. Zkus to znovu.")
-    case .internalError: return String(localized: "Nepodařilo se doručit.")
+    case .unknownSession:
+      return String(
+        localized: "link.delivery.macNotKnowSession",
+        defaultValue: "The Mac doesn't know this session. Choose another one.")
+    case .noAccess:
+      return String(
+        localized: "link.delivery.noLongerAccessSession",
+        defaultValue: "You no longer have access to the session. Choose another one.")
+    case .diskFull:
+      return String(
+        localized: "link.delivery.macRunningOutSpace",
+        defaultValue: "The Mac is running out of space. Free some up and try again.")
+    case .checksumMismatch:
+      return String(
+        localized: "link.delivery.transferCorruptedTryAgain", defaultValue: "The transfer was corrupted. Try again.")
+    case .internalError: return String(localized: "queue.status.failed", defaultValue: "Couldn't deliver.")
     }
   }
 }
@@ -48,15 +70,32 @@ extension DeliveryFailure {
 extension CaptureFailure {
   var message: String {
     switch self {
-    case .tooSoon: return String(localized: "Mac je zaneprázdněný nebo snímky šly moc rychle po sobě. Zkus to znovu.")
-    case .macLocked: return String(localized: "Mac je zamčený nebo spí. Odemkni ho a zkus to znovu.")
+    case .tooSoon:
+      return String(
+        localized: "link.capture.macBusyShotsCame",
+        defaultValue: "The Mac is busy or the shots came too quickly. Try again.")
+    case .macLocked:
+      return String(
+        localized: "link.capture.macLockedAsleepUnlock",
+        defaultValue: "The Mac is locked or asleep. Unlock it and try again.")
     case .noScreenPermission:
       return String(
-        localized: "Mac nemá oprávnění k nahrávání obrazovky. Povol ho v Nastavení systému › Soukromí a zabezpečení.")
-    case .displayGone: return String(localized: "Displej se odpojil nebo změnil. Seznam displejů je obnovený.")
-    case .declinedOnMac: return String(localized: "Snímek byl na Macu odmítnut.")
-    case .targetUnavailable: return String(localized: "Relace na Macu není dostupná. Vyber jinou.")
-    case .internalError: return String(localized: "Snímek se na Macu nepovedl. Zkus to znovu.")
+        localized: "link.capture.macNotScreenRecording",
+        defaultValue:
+          "The Mac doesn't have Screen Recording permission. Allow it in System Settings › Privacy & Security.")
+    case .displayGone:
+      return String(
+        localized: "link.capture.displayDisconnectedChangedDisplay",
+        defaultValue: "The display was disconnected or changed. The display list is refreshed.")
+    case .declinedOnMac:
+      return String(localized: "link.capture.shotDeclinedMac", defaultValue: "The shot was declined on the Mac.")
+    case .targetUnavailable:
+      return String(
+        localized: "link.capture.sessionNotAvailableMac",
+        defaultValue: "The session isn't available on the Mac. Choose another one.")
+    case .internalError:
+      return String(
+        localized: "link.capture.macCouldNotTake", defaultValue: "The Mac couldn't take the shot. Try again.")
     }
   }
 }
@@ -65,11 +104,19 @@ extension LinkErrorCode {
   /// Chyba párování z Macu.
   var message: String {
     switch self {
-    case .inviteExpired: return String(localized: "Kód vypršel. Na Macu zobraz nový.")
-    case .inviteUsed: return String(localized: "Kód už byl použitý. Na Macu zobraz nový.")
+    case .inviteExpired:
+      return String(
+        localized: "link.error.codeExpiredShowNew", defaultValue: "The code expired. Show a new one on your Mac.")
+    case .inviteUsed:
+      return String(
+        localized: "link.error.codeAlreadyUsedShow",
+        defaultValue: "The code was already used. Show a new one on your Mac.")
     case .pairingDeclined:
-      return String(localized: "Párování odmítnuto. Pokud kód nesouhlasil, na Macu zobraz nový a zkus to znovu.")
-    case .versionMismatch, .notPaired, .badProof, .malformed: return String(localized: "Párování se nepovedlo.")
+      return String(
+        localized: "link.error.pairingDeclinedIfCode",
+        defaultValue: "Pairing declined. If the code didn't match, show a new one on the Mac and try again.")
+    case .versionMismatch, .notPaired, .badProof, .malformed:
+      return String(localized: "link.error.pairingFailed", defaultValue: "Pairing failed.")
     }
   }
 }

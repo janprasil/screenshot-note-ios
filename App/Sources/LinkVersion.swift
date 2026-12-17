@@ -5,9 +5,18 @@ extension LinkOutdated {
   /// Hláška pro iPhone: kterou appku aktualizovat.
   var message: String {
     switch self {
-    case .macApp: return String(localized: "Aktualizuj Screenshot Note na Macu. Je starší než appka na iPhonu.")
-    case .phoneApp: return String(localized: "Aktualizuj Screenshot Note na iPhonu. Appka na Macu je novější.")
-    case .unknown: return String(localized: "Verze appek se neshodují. Aktualizuj Screenshot Note na Macu i na iPhonu.")
+    case .macApp:
+      return String(
+        localized: "link.version.updateScreenshotNoteMac",
+        defaultValue: "Update Screenshot Note on your Mac. It is older than the iPhone app.")
+    case .phoneApp:
+      return String(
+        localized: "link.version.updateScreenshotNoteIPhone",
+        defaultValue: "Update Screenshot Note on your iPhone. The Mac app is newer.")
+    case .unknown:
+      return String(
+        localized: "link.version.appVersionsNotMatch",
+        defaultValue: "The app versions don't match. Update Screenshot Note on both your Mac and iPhone.")
     }
   }
 

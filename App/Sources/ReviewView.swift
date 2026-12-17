@@ -12,16 +12,16 @@ struct ReviewView: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 14) {
       if loaded && assets.isEmpty {
-        Text("Z nahrávání tu nic není").font(.system(size: 28, weight: .bold))
+        Text("review.nothingFromRecording").font(.system(size: 28, weight: .bold))
         Text(
-          "Ve Fotkách jsme nenašli žádný screenshot ani záznam obrazovky. Možná jsi ho v náhledu smazal, nebo appka vidí jen vybrané fotky."
+          "review.weDidNotFind"
         )
         .foregroundStyle(Color.snMuted)
         Spacer()
-        Button("Pokračovat v nahrávání") {
+        Button("common.continueRecording") {
           model.resumeRecording(); dismiss()
         }.buttonStyle(PrimaryButton())
-        Button("Ukončit bez odeslání") {
+        Button("review.stopWithoutSending") {
           model.cancelRecording(); popToRoot()
         }.frame(maxWidth: .infinity, minHeight: 44)
       } else {
@@ -34,23 +34,23 @@ struct ReviewView: View {
           }
         }
         let n = assets.count - excluded.count
-        Button(n > 0 ? "Poslat \(n) z \(assets.count) do Macu" : "Nic není vybráno") {
+        Button(n > 0 ? "review.sendMac \(n) \(assets.count)" : "review.nothingSelected") {
           model.finishRecording(sending: assets.filter { !excluded.contains($0.localIdentifier) })
           popToRoot()
         }
         .buttonStyle(PrimaryButton())
         .disabled(n == 0)
-        Button("Pokračovat v nahrávání") {
+        Button("common.continueRecording") {
           model.resumeRecording(); dismiss()
         }.frame(maxWidth: .infinity, minHeight: 44)
       }
     }
     .padding(.bottom, 12)
     .screen()
-    .navigationTitle("Co poslat?")
+    .navigationTitle("review.whatSend")
     .toolbar {
       if !assets.isEmpty {
-        Button(excluded.isEmpty ? "Zrušit výběr" : "Vybrat vše") {
+        Button(excluded.isEmpty ? "review.deselectAll" : "review.selectAll") {
           excluded = excluded.isEmpty ? Set(assets.map(\.localIdentifier)) : []
         }
       }
@@ -97,7 +97,7 @@ struct Thumb: View {
     .overlay(RoundedRectangle(cornerRadius: 10).stroke(on ? Color.snPrimary : Color.snBorder, lineWidth: 2))
     .opacity(on ? 1 : 0.5)
     .accessibilityElement()
-    .accessibilityLabel(asset.mediaType == .video ? Text("Záznam obrazovky") : Text("Screenshot"))
+    .accessibilityLabel(asset.mediaType == .video ? Text("review.screenRecording") : Text("review.screenshot"))
     .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
     .task { image = await CaptureLibrary.thumbnail(asset, size: CGSize(width: 240, height: 500)) }
   }

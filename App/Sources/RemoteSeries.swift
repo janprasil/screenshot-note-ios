@@ -132,6 +132,6 @@ struct RemoteSeries {
 
   private mutating func useNewSession() {
     target = .newSession()
-    title = String(localized: "Nová relace")
+    title = String(localized: "common.newSession", defaultValue: "New session")
   }
 }

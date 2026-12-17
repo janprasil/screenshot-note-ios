@@ -48,14 +48,14 @@ struct DemoState: Codable {
 
   static func seeded() -> DemoState {
     var s = DemoState()
-    let app = Folder(id: UUID().uuidString, name: "Mobilní appka", parentID: nil, trashed: false, kind: "cloud")
+    let app = Folder(id: UUID().uuidString, name: "Mobile app", parentID: nil, trashed: false, kind: "cloud")
     let release = Folder(id: UUID().uuidString, name: "Release 3.2", parentID: app.id, trashed: false, kind: "cloud")
     let qa = Folder(
-      id: UUID().uuidString, name: "Chyby", parentID: nil, trashed: false, kind: "team", ownerName: "Tým QA")
+      id: UUID().uuidString, name: "Bugs", parentID: nil, trashed: false, kind: "team", ownerName: "QA team")
     let archive = Folder(
-      id: UUID().uuidString, name: "Archiv", parentID: nil, trashed: false, kind: "team", ownerName: "Tým QA",
+      id: UUID().uuidString, name: "Archive", parentID: nil, trashed: false, kind: "team", ownerName: "QA team",
       readOnly: true)
-    let local = Folder(id: UUID().uuidString, name: "Poznámky", parentID: nil, trashed: false, kind: "local")
+    let local = Folder(id: UUID().uuidString, name: "Notes", parentID: nil, trashed: false, kind: "local")
     s.folders = [app, release, qa, archive, local]
     let onboarding = Session(
       id: UUID().uuidString, title: "Onboarding v2", folderID: app.id, subfolderID: release.id, trashed: false,
@@ -63,10 +63,10 @@ struct DemoState: Codable {
     s.sessions = [
       onboarding,
       Session(
-        id: UUID().uuidString, title: "Košík a platba", folderID: app.id, subfolderID: release.id, trashed: false,
+        id: UUID().uuidString, title: "Cart and checkout", folderID: app.id, subfolderID: release.id, trashed: false,
         updatedAt: Date().addingTimeInterval(-86400)),
       Session(
-        id: UUID().uuidString, title: "Chyby z testování", folderID: qa.id, trashed: false,
+        id: UUID().uuidString, title: "Bugs from testing", folderID: qa.id, trashed: false,
         updatedAt: Date().addingTimeInterval(-172800)),
     ]
     s.openSessionID = onboarding.id
@@ -192,7 +192,7 @@ final class Demo: @unchecked Sendable {
   }
 
   func printInvite() {
-    print("\nPárování: naskenuj v iPhonu (platí 5 minut)\n")
+    print("\nPairing: scan on the iPhone (valid for 5 minutes)\n")
     printQR(invite.url.absoluteString)
     print(invite.url.absoluteString + "\n")
   }
@@ -208,9 +208,9 @@ final class Demo: @unchecked Sendable {
         self.batches[id] = nil
         if let p = self.pendingPair, p.connection === c {
           self.pendingPair = nil
-          print("párování zrušeno, iPhone se odpojil")
+          print("pairing cancelled, the iPhone disconnected")
         }
-        print("spojení zavřeno \(err.map { "\($0)" } ?? "")")
+        print("connection closed \(err.map { "\($0)" } ?? "")")
       }
     }
   }
@@ -240,12 +240,12 @@ final class Demo: @unchecked Sendable {
       pendingPair = PendingPair(connection: c, request: r, inviteID: invite.inviteID, deviceKey: deviceKey, code: code)
       c.send(Frame(.pairChallenge(macNonce: macNonce, macKey: macKey)))
       print(
-        "\nSpárovat \(r.phoneName)? Kód: \(code). Potvrď „y \(code.replacingOccurrences(of: " ", with: ""))“, odmítni „n“."
+        "\nPair \(r.phoneName)? Code: \(code). Confirm with \"y \(code.replacingOccurrences(of: " ", with: ""))\", decline with \"n\"."
       )
 
     case .pairConfirmed:
       // Ukázka ukládá klíč hned; skutečný Mac ho nechá platit až teď.
-      print("iPhone potvrdil kód")
+      print("the iPhone confirmed the code")
       c.send(Frame(.pairFinished))
 
     case .hello(let h):
@@ -257,7 +257,7 @@ final class Demo: @unchecked Sendable {
         }
         authed[id] = (device.id, c)
         c.send(Frame(.ready(macID: state.macID, macName: macName)))
-        print("připojeno: \(device.name)")
+        print("connected: \(device.name)")
       } else {
         let nonce = LinkCrypto.randomBytes(16)
         nonces[id] = nonce
@@ -328,10 +328,10 @@ final class Demo: @unchecked Sendable {
           .captureResult(
             CaptureResult(requestID: r.requestID, failure: ok ? nil : .noScreenPermission, indexInSeries: n))))
       print(
-        ok ? "vzdálený snímek \(n) → \(file.lastPathComponent) (zatím neotevírám)" : "snímek selhal, chybí oprávnění?")
+        ok ? "remote shot \(n) → \(file.lastPathComponent) (not opening yet)" : "shot failed, missing permission?")
 
     case .finishSeries(let seriesID):
-      print("série dokončena (\(seriesCounts[seriesID] ?? 0) snímků), otevírám relaci")
+      print("series finished (\(seriesCounts[seriesID] ?? 0) shots), opening the session")
       if let sid = seriesSessions[seriesID] { reveal(folder(for: sid)) }
 
     case .batchBegin(let h):
@@ -345,7 +345,7 @@ final class Demo: @unchecked Sendable {
       var received: [String: Int64] = [:]
       for item in h.items { received[item.id] = min(partSize(device, h.batchID, item), item.byteCount) }
       c.send(Frame(.resume(ResumeState(batchID: h.batchID, received: received))))
-      print("dávka \(h.batchID.uuidString.prefix(8)): \(h.items.count) položek")
+      print("batch \(h.batchID.uuidString.prefix(8)): \(h.items.count) items")
 
     case .chunk(let ch):
       guard let b = batches[id], b.header.batchID == ch.batchID,
@@ -377,7 +377,7 @@ final class Demo: @unchecked Sendable {
       let result = commit(b)
       c.send(Frame(.batchResult(result)))
       print(
-        "dávka hotová: \(result.delivered) nových, \(result.skippedDuplicates) duplicit, upozornění \(result.notices.map(\.rawValue)), chyba \(result.failure?.rawValue ?? "-")"
+        "batch done: \(result.delivered) new, \(result.skippedDuplicates) duplicates, notices \(result.notices.map(\.rawValue)), failure \(result.failure?.rawValue ?? "-")"
       )
       if result.failure == nil, let sid = result.sessionID { reveal(folder(for: sid)) }
 
@@ -496,7 +496,7 @@ final class Demo: @unchecked Sendable {
 
   /// Název složky jen z bezpečných znaků; o cestě rozhoduje ID relace, ne název od iPhonu.
   func folder(for sessionID: String) -> URL {
-    let title = state.sessions.first { $0.id == sessionID }?.title ?? "relace"
+    let title = state.sessions.first { $0.id == sessionID }?.title ?? "session"
     let safe = String(
       title.unicodeScalars.map {
         CharacterSet.alphanumerics.contains($0) || $0 == " " || $0 == "-" ? Character($0) : "_"
@@ -552,18 +552,18 @@ final class Demo: @unchecked Sendable {
     let parts = line.split(separator: " ", maxSplits: 1).map(String.init)
     switch parts.first ?? "" {
     case "y", "n":
-      guard let p = pendingPair else { print("nic nečeká na potvrzení"); return }
+      guard let p = pendingPair else { print("nothing waits for confirmation"); return }
       guard parts.first == "y" else { pendingPair = nil; reject(p.connection, .pairingDeclined); return }
       // Potvrzení musí jmenovat zobrazený kód, ne jen „ten, co zrovna čeká“.
       guard parts.count == 2,
         parts[1].replacingOccurrences(of: " ", with: "") == p.code.replacingOccurrences(of: " ", with: "")
       else {
-        print("napiš „y <kód>“ s kódem z iPhonu"); return
+        print("type \"y <code>\" with the code from the iPhone"); return
       }
       pendingPair = nil
       // Pozvánka mohla mezitím vypršet nebo být nahrazená.
       guard p.inviteID == invite.inviteID, !invite.isExpired(), !inviteUsed else {
-        reject(p.connection, .inviteExpired); print("pozvánka už neplatí"); return
+        reject(p.connection, .inviteExpired); print("the invite is no longer valid"); return
       }
       let r = p.request
       state.devices.removeAll { $0.id == r.phoneID }
@@ -578,20 +578,20 @@ final class Demo: @unchecked Sendable {
       // Klíč platí dřív, než se iPhone dozví, že je spárovaný.
       restartListener { [macID = state.macID, macName] in
         p.connection.send(Frame(.pairAccepted(PairAccepted(macID: macID, macName: macName))))
-        print("spárováno: \(r.phoneName)")
+        print("paired: \(r.phoneName)")
       }
     case "pair":
       newInvite()
     case "list":
-      for s in state.sessions { print("\(s.trashed ? "[koš] " : "")\(s.title)  \(s.id)") }
+      for s in state.sessions { print("\(s.trashed ? "[trash] " : "")\(s.title)  \(s.id)") }
       for d in state.devices { print("iPhone: \(d.name)  \(d.id)") }
     case "trash", "restore":
       guard parts.count == 2, let i = state.sessions.firstIndex(where: { $0.title == parts[1] }) else {
-        print("relace nenalezena"); return
+        print("session not found"); return
       }
       state.sessions[i].trashed = parts[0] == "trash"
       save()
-      print("\(parts[1]): \(state.sessions[i].trashed ? "v koši" : "obnoveno")")
+      print("\(parts[1]): \(state.sessions[i].trashed ? "in trash" : "restored")")
     case "revoke":
       guard parts.count == 2 else { return }
       let removed = Set(state.devices.filter { $0.name == parts[1] }.map(\.id))
@@ -603,9 +603,9 @@ final class Demo: @unchecked Sendable {
         a.connection.cancel()
       }
       restartListener()
-      print("odebráno: \(removed.count)")
+      print("removed: \(removed.count)")
     default:
-      print("příkazy: y <kód> | n | pair | list | trash <název> | restore <název> | revoke <název iPhonu>")
+      print("commands: y <code> | n | pair | list | trash <name> | restore <name> | revoke <iPhone name>")
     }
   }
 }
@@ -641,7 +641,7 @@ demo.q.sync {
   demo.printInvite()
   demo.restartListener()
 }
-print("Výstup jde do \(demo.root.path). Napiš „help“ pro příkazy.")
+print("Output goes to \(demo.root.path). Type \"help\" for commands.")
 DispatchQueue.global().async {
   while let line = readLine() {
     let trimmed = line.trimmingCharacters(in: .whitespaces)

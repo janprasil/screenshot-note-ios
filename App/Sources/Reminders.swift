@@ -27,8 +27,12 @@ final class ReminderCenter: NSObject, UNUserNotificationCenterDelegate {
       UNNotificationCategory(
         identifier: Self.categoryID,
         actions: [
-          UNNotificationAction(identifier: Self.finishID, title: String(localized: "Dokončit"), options: [.foreground]),
-          UNNotificationAction(identifier: Self.continueID, title: String(localized: "Pokračovat"), options: []),
+          UNNotificationAction(
+            identifier: Self.finishID, title: String(localized: "reminders.finish", defaultValue: "Finish"),
+            options: [.foreground]),
+          UNNotificationAction(
+            identifier: Self.continueID, title: String(localized: "common.continue", defaultValue: "Continue"),
+            options: []),
         ],
         intentIdentifiers: [])
     ])
@@ -57,11 +61,13 @@ final class ReminderCenter: NSObject, UNUserNotificationCenterDelegate {
     let fire = RecordingReminder.nextFire(startedAt: recording.startedAt)
     let hours = RecordingReminder.hours(startedAt: recording.startedAt, at: fire)
     let content = UNMutableNotificationContent()
-    content.title = String(localized: "Nahrávání běží \(hours) h")
+    content.title = String(localized: "reminders.recordingH", defaultValue: "Recording for \(hours) h")
     content.body =
       LiveActivityController.showsTitle
-      ? String(localized: "Do relace \(recording.targetTitle). Dokonči ho, nebo pokračuj dál.")
-      : String(localized: "Dokonči ho, nebo pokračuj dál.")
+      ? String(
+        localized: "reminders.sessionFinishKeepGoing",
+        defaultValue: "Session \(recording.targetTitle). Finish it or keep going.")
+      : String(localized: "reminders.finishKeepGoing", defaultValue: "Finish it or keep going.")
     content.sound = .default
     content.categoryIdentifier = Self.categoryID
     let trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(1, fire.timeIntervalSinceNow), repeats: false)

@@ -14,7 +14,7 @@ struct ScreenshotNoteApp: App {
       NavigationStack {
         if ProcessInfo.processInfo.arguments.contains("-SNPreviewStart") {
           // Jen pro screenshoty obrazovky se minutkou.
-          StartPointView(target: .existing(id: UUID().uuidString), title: "Onboarding v2")
+          StartPointView(target: .existing(id: UUID().uuidString), title: DemoData.library.sessions[0].title)
         } else if model.onboarded {
           HomeView()
         } else {
@@ -31,7 +31,9 @@ struct ScreenshotNoteApp: App {
           model.openRecording(review: model.recording?.endedAt != nil)
         } else if url.scheme == PairingInvite.scheme {
           // Vlastní schéma může zachytit i jiná appka: pozvánka z něj se nepřijímá.
-          model.versionNotice = String(localized: "Párovací kód naskenuj přímo ve Screenshot Note (Spárovat s Macem).")
+          model.versionNotice = String(
+            localized: "app.scanPairingCodeDirectly",
+            defaultValue: "Scan the pairing code directly in Screenshot Note (Pair with Mac).")
         } else if let outdated = LinkOutdated.of(inviteURL: url) {
           model.versionNotice = outdated.message
         } else {
@@ -42,7 +44,7 @@ struct ScreenshotNoteApp: App {
         model.versionNotice ?? "",
         isPresented: Binding(get: { model.versionNotice != nil }, set: { if !$0 { model.versionNotice = nil } })
       ) {
-        Button("OK", role: .cancel) {}
+        Button("common.ok", role: .cancel) {}
       }
       .sheet(item: $invite) { PairingView(invite: $0, source: .link).environmentObject(model) }
       .task {

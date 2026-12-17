@@ -4,7 +4,7 @@ options:
   deploymentTarget:
     iOS: "17.0"
   createIntermediateGroups: true
-  developmentLanguage: cs
+  developmentLanguage: en
 packages:
   ScreenshotNoteLink:
     path: .
@@ -82,7 +82,7 @@ targets:
         CFBundleDisplayName: Screenshot Note
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
-        CFBundleDevelopmentRegion: cs
+        CFBundleDevelopmentRegion: en
         CFBundleLocalizations: [cs, en]
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension

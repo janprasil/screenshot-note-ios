@@ -17,13 +17,14 @@ struct SessionPicker: View {
       if query.isEmpty {
         Section {
           Button {
-            pick(SessionRef.newSession(), String(localized: "Nová relace"))
+            pick(SessionRef.newSession(), String(localized: "common.newSession", defaultValue: "New session"))
           } label: {
             HStack(spacing: 12) {
               Image(systemName: "plus.circle.fill").font(.title3).foregroundStyle(Color.snAccent)
               VStack(alignment: .leading, spacing: 4) {
-                Text("Nová relace").font(.headline).foregroundStyle(isSelected(nil) ? Color.snAccent : Color.snText)
-                Text("Název a složku nastavíš na Macu.").font(.footnote).foregroundStyle(Color.snMuted)
+                Text("common.newSession").font(.headline).foregroundStyle(
+                  isSelected(nil) ? Color.snAccent : Color.snText)
+                Text("sessionPicker.setNameFolderMac").font(.footnote).foregroundStyle(Color.snMuted)
               }
             }
           }
@@ -32,7 +33,7 @@ struct SessionPicker: View {
       }
       let sessions = filteredSessions()
       Section {
-        if sessions.isEmpty && !query.isEmpty { Text("Nic nenalezeno.").foregroundStyle(Color.snMuted) }
+        if sessions.isEmpty && !query.isEmpty { Text("sessionPicker.nothingFound").foregroundStyle(Color.snMuted) }
         ForEach(sessions) { s in
           Button {
             pick(.existing(id: s.id), s.title)
@@ -41,7 +42,11 @@ struct SessionPicker: View {
               Text(s.title).font(.headline).foregroundStyle(isSelected(s.id) ? Color.snAccent : Color.snText)
               HStack(spacing: 6) {
                 badge(for: folderOf(s))
-                Text(path(s) + (s.isOpenOnMac ? " · " + String(localized: "otevřená na Macu") : "")).font(.footnote)
+                Text(
+                  path(s)
+                    + (s.isOpenOnMac
+                      ? " · " + String(localized: "sessionPicker.openMac", defaultValue: "open on Mac") : "")
+                ).font(.footnote)
                   .foregroundStyle(Color.snMuted).lineLimit(1)
               }
             }
@@ -50,8 +55,8 @@ struct SessionPicker: View {
         }
       }
     }
-    .searchable(text: $query, prompt: "Hledat relaci, složku, tým")
-    .navigationTitle("Kam nahrávat?")
+    .searchable(text: $query, prompt: "sessionPicker.searchSessionsFoldersTeams")
+    .navigationTitle("sessionPicker.whereRecord")
     .task { await model.refreshLibrary() }
   }
 
@@ -91,7 +96,8 @@ struct SessionPicker: View {
 
   func path(_ s: SessionInfo) -> String {
     let names = [s.folderID, s.subfolderID].compactMap { id in id.flatMap { folders[$0]?.name } }
-    return names.isEmpty ? String(localized: "Bez složky") : names.joined(separator: " › ")
+    return names.isEmpty
+      ? String(localized: "sessionPicker.noFolder", defaultValue: "No folder") : names.joined(separator: " › ")
   }
 
   // MARK: Vzhled
@@ -99,9 +105,9 @@ struct SessionPicker: View {
   func label(for f: FolderInfo?) -> String {
     let base: String
     switch f?.kind ?? .local {
-    case .local: base = String(localized: "Lokální")
+    case .local: base = String(localized: "sessionPicker.local", defaultValue: "Local")
     case .cloud: base = "Cloud"
-    case .team: base = f?.ownerName ?? String(localized: "Tým")
+    case .team: base = f?.ownerName ?? String(localized: "sessionPicker.team", defaultValue: "Team")
     }
     return [base, f?.accountName].compactMap { $0 }.joined(separator: " · ")
   }

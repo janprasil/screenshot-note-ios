@@ -34,7 +34,8 @@ struct RecordingLiveActivity: Widget {
         DynamicIslandExpandedRegion(.center) {
           Text(
             context.attributes.targetTitle.isEmpty
-              ? String(localized: "Relace na Macu") : context.attributes.targetTitle
+              ? String(localized: "liveActivity.sessionMac", defaultValue: "Session on the Mac")
+              : context.attributes.targetTitle
           ).font(.headline).lineLimit(1)
         }
         DynamicIslandExpandedRegion(.bottom) {
@@ -60,15 +61,18 @@ struct LockScreenView: View {
     VStack(alignment: .leading, spacing: 10) {
       HStack(spacing: 8) {
         StatusDot(ended: ended)
-        Text(ended ? "Nahrávání ukončeno" : "Nahrávám do relace").font(.subheadline.weight(.semibold))
+        Text(ended ? "liveActivity.recordingStopped" : "liveActivity.recordingSession").font(
+          .subheadline.weight(.semibold))
         Spacer()
         Elapsed(state: context.state).font(.title3.monospacedDigit().weight(.bold))
       }
       Text(
-        context.attributes.targetTitle.isEmpty ? String(localized: "Relace na Macu") : context.attributes.targetTitle
+        context.attributes.targetTitle.isEmpty
+          ? String(localized: "liveActivity.sessionMac", defaultValue: "Session on the Mac")
+          : context.attributes.targetTitle
       ).font(.headline).lineLimit(1)
       if ended {
-        Text("Otevři appku a vyber, co poslat do Macu.").font(.footnote).opacity(0.8)
+        Text("liveActivity.openAppChooseWhat").font(.footnote).opacity(0.8)
       } else {
         StopButton(ended: false)
       }
@@ -101,7 +105,7 @@ struct StatusDot: View {
   var body: some View {
     Image(systemName: ended ? "stop.circle.fill" : "record.circle")
       .foregroundStyle(ended ? RecordingLiveActivity.accent : RecordingLiveActivity.record)
-      .accessibilityLabel(ended ? Text("Ukončeno") : Text("Nahrává se"))
+      .accessibilityLabel(ended ? Text("liveActivity.stopped") : Text("liveActivity.recording"))
   }
 }
 
@@ -112,7 +116,8 @@ struct StopButton: View {
   var body: some View {
     if !ended {
       Button(intent: StopRecordingIntent()) {
-        Label("Ukončit", systemImage: "stop.fill").font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity)
+        Label("liveActivity.stop", systemImage: "stop.fill").font(.subheadline.weight(.semibold)).frame(
+          maxWidth: .infinity)
       }
       .tint(RecordingLiveActivity.accent)
       .foregroundStyle(Color(red: 0.13, green: 0.11, blue: 0.21))

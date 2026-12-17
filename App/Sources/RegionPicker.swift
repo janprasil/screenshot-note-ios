@@ -18,13 +18,13 @@ struct RegionPicker: View {
   var body: some View {
     NavigationStack {
       VStack(spacing: 16) {
-        Text("Zakroužkuj, co vyfotit.").font(.subheadline).foregroundStyle(Color.snMuted)
+        Text("remote.region.circleWhatCapture").font(.subheadline).foregroundStyle(Color.snMuted)
         Spacer(minLength: 0)
         canvas
           .aspectRatio(CGFloat(max(current.width, 1)) / CGFloat(max(current.height, 1)), contentMode: .fit)
           .frame(maxWidth: .infinity)
         Spacer(minLength: 0)
-        Button("Vyfotit výřez") {
+        Button("remote.captureRegion") {
           guard let region else { return }
           dismiss()
           onShoot(region)
@@ -38,10 +38,10 @@ struct RegionPicker: View {
       .navigationTitle(current.name)
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
-        ToolbarItem(placement: .cancellationAction) { Button("Zrušit") { dismiss() } }
+        ToolbarItem(placement: .cancellationAction) { Button("common.cancel") { dismiss() } }
         if region != nil {
           ToolbarItem(placement: .primaryAction) {
-            Button("Znovu") {
+            Button("remote.region.again") {
               stroke = []; region = nil
             }
           }
@@ -90,8 +90,8 @@ struct RegionPicker: View {
           }
       )
       .accessibilityElement()
-      .accessibilityLabel("Náhled displeje")
-      .accessibilityHint("Zakroužkuj oblast prstem.")
+      .accessibilityLabel("remote.region.displayPreview")
+      .accessibilityHint("remote.region.circleAreaFinger")
     }
   }
 

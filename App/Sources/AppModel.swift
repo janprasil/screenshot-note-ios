@@ -211,26 +211,33 @@ enum DemoScreen: String, Hashable, Identifiable {
 /// Ukázka bez Macu, hlavně pro App Review.
 enum DemoData {
   static let mac = PairedMac(
-    macID: UUID(uuidString: "00000000-0000-0000-0000-00000000000A")!, macName: String(localized: "Ukázkový Mac"),
+    macID: UUID(uuidString: "00000000-0000-0000-0000-00000000000A")!,
+    macName: String(localized: "demo.demoMac", defaultValue: "Demo Mac"),
     deviceKey: Data(count: 32))
   static let displays = [
-    DisplayInfo(id: 1, name: String(localized: "Vestavěný displej"), width: 3024, height: 1964),
-    DisplayInfo(id: 2, name: String(localized: "Externí monitor"), width: 3840, height: 2160),
+    DisplayInfo(
+      id: 1, name: String(localized: "demo.builtDisplay", defaultValue: "Built-in display"), width: 3024, height: 1964),
+    DisplayInfo(
+      id: 2, name: String(localized: "demo.externalDisplay", defaultValue: "External display"), width: 3840,
+      height: 2160),
   ]
   static let folderApp = UUID().uuidString
   static let library = LibrarySnapshot(
     sessions: [
       SessionInfo(
-        id: UUID().uuidString, title: String(localized: "Onboarding v2"), folderID: folderApp, updatedAt: Date(),
+        id: UUID().uuidString, title: String(localized: "common.onboardingV2", defaultValue: "Onboarding v2"),
+        folderID: folderApp, updatedAt: Date(),
         isOpenOnMac: true),
       SessionInfo(
-        id: UUID().uuidString, title: String(localized: "Košík a platba"), folderID: folderApp,
+        id: UUID().uuidString, title: String(localized: "demo.cartCheckout", defaultValue: "Cart and checkout"),
+        folderID: folderApp,
         updatedAt: Date().addingTimeInterval(-86400)),
     ],
     folders: [
-      FolderInfo(id: folderApp, name: String(localized: "Mobilní appka"), kind: .cloud),
+      FolderInfo(id: folderApp, name: String(localized: "demo.mobileApp", defaultValue: "Mobile app"), kind: .cloud),
       FolderInfo(
-        id: UUID().uuidString, name: String(localized: "Chyby"), kind: .team, ownerName: String(localized: "Tým QA")),
-      FolderInfo(id: UUID().uuidString, name: String(localized: "Poznámky"), kind: .local),
+        id: UUID().uuidString, name: String(localized: "demo.bugs", defaultValue: "Bugs"), kind: .team,
+        ownerName: String(localized: "demo.qaTeam", defaultValue: "QA team")),
+      FolderInfo(id: UUID().uuidString, name: String(localized: "demo.notes", defaultValue: "Notes"), kind: .local),
     ])
 }

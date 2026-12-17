@@ -18,9 +18,9 @@ struct QueueView: View {
   var body: some View {
     List {
       if let p = model.sendProgress {
-        Section("Odesílám") {
+        Section("queue.progress.title") {
           ProgressView(value: Double(p.sent), total: Double(max(p.total, 1)))
-          Text("Nech appku otevřenou, dokud přenos neskončí. Když ji zavřeš, naváže se tam, kde přestal.")
+          Text("queue.keepAppOpenUntil")
             .font(.footnote).foregroundStyle(Color.snMuted)
         }
       }
@@ -29,7 +29,7 @@ struct QueueView: View {
           if b.maybeElsewhere(than: pick.macID) { confirming = pick } else { picking = pick }
         }
       }
-      if model.queue.isEmpty { Text("Fronta je prázdná.").foregroundStyle(Color.snMuted) }
+      if model.queue.isEmpty { Text("queue.queueEmpty").foregroundStyle(Color.snMuted) }
     }
     .navigationDestination(item: $picking) { pick in
       SessionPicker(selected: model.queue.first { $0.id == pick.batchID }?.target) { ref, title in
@@ -39,21 +39,21 @@ struct QueueView: View {
       }
     }
     .confirmationDialog(
-      "Dávka možná už je na původním Macu",
+      "queue.batchMayAlreadyOriginal",
       isPresented: Binding(get: { confirming != nil }, set: { if !$0 { confirming = nil } }), titleVisibility: .visible,
       presenting: confirming
     ) { pick in
-      Button("Přesto poslat sem") {
+      Button("queue.sendAnyway") {
         picking = pick; confirming = nil
       }
-      Button("Zrušit", role: .cancel) { confirming = nil }
+      Button("common.cancel", role: .cancel) { confirming = nil }
     } message: { _ in
       Text(
-        "Přenos na původní Mac skončil bez odpovědi. Pokud ji Mac přijal, čeká tam na kontrolu a tady by vznikla druhá kopie."
+        "queue.transferOriginalMacEnded"
       )
     }
-    .navigationTitle("Odesílání")
-    .toolbar { Button("Vyčistit hotové") { model.clearDelivered() } }
+    .navigationTitle("queue.title")
+    .toolbar { Button("queue.clearDelivered") { model.clearDelivered() } }
     .refreshable { await model.flushQueue() }
   }
 }
@@ -67,26 +67,26 @@ struct QueueRow: View {
   var body: some View {
     let b = batch
     VStack(alignment: .leading, spacing: 6) {
-      Text(verbatim: b.targetTitle + " · " + String(localized: "\(b.assetIDs.count) položek")).font(.headline)
+      Text("queue.item.title \(b.targetTitle) \(b.assetIDs.count)").font(.headline)
       Text(describe(b)).font(.footnote).foregroundStyle(
         b.result?.showsNotices == true || b.status == .failed ? Color.snWarning : Color.snMuted)
       if let mac = model.connectedMac, b.canReroute(to: mac.macID) {
         // Jiná relace nebo jiný Mac: vybírá se na Macu, který je teď připojený.
-        Button(b.macID != mac.macID ? "Poslat do Macu \(mac.macName)" : "Vybrat jinou relaci") {
+        Button(b.macID != mac.macID ? "queue.send \(mac.macName)" : "queue.chooseAnotherSession") {
           reroute(QueueView.Pick(batchID: b.id, macID: mac.macID))
         }
         .buttonStyle(.borderless)
         .font(.footnote.weight(.semibold))
       }
       if b.status == .failed, b.macID == model.connectedMac?.macID, b.retryable {
-        Button("Zkusit znovu") { model.retarget(b.id, macID: b.macID, target: b.target, title: b.targetTitle) }
+        Button("common.tryAgain") { model.retarget(b.id, macID: b.macID, target: b.target, title: b.targetTitle) }
           .buttonStyle(.borderless)
           .font(.footnote.weight(.semibold))
       }
     }
     .swipeActions {
       if b.status != .sending {
-        Button("Smazat", role: .destructive) { model.removeQueued(b.id) }
+        Button("queue.delete", role: .destructive) { model.removeQueued(b.id) }
       }
     }
   }
@@ -95,15 +95,22 @@ struct QueueRow: View {
     switch b.status {
     case .waiting:
       return model.activeMac?.macID == b.macID
-        ? String(localized: "Čeká, až bude Mac nablízku a appka otevřená.")
-        : String(localized: "Pro jiný Mac, ten teď není připojený.")
-    case .sending: return String(localized: "Odesílá se…")
+        ? String(
+          localized: "queue.status.waitingForMac", defaultValue: "Waiting until the Mac is nearby and the app is open.")
+        : String(
+          localized: "queue.status.waitingForOtherMac", defaultValue: "For another Mac, which isn't connected now.")
+    case .sending: return String(localized: "queue.status.sending", defaultValue: "Sending…")
     case .failed:
-      return b.result?.failure?.message ?? String(localized: "Nepodařilo se doručit.")
+      return b.result?.failure?.message ?? String(localized: "queue.status.failed", defaultValue: "Couldn't deliver.")
     case .delivered:
-      guard let r = b.result else { return String(localized: "Doručeno.") }
-      let parts = [String(localized: "Doručeno \(r.delivered)")] + r.noticeMessages
-      return parts.joined(separator: ", ") + "."
+      guard let r = b.result else { return String(localized: "queue.status.delivered", defaultValue: "Delivered.") }
+      let notices = r.noticeMessages
+      if notices.isEmpty {
+        return String(localized: "queue.status.deliveredCount", defaultValue: "Delivered \(r.delivered).")
+      }
+      // Narrow list: "a, b, c" in both languages.
+      let list = notices.formatted(.list(type: .and, width: .narrow))
+      return String(localized: "queue.status.deliveredWithNotices", defaultValue: "Delivered \(r.delivered), \(list).")
     }
   }
 }

@@ -34,7 +34,7 @@ extension AppModel {
     // I služba s jinou ohlášenou verzí se zkusí: verze z Bonjour není ověřená, rozhodne odpověď Macu po TLS.
     let found = PairingTrust.candidates(for: mac.macID, in: discovered)
     guard !found.isEmpty else {
-      connection = .unavailable(String(localized: "Mimo dosah"))
+      connection = .unavailable(String(localized: "common.outRange", defaultValue: "Out of range"))
       return
     }
     connecting = true
@@ -46,7 +46,8 @@ extension AppModel {
     } catch PhoneLinkError.rejected(.notPaired), PhoneLinkError.rejected(.badProof) {
       guard gen == generation else { return }
       connecting = false
-      connection = .unavailable(String(localized: "Mac tento iPhone odebral"))
+      connection = .unavailable(
+        String(localized: "connection.macRemovedIPhone", defaultValue: "The Mac removed this iPhone"))
     } catch {
       guard gen == generation else { return }
       connecting = false
@@ -86,14 +87,26 @@ extension AppModel {
       switch error as? PhoneLinkError {
       case .rejected(let code)?: return (code.message, false)
       case .outdated(let outdated)?: return (outdated.message, false)
-      default: return (String(localized: "Screenshot Note na Macu neběží"), false)
+      default:
+        return (
+          String(
+            localized: "connection.screenshotNoteNotRunning", defaultValue: "Screenshot Note isn't running on the Mac"),
+          false
+        )
       }
     case .unverifiedTLS:
       // Selhání TLS neříká, kdo odmítl: Mac, který iPhone nezná, nebo cizí služba se stejným ID. Zkouší se dál.
       return (
-        String(localized: "Mac se nepodařilo ověřit. Pokud jsi iPhone na Macu odebral, spáruj ho znovu."), true
+        String(
+          localized: "connection.couldNotVerifyMac",
+          defaultValue: "Couldn't verify the Mac. If you removed this iPhone on the Mac, pair again."), true
       )
-    case .tryNextCandidate: return (String(localized: "Screenshot Note na Macu neběží"), true)
+    case .tryNextCandidate:
+      return (
+        String(
+          localized: "connection.screenshotNoteNotRunning", defaultValue: "Screenshot Note isn't running on the Mac"),
+        true
+      )
     }
   }
 
@@ -155,7 +168,8 @@ extension AppModel {
   private func sessionClosed(_ gen: Int) {
     guard gen == generation else { return }
     session = nil
-    connection = .unavailable(String(localized: "Spojení s Macem se přerušilo"))
+    connection = .unavailable(
+      String(localized: "connection.connectionMacLost", defaultValue: "The connection to the Mac was lost"))
     // Krátce počká a zkusí se připojit znovu.
     Task {
       try? await Task.sleep(nanoseconds: 2_000_000_000)
