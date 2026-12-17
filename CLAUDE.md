@@ -12,7 +12,7 @@ Read `README.md` first.
 - Sessions and folders are referenced by ID, never by name. Delivery decisions live in `DeliveryResolver` and are unit tested.
 - Keep at least `minimumCaptureInterval` between remote shots on both sides.
 - Run `swift test` after protocol changes; build the app with `xcodebuild -scheme ScreenshotNote -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build`.
-- Comments: short sentences.
+- Comments: English, short sentences (checked by `scripts/check-localization.py`).
 - Style: `.swift-format` (shared with the Mac app), checked in CI. Fix with `swift format -i -r Package.swift App Sources Tests Widgets scripts`. `git config blame.ignoreRevsFile .git-blame-ignore-revs` hides the formatting commit from blame.
 - UI text: English is the source and fallback, Czech is a translation, both in String Catalogs (`App/Resources/*.xcstrings`, `Widgets/Localizable.xcstrings`). Keys are semantic `area.name` in lower camel case, like the Mac app (`home.queue.summary`, `queue.status.sending`); same English text with another meaning gets its own key. SwiftUI takes the key (`Text("remote.timer")`, with arguments `Text("pairing.pairedWith \(name)")`, catalog key `pairing.pairedWith %@`); text built as `String` uses `String(localized: "key", defaultValue: "English text")`. Add every new key with `en` and `cs`.
 - A sentence is one key (a format string), never glued from translated pieces. Lists use `.formatted(.list(type: .and))`, counts use plural variations. `scripts/check-localization.py` (CI) checks the keys and that no Czech text sits in Swift string literals.
