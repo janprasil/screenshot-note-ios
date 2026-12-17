@@ -254,7 +254,7 @@ struct PairingView: View {
     guard !needsConsent(existing) || consented else { return }
     // The same invite a second time: pairing already happened, or the code is invalid.
     guard !model.usedInvites.contains(invite.inviteID) else {
-      if model.pairedMacs.contains(where: { $0.macID == invite.macID }) && !consented {
+      if model.pairedMac(invite.macID) != nil && !consented {
         dismiss()
       } else {
         error = LinkErrorCode.inviteUsed.message
