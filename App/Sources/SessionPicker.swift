@@ -126,8 +126,8 @@ struct SessionPicker: View {
 
 extension SessionRef {
   /// New session without name and folder; the user sets both on the Mac.
-  // Lower case like the IDs the Mac sends.
   static func newSession() -> SessionRef {
+    // Lower case like the IDs the Mac sends.
     .new(id: UUID().uuidString.lowercased(), title: "", folderID: nil, subfolderID: nil)
   }
 }

@@ -29,6 +29,15 @@ final class RemoteSeriesTests: XCTestCase {
     if case .new? = series.target {} else { XCTFail("expected a new session") }
   }
 
+  func testRestoredNewSessionIDIsLowerCase() {
+    let saved = RemoteSeriesState(
+      seriesID: UUID(), macID: UUID(), target: .new(id: "ABC-DEF", title: "", folderID: "Folder", subfolderID: nil),
+      title: "New", shots: 1, thumbs: [], updatedAt: Date())
+    var series = RemoteSeries()
+    series.restore(saved)
+    XCTAssertEqual(series.target, .new(id: "abc-def", title: "", folderID: "Folder", subfolderID: nil))
+  }
+
   func testNewSessionIDIsLowerCase() {
     let id = SessionRef.newSession().id
     XCTAssertEqual(id, id.lowercased())

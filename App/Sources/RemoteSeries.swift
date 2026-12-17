@@ -116,6 +116,10 @@ struct RemoteSeries {
   mutating func restore(_ saved: RemoteSeriesState) {
     id = saved.seriesID
     target = saved.target
+    // An older app saved new-session IDs in upper case; the Mac lowercases every ID it gets anyway.
+    if case .new(let newID, let name, let folder, let subfolder) = saved.target {
+      target = .new(id: newID.lowercased(), title: name, folderID: folder, subfolderID: subfolder)
+    }
     title = saved.title
     shots = saved.shots
     thumbs = saved.thumbs.compactMap { data in
