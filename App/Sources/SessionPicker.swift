@@ -69,7 +69,7 @@ struct SessionPicker: View {
   func isSelected(_ id: LibraryID?) -> Bool {
     switch selected {
     case .new?: return id == nil
-    case .existing(let current)?: return id?.lowercased() == current.lowercased()
+    case .existing(let current)?: return sameSession(id, current)
     case nil: return false
     }
   }
@@ -126,7 +126,10 @@ struct SessionPicker: View {
 
 extension SessionRef {
   /// New session without name and folder; the user sets both on the Mac.
-  static func newSession() -> SessionRef { .new(id: UUID().uuidString, title: "", folderID: nil, subfolderID: nil) }
+  static func newSession() -> SessionRef {
+    // Lower case like the IDs the Mac sends.
+    .new(id: UUID().uuidString.lowercased(), title: "", folderID: nil, subfolderID: nil)
+  }
 }
 
 extension FolderKind {

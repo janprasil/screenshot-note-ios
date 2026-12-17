@@ -38,7 +38,7 @@ struct RemoteSeries {
 
   /// Session open on the Mac; while it is open, shots go into it and the target cannot change.
   func isLocked(to open: SessionInfo?) -> Bool {
-    open.map { $0.id.lowercased() == target?.id.lowercased() } ?? false
+    open.map { sameSession($0.id, target?.id) } ?? false
   }
 
   mutating func reset() {
@@ -67,7 +67,7 @@ struct RemoteSeries {
     guard shots == 0 || targetLost else { return false }
     var didReset = false
     if let open {
-      if target?.id.lowercased() != open.id.lowercased() || title != open.title {
+      if !sameSession(target?.id, open.id) || title != open.title {
         target = .existing(id: open.id)
         title = open.title
         if targetLost {
@@ -76,11 +76,11 @@ struct RemoteSeries {
           didReset = true
         }
       }
-      followedOpenID = open.id.lowercased()
+      followedOpenID = open.id
     } else if let followed = followedOpenID {
       followedOpenID = nil
       // The session closed on the Mac: the default is a new session again.
-      if target?.id.lowercased() == followed { useNewSession() }
+      if sameSession(target?.id, followed) { useNewSession() }
     }
     return didReset
   }
@@ -116,6 +116,10 @@ struct RemoteSeries {
   mutating func restore(_ saved: RemoteSeriesState) {
     id = saved.seriesID
     target = saved.target
+    // An older app saved new-session IDs in upper case; the Mac lowercases every ID it gets anyway.
+    if case .new(let newID, let name, let folder, let subfolder) = saved.target {
+      target = .new(id: newID.lowercased(), title: name, folderID: folder, subfolderID: subfolder)
+    }
     title = saved.title
     shots = saved.shots
     thumbs = saved.thumbs.compactMap { data in
@@ -134,4 +138,10 @@ struct RemoteSeries {
     target = .newSession()
     title = String(localized: "common.newSession", defaultValue: "New session")
   }
+}
+
+/// One session in two IDs. The Mac sends lower case; older versions and the iPhone's own IDs may differ in case only.
+func sameSession(_ a: LibraryID?, _ b: LibraryID?) -> Bool {
+  guard let a, let b else { return false }
+  return a.caseInsensitiveCompare(b) == .orderedSame
 }
