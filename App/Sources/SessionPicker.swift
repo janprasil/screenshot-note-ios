@@ -106,7 +106,7 @@ struct SessionPicker: View {
     let base: String
     switch f?.kind ?? .local {
     case .local: base = String(localized: "sessionPicker.local", defaultValue: "Local")
-    case .cloud: base = "Cloud"
+    case .cloud: base = "Cloud"  // not localized: same word in every language
     case .team: base = f?.ownerName ?? String(localized: "sessionPicker.team", defaultValue: "Team")
     }
     return [base, f?.accountName].compactMap { $0 }.joined(separator: " · ")

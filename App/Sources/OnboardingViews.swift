@@ -274,9 +274,8 @@ struct PairingView: View {
 
   /// What the sheet says after pairing failed. Nil: cancelled, nothing to show.
   static func message(for error: Error, inviteUsed: Bool) -> String? {
+    if let message = (error as? PhoneLinkError)?.macMessage { return message }
     switch error {
-    case PhoneLinkError.rejected(let code): return code.message
-    case PhoneLinkError.outdated(let outdated): return outdated.message
     case PhoneLinkError.timeout:
       return String(
         localized: "pairing.couldNotFindMac",

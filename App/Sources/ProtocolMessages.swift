@@ -120,3 +120,14 @@ extension LinkErrorCode {
     }
   }
 }
+
+extension PhoneLinkError {
+  /// What the Mac answered: a rejection or a version mismatch. Nil for errors the Mac did not send.
+  var macMessage: String? {
+    switch self {
+    case .rejected(let code): return code.message
+    case .outdated(let outdated): return outdated.message
+    default: return nil
+    }
+  }
+}

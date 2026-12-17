@@ -4,6 +4,9 @@
 - Every catalog has English as source; every translatable key has `en` and `cs`.
 - Keys used in code are semantic (`area.name`, lower camel case) and exist in the catalog; no catalog key is stale.
 - No Czech text in Swift string literals in App (except App/Tests), Sources and Widgets; it belongs in the catalogs.
+- UI text in App and Widgets is a key: a `defaultValue` matches the catalog's English text, and any other literal
+  that reads as text fails unless its line says `// not localized: <why>` (catches Czech without diacritics too).
+- `en` and `cs` of a key use the same format specifiers.
 - Comments are in English: no Czech diacritics in Swift comments (all Swift sources) or `#` comments (scripts, YAML).
 """
 
@@ -25,7 +28,7 @@ CZECH = re.compile("[áčďéěíňóřšťúůýžÁČĎÉĚÍŇÓŘŠŤÚŮÝ�
 
 
 def literals(src):
-    """Single-line string literals outside comments: (line, text with `\\(…)`, interpolation count, line text
+    """String literals outside comments (multi-line ones as raw text): (line, text with `\\(…)`, interpolation count, line text
     before it, (start, end))."""
     out, i, n = [], 0, len(src)
 
@@ -54,7 +57,9 @@ def literals(src):
         elif src.startswith("/*", i):
             i = src.index("*/", i) + 2
         elif src.startswith('"""', i):
-            i = src.index('"""', i + 3) + 3
+            end = src.index('"""', i + 3) + 3
+            out.append((src.count("\n", 0, i) + 1, src[i + 3 : end - 3].strip(), 0, src[src.rfind("\n", 0, i) + 1 : i], (i, end)))
+            i = end
         elif src[i] == '"':
             end, text, interps = read(i)
             out.append((src.count("\n", 0, i) + 1, text, interps, src[src.rfind("\n", 0, i) + 1 : i], (i, end)))
@@ -71,6 +76,25 @@ def strip_literals(src):
         out.append(src[i:start] + '""')
         i = end
     return "".join(out) + src[i:]
+
+
+# Literals in these calls are not UI text.
+NOT_UI = re.compile(r"NSPredicate\(format:\s*$|\.unexpected\(\s*$")
+TEXT_LIKE = re.compile(r"[A-Za-z]{2,}")
+
+
+def plain(text):
+    """Text with interpolations and format specifiers replaced by one marker, for comparing code and catalog."""
+    return SPEC.sub("%", re.sub(r"\\\([^)]*\)", "%", text))
+
+
+def value(entry, lang):
+    """The `lang` string of a catalog entry; for plurals the `other` form. None with substitutions."""
+    loc = entry.get("localizations", {}).get(lang, {})
+    if "substitutions" in loc:
+        return None
+    unit = loc.get("stringUnit") or loc.get("variations", {}).get("plural", {}).get("other", {}).get("stringUnit")
+    return unit and unit.get("value")
 
 
 def has_language(entry, lang):
@@ -90,6 +114,9 @@ def main():
             for lang in LANGUAGES:
                 if not has_language(entry, lang):
                     errors.append(f"{path}: {key!r} has no {lang}")
+            en, cs = value(entry, "en"), value(entry, "cs")
+            if en and cs and sorted(SPEC.findall(en)) != sorted(SPEC.findall(cs)):
+                errors.append(f"{path}: {key!r} has other format specifiers in en and cs")
 
     # App/Tests holds expected texts in both languages on purpose.
     swift = sorted(
@@ -122,6 +149,39 @@ def main():
                     errors.append(f"{rel}:{line}: {text!r} is not in {path}")
         for name in sorted(set(by_name) - used):
             errors.append(f"{path}: {name!r} is not used in code")
+
+    # UI text: every literal that reads as text is a key or the key's English `defaultValue`.
+    english = {}
+    for path in CATALOGS:
+        for k, e in json.loads((ROOT / path).read_text())["strings"].items():
+            english.setdefault(k.split(" ")[0], value(e, "en"))
+    for file, lits in sources.items():
+        rel = file.relative_to(ROOT).as_posix()
+        if not rel.startswith(("App/", "Widgets/")):
+            continue
+        src, key = file.read_text(), None
+        lines = src.split("\n")
+        for line, text, _, before, (start, _) in lits:
+            lead = src[:start].rstrip()
+            if lead.endswith("localized:"):
+                key = text
+                continue
+            if lead.endswith("defaultValue:"):
+                en = english.get(key)
+                if en is not None and plain(text) != plain(en):
+                    errors.append(f"{rel}:{line}: defaultValue differs from the English text of {key!r}: {text!r}")
+                continue
+            name = text.split(" ")[0]
+            if (
+                SEMANTIC.fullmatch(name)
+                or NOT_TEXT.search(before)
+                or NOT_UI.search(lead[-40:])
+                or "// not localized:" in lines[line - 1]
+            ):
+                continue
+            words = re.sub(r"\\\([^)]*\)", "", text)
+            if TEXT_LIKE.search(words) and (" " in words.strip() or re.match(r"[A-Z][a-z]", words)):
+                errors.append(f"{rel}:{line}: UI text must be a catalog key: {text!r}")
 
     for file, lits in sources.items():
         for line, text, *_ in lits:
