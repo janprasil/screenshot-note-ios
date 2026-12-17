@@ -1,0 +1,136 @@
+import ScreenshotNoteLink
+import UIKit
+import XCTest
+
+@testable import Screenshot_Note
+
+@MainActor
+final class RemoteSeriesTests: XCTestCase {
+  private let png = UIGraphicsImageRenderer(size: CGSize(width: 4, height: 3)).pngData { ctx in
+    UIColor.red.setFill()
+    ctx.fill(CGRect(x: 0, y: 0, width: 4, height: 3))
+  }
+
+  private func open(_ id: String, _ title: String = "Open") -> SessionInfo {
+    SessionInfo(id: id, title: title, updatedAt: Date(), isOpenOnMac: true)
+  }
+
+  func testShotCountsAndKeepsLastFourThumbnails() {
+    var series = RemoteSeries()
+    for i in 1...5 {
+      let outcome = series.apply(
+        CaptureResult(requestID: UUID(), indexInSeries: i, thumbnail: png), seriesID: series.id, wantedRegion: false)
+      XCTAssertEqual(outcome, .added(regionIgnored: false))
+    }
+    XCTAssertEqual(series.shots, 5)
+    XCTAssertEqual(series.thumbs.count, RemoteSeries.maxThumbs)
+  }
+
+  func testMacOrderWinsOverLocalCount() {
+    var series = RemoteSeries()
+    _ = series.apply(CaptureResult(requestID: UUID(), indexInSeries: 7), seriesID: series.id, wantedRegion: false)
+    XCTAssertEqual(series.shots, 7)
+    XCTAssertTrue(series.thumbs.isEmpty)
+  }
+
+  func testAnswerForOlderSeriesIsIgnored() {
+    var series = RemoteSeries()
+    let old = series.id
+    series.reset()
+    XCTAssertEqual(
+      series.apply(CaptureResult(requestID: UUID(), indexInSeries: 1), seriesID: old, wantedRegion: false), .ignored)
+    XCTAssertEqual(series.shots, 0)
+  }
+
+  func testRegionIgnoredByOlderMac() {
+    var series = RemoteSeries()
+    let outcome = series.apply(
+      CaptureResult(requestID: UUID(), indexInSeries: 1), seriesID: series.id, wantedRegion: true)
+    XCTAssertEqual(outcome, .added(regionIgnored: true))
+  }
+
+  func testTargetUnavailableMarksTargetLost() {
+    var series = RemoteSeries()
+    series.shots = 2
+    let outcome = series.apply(
+      CaptureResult(requestID: UUID(), failure: .targetUnavailable), seriesID: series.id, wantedRegion: false)
+    XCTAssertEqual(outcome, .failed(.targetUnavailable))
+    XCTAssertTrue(series.targetLost)
+    XCTAssertFalse(series.asksBeforeChange)
+    XCTAssertEqual(series.shots, 2)
+  }
+
+  func testFollowsOpenSessionAndFallsBackToNewSessionWhenItCloses() {
+    var series = RemoteSeries()
+    XCTAssertFalse(series.follow(open: open("ABC", "Bug")))
+    XCTAssertEqual(series.target, .existing(id: "ABC"))
+    XCTAssertEqual(series.title, "Bug")
+    XCTAssertTrue(series.isLocked(to: open("abc")))
+    XCTAssertFalse(series.follow(open: nil))
+    guard case .new = series.target else { return XCTFail("expected a new session") }
+  }
+
+  func testSeriesWithShotsKeepsItsTarget() {
+    var series = RemoteSeries()
+    series.select(.existing(id: "MINE"), title: "Mine")
+    series.shots = 1
+    XCTAssertFalse(series.follow(open: open("OTHER")))
+    XCTAssertEqual(series.target, .existing(id: "MINE"))
+    XCTAssertTrue(series.asksBeforeChange)
+  }
+
+  func testLostTargetFollowsOpenSessionAndResets() {
+    var series = RemoteSeries()
+    series.select(.existing(id: "GONE"), title: "Gone")
+    series.shots = 3
+    series.targetLost = true
+    let id = series.id
+    XCTAssertTrue(series.follow(open: open("NEW")))
+    XCTAssertEqual(series.target, .existing(id: "NEW"))
+    XCTAssertEqual(series.shots, 0)
+    XCTAssertFalse(series.targetLost)
+    XCTAssertNotEqual(series.id, id)
+  }
+
+  func testUserPickedTargetIsNotReplacedWhenOpenSessionCloses() {
+    var series = RemoteSeries()
+    _ = series.follow(open: open("ABC"))
+    series.select(.existing(id: "PICKED"), title: "Picked")
+    _ = series.follow(open: nil)
+    XCTAssertEqual(series.target, .existing(id: "PICKED"))
+  }
+
+  func testFinishOnlyResetsTheFinishedSeries() {
+    var series = RemoteSeries()
+    let first = series.id
+    series.shots = 2
+    series.select(.existing(id: "OTHER"), title: "Other")
+    XCTAssertFalse(series.finish(first))
+    XCTAssertFalse(series.finished)
+    series.shots = 1
+    XCTAssertTrue(series.finish(series.id))
+    XCTAssertTrue(series.finished)
+    XCTAssertEqual(series.shots, 0)
+  }
+
+  func testStateRoundTrip() throws {
+    var series = RemoteSeries()
+    series.select(.existing(id: "S"), title: "Session")
+    _ = series.apply(
+      CaptureResult(requestID: UUID(), indexInSeries: 1, thumbnail: png), seriesID: series.id, wantedRegion: false)
+    let mac = UUID()
+    let state = try XCTUnwrap(series.state(macID: mac))
+    XCTAssertEqual(state.thumbs, [png])
+    var restored = RemoteSeries()
+    restored.restore(state)
+    XCTAssertEqual(restored.id, series.id)
+    XCTAssertEqual(restored.target, series.target)
+    XCTAssertEqual(restored.title, "Session")
+    XCTAssertEqual(restored.shots, 1)
+    XCTAssertEqual(restored.thumbs.count, 1)
+  }
+
+  func testNoStateWithoutTarget() {
+    XCTAssertNil(RemoteSeries().state(macID: UUID()))
+  }
+}

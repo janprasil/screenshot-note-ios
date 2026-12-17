@@ -36,3 +36,5 @@ jobs:
       - run: xcodegen generate
       # Simulátor bez podpisu; certifikát v CI není.
       - run: xcodebuild -scheme ScreenshotNote -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
+      # App unit tests (App/Tests) run hosted in the app on a simulator.
+      - run: xcodebuild test -scheme ScreenshotNote -destination 'platform=iOS Simulator,name=iPhone 17' CODE_SIGNING_ALLOWED=NO
