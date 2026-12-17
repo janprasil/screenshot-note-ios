@@ -15,6 +15,25 @@ final class RemoteSeriesTests: XCTestCase {
     SessionInfo(id: id, title: title, updatedAt: Date(), isOpenOnMac: true)
   }
 
+  func testSessionIDsDifferingOnlyInCaseAreOneSession() {
+    let id = UUID().uuidString
+    XCTAssertTrue(sameSession(id, id.lowercased()))
+    XCTAssertFalse(sameSession(id, UUID().uuidString))
+    XCTAssertFalse(sameSession(nil, nil))
+    var series = RemoteSeries()
+    series.select(.existing(id: id), title: "Open")
+    XCTAssertTrue(series.isLocked(to: open(id.lowercased())))
+    // The Mac closes it: the target goes back to a new session, also when the case differs.
+    _ = series.follow(open: open(id.lowercased(), "Open"))
+    _ = series.follow(open: nil)
+    if case .new? = series.target {} else { XCTFail("expected a new session") }
+  }
+
+  func testNewSessionIDIsLowerCase() {
+    let id = SessionRef.newSession().id
+    XCTAssertEqual(id, id.lowercased())
+  }
+
   func testShotCountsAndKeepsLastFourThumbnails() {
     var series = RemoteSeries()
     for i in 1...5 {
