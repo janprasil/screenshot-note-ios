@@ -61,3 +61,26 @@ final class QueuedBatchRulesTests: XCTestCase {
     XCTAssertFalse(b.retryable)
   }
 }
+
+final class RecordingOpenSessionTests: XCTestCase {
+  private func recording(_ target: SessionRef) -> RecordingState {
+    RecordingState(startedAt: Date(), macID: UUID(), target: target, targetTitle: "T")
+  }
+  private func library(open: String?) -> LibrarySnapshot {
+    LibrarySnapshot(
+      sessions: [
+        SessionInfo(id: "saved", title: "Saved", updatedAt: Date()),
+        open.map { SessionInfo(id: $0, title: "Open", updatedAt: Date(), isOpenOnMac: true) },
+      ].compactMap { $0 }, folders: [])
+  }
+
+  func testNewSessionWhileAnotherIsOpenIsBlocked() {
+    XCTAssertEqual(recording(.newSession()).otherOpenSession(in: library(open: "abc"))?.id, "abc")
+    XCTAssertEqual(recording(.existing(id: "saved")).otherOpenSession(in: library(open: "abc"))?.id, "abc")
+  }
+
+  func testRecordingIntoTheOpenSessionOrWithNothingOpenGoesThrough() {
+    XCTAssertNil(recording(.existing(id: "ABC")).otherOpenSession(in: library(open: "abc")))
+    XCTAssertNil(recording(.newSession()).otherOpenSession(in: library(open: nil)))
+  }
+}

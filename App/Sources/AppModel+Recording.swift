@@ -69,6 +69,23 @@ extension AppModel {
     return CaptureLibrary.captures(from: recording.startedAt, to: recording.endedAt ?? Date())
   }
 
+  /// Before sending: the session open on the Mac when the recording goes elsewhere. The Mac would park such a batch
+  /// in Unsaved sessions, so the user finishes the open one first or adds the recording to it.
+  func openSessionElsewhere() async -> SessionInfo? {
+    guard !demo, connection == .connected else { return nil }
+    await refreshLibraryOnly()
+    return recording?.otherOpenSession(in: library)
+  }
+
+  /// The recording goes into the session open on the Mac.
+  func retargetRecording(to session: SessionInfo) {
+    guard var state = recording else { return }
+    state.target = .existing(id: session.id)
+    state.targetTitle = session.title
+    recording = state
+    RecordingStore.save(state)
+  }
+
   /// Stops the recording and queues the selected items.
   func finishRecording(sending assets: [PHAsset]) {
     guard let recording else { return }
@@ -83,5 +100,13 @@ extension AppModel {
     }
     cancelRecording()
     Task { await flushQueue() }
+  }
+}
+
+extension RecordingState {
+  /// The session open on the Mac, when this recording targets another one; nil when nothing is open or it is the target.
+  func otherOpenSession(in library: LibrarySnapshot) -> SessionInfo? {
+    guard let open = library.sessions.first(where: \.isOpenOnMac), !sameSession(open.id, target.id) else { return nil }
+    return open
   }
 }

@@ -79,6 +79,8 @@ struct RemoteSeries {
       followedOpenID = open.id
     } else if let followed = followedOpenID {
       followedOpenID = nil
+      // The window closed, so the finished series is no longer waiting for review.
+      finished = false
       // The session closed on the Mac: the default is a new session again.
       if sameSession(target?.id, followed) { useNewSession() }
     }
