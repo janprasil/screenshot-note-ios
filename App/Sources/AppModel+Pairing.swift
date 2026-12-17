@@ -48,8 +48,7 @@ extension AppModel {
     var last: Error = PhoneLinkError.timeout
     while true {
       // Every service found is tried, even when an attempt at a slow fake runs past the discovery deadline. The count
-      // is
-      // limited so that ever new fakes cannot drag pairing out until the invite expires.
+      // is limited so that ever more fakes cannot drag pairing out until the invite expires.
       guard tried.count < PairingTrust.maxPairingCandidates,
         let found = PairingTrust.candidates(for: invite.macID, in: discovered).first(where: {
           !tried.contains($0.endpoint)

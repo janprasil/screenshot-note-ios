@@ -100,7 +100,7 @@ struct SessionPicker: View {
       ? String(localized: "sessionPicker.noFolder", defaultValue: "No folder") : names.joined(separator: " › ")
   }
 
-  // MARK: Vzhled
+  // MARK: Appearance
 
   func label(for f: FolderInfo?) -> String {
     let base: String

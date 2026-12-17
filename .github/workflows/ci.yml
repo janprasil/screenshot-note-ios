@@ -18,14 +18,20 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  package:
-    runs-on: macos-15
+  # Plain scripts on Linux: they still gate a PR when no macOS runner is assigned.
+  checks:
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       # The package is shared by the iPhone and the Mac, so no UI frameworks.
       - run: scripts/check-package-imports.sh
       # Catalogs: English source, en + cs for every key, no stale keys; no Czech text in Swift literals or comments.
       - run: scripts/check-localization.py
+
+  package:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
       # Style from .swift-format (same as the Mac app); fix with `swift format -i -r Package.swift App Sources Tests
       # Widgets scripts`.
       - run: swift format lint --strict -r --parallel Package.swift App Sources Tests Widgets scripts
