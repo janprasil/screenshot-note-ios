@@ -51,9 +51,9 @@ struct DemoState: Codable {
     let app = Folder(id: UUID().uuidString, name: "Mobile app", parentID: nil, trashed: false, kind: "cloud")
     let release = Folder(id: UUID().uuidString, name: "Release 3.2", parentID: app.id, trashed: false, kind: "cloud")
     let qa = Folder(
-      id: UUID().uuidString, name: "Chyby", parentID: nil, trashed: false, kind: "team", ownerName: "QA team")
+      id: UUID().uuidString, name: "Bugs", parentID: nil, trashed: false, kind: "team", ownerName: "QA team")
     let archive = Folder(
-      id: UUID().uuidString, name: "Archiv", parentID: nil, trashed: false, kind: "team", ownerName: "QA team",
+      id: UUID().uuidString, name: "Archive", parentID: nil, trashed: false, kind: "team", ownerName: "QA team",
       readOnly: true)
     let local = Folder(id: UUID().uuidString, name: "Notes", parentID: nil, trashed: false, kind: "local")
     s.folders = [app, release, qa, archive, local]
@@ -496,7 +496,7 @@ final class Demo: @unchecked Sendable {
 
   /// Název složky jen z bezpečných znaků; o cestě rozhoduje ID relace, ne název od iPhonu.
   func folder(for sessionID: String) -> URL {
-    let title = state.sessions.first { $0.id == sessionID }?.title ?? "relace"
+    let title = state.sessions.first { $0.id == sessionID }?.title ?? "session"
     let safe = String(
       title.unicodeScalars.map {
         CharacterSet.alphanumerics.contains($0) || $0 == " " || $0 == "-" ? Character($0) : "_"
@@ -587,7 +587,7 @@ final class Demo: @unchecked Sendable {
       for d in state.devices { print("iPhone: \(d.name)  \(d.id)") }
     case "trash", "restore":
       guard parts.count == 2, let i = state.sessions.firstIndex(where: { $0.title == parts[1] }) else {
-        print("relace nenalezena"); return
+        print("session not found"); return
       }
       state.sessions[i].trashed = parts[0] == "trash"
       save()

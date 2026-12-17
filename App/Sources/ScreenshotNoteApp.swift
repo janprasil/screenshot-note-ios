@@ -14,7 +14,7 @@ struct ScreenshotNoteApp: App {
       NavigationStack {
         if ProcessInfo.processInfo.arguments.contains("-SNPreviewStart") {
           // Jen pro screenshoty obrazovky se minutkou.
-          StartPointView(target: .existing(id: UUID().uuidString), title: "common.onboardingV2")
+          StartPointView(target: .existing(id: UUID().uuidString), title: DemoData.library.sessions[0].title)
         } else if model.onboarded {
           HomeView()
         } else {
