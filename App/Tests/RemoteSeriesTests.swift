@@ -141,6 +141,18 @@ final class RemoteSeriesTests: XCTestCase {
     XCTAssertEqual(series.shots, 0)
   }
 
+  func testFinishedNoteClearsWhenTheOpenSessionCloses() {
+    var series = RemoteSeries()
+    series.useNewSessionIfUnset()
+    series.shots = 2
+    XCTAssertTrue(series.finish(series.id))
+    // The Mac opens the finished series in its window; the phone follows it.
+    _ = series.follow(open: open("abc", "Bug"))
+    XCTAssertTrue(series.finished)
+    _ = series.follow(open: nil)
+    XCTAssertFalse(series.finished)
+  }
+
   func testStateRoundTrip() throws {
     var series = RemoteSeries()
     series.select(.existing(id: "S"), title: "Session")

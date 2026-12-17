@@ -3370,6 +3370,54 @@
         }
       }
     },
+    "review.openOnMac.add" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Přidat do otevřené relace"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add to the open session"
+          }
+        }
+      }
+    },
+    "review.openOnMac.message %@" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nejdřív na Macu dokonči relaci „%@“, nebo do ní přidej tento záznam."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finish “%@” on the Mac first, or add this recording to it."
+          }
+        }
+      }
+    },
+    "review.openOnMac.title" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Na Macu je otevřená relace"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A session is open on the Mac"
+          }
+        }
+      }
+    },
     "review.screenRecording" : {
       "localizations" : {
         "cs" : {

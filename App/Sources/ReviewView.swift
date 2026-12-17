@@ -8,6 +8,10 @@ struct ReviewView: View {
   @State private var assets: [PHAsset] = []
   @State private var excluded: Set<String> = []
   @State private var loaded = false
+  /// The open session is being checked before sending.
+  @State private var checking = false
+  /// Another session is open on the Mac; sending waits for the user's choice.
+  @State private var openOnMac: SessionInfo?
 
   var body: some View {
     VStack(alignment: .leading, spacing: 14) {
@@ -35,11 +39,14 @@ struct ReviewView: View {
         }
         let n = assets.count - excluded.count
         Button(n > 0 ? "review.sendMac \(n) \(assets.count)" : "review.nothingSelected") {
-          model.finishRecording(sending: assets.filter { !excluded.contains($0.localIdentifier) })
-          popToRoot()
+          checking = true
+          Task {
+            defer { checking = false }
+            if let open = await model.openSessionElsewhere() { openOnMac = open } else { send() }
+          }
         }
         .buttonStyle(PrimaryButton())
-        .disabled(n == 0)
+        .disabled(n == 0 || checking)
         Button("common.continueRecording") {
           model.resumeRecording(); dismiss()
         }.frame(maxWidth: .infinity, minHeight: 44)
@@ -55,6 +62,19 @@ struct ReviewView: View {
         }
       }
     }
+    .alert(
+      "review.openOnMac.title",
+      isPresented: Binding(get: { openOnMac != nil }, set: { if !$0 { openOnMac = nil } }),
+      presenting: openOnMac
+    ) { open in
+      Button("review.openOnMac.add") {
+        model.retargetRecording(to: open)
+        send()
+      }
+      Button("common.cancel", role: .cancel) {}
+    } message: { open in
+      Text("review.openOnMac.message \(open.title)")
+    }
     .onAppear { model.reviewVisible = true }
     .onDisappear { model.reviewVisible = false }
     .task {
@@ -66,6 +86,11 @@ struct ReviewView: View {
 
   func toggle(_ id: String) {
     if excluded.contains(id) { excluded.remove(id) } else { excluded.insert(id) }
+  }
+
+  func send() {
+    model.finishRecording(sending: assets.filter { !excluded.contains($0.localIdentifier) })
+    popToRoot()
   }
 
   func popToRoot() { model.popToRoot() }
