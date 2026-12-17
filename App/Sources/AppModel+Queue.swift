@@ -37,7 +37,7 @@ extension AppModel {
   /// The next waiting batch for the connected Mac.
   private func nextDeliverable(skipping skipped: Set<UUID>) -> (PhoneSession, UUID, QueuedBatch)? {
     // A batch goes only to the Mac with the key it was made for (not to another Mac with the same ID).
-    guard let session, let macID = session.macID, let mac = pairedMacs.first(where: { $0.macID == macID }),
+    guard let session, let macID = session.macID, let mac = pairedMac(macID),
       let batch = queue.first(where: {
         $0.status == .waiting && PairingTrust.deliverable(batchMacID: $0.macID, batchKeyID: $0.macKeyID, to: mac)
           && !skipped.contains($0.id)

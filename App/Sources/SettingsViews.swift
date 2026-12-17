@@ -227,7 +227,7 @@ struct MacDetailView: View {
         }
       }
     }
-    .navigationTitle(mac?.macName ?? "Mac")
+    .navigationTitle(mac?.macName ?? "Mac")  // not localized: product name
     .confirmationDialog(
       "settings.mac.removeTitle \(mac?.macName ?? "Mac")", isPresented: $confirmForget, titleVisibility: .visible
     ) {
@@ -261,7 +261,7 @@ struct MacDetailView: View {
     }
   }
 
-  var mac: PairedMac? { model.pairedMacs.first { $0.macID == macID } }
+  var mac: PairedMac? { model.pairedMac(macID) }
   var recordingHere: Bool { model.recording?.macID == macID }
   var waiting: Int { model.queue.filter { $0.macID == macID && $0.status != .delivered }.count }
   var lastMac: Bool { model.pairedMacs.count == 1 }

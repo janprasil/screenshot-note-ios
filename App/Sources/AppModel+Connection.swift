@@ -81,20 +81,13 @@ extension AppModel {
 
   /// What the phone shows after a failed connect, and whether it tries again. Nil: cancelled, nothing to show.
   static func connectFailure(_ error: Error) -> (message: String, retry: Bool)? {
+    let notRunning = String(
+      localized: "connection.screenshotNoteNotRunning", defaultValue: "Screenshot Note isn't running on the Mac")
     switch error.linkDisposition {
     case .cancelled: return nil
     case .terminal:
       // A verified rejection other than removal: retrying will not help.
-      switch error as? PhoneLinkError {
-      case .rejected(let code)?: return (code.message, false)
-      case .outdated(let outdated)?: return (outdated.message, false)
-      default:
-        return (
-          String(
-            localized: "connection.screenshotNoteNotRunning", defaultValue: "Screenshot Note isn't running on the Mac"),
-          false
-        )
-      }
+      return ((error as? PhoneLinkError)?.macMessage ?? notRunning, false)
     case .unverifiedTLS:
       // A TLS failure does not say who rejected: a Mac that does not know this iPhone, or another service with the
       // same ID. Keeps trying.
@@ -104,11 +97,7 @@ extension AppModel {
           defaultValue: "Couldn't verify the Mac. If you removed this iPhone on the Mac, pair again."), true
       )
     case .tryNextCandidate:
-      return (
-        String(
-          localized: "connection.screenshotNoteNotRunning", defaultValue: "Screenshot Note isn't running on the Mac"),
-        true
-      )
+      return (notRunning, true)
     }
   }
 

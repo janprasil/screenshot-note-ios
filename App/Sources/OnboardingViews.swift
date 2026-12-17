@@ -254,7 +254,7 @@ struct PairingView: View {
     guard !needsConsent(existing) || consented else { return }
     // The same invite a second time: pairing already happened, or the code is invalid.
     guard !model.usedInvites.contains(invite.inviteID) else {
-      if model.pairedMacs.contains(where: { $0.macID == invite.macID }) && !consented {
+      if model.pairedMac(invite.macID) != nil && !consented {
         dismiss()
       } else {
         error = LinkErrorCode.inviteUsed.message
@@ -274,9 +274,8 @@ struct PairingView: View {
 
   /// What the sheet says after pairing failed. Nil: cancelled, nothing to show.
   static func message(for error: Error, inviteUsed: Bool) -> String? {
+    if let message = (error as? PhoneLinkError)?.macMessage { return message }
     switch error {
-    case PhoneLinkError.rejected(let code): return code.message
-    case PhoneLinkError.outdated(let outdated): return outdated.message
     case PhoneLinkError.timeout:
       return String(
         localized: "pairing.couldNotFindMac",

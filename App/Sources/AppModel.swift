@@ -129,9 +129,10 @@ final class AppModel: ObservableObject {
     }
   }
 
-  var activeMac: PairedMac? { pairedMacs.first { $0.macID == activeMacID } }
+  var activeMac: PairedMac? { activeMacID.flatMap(pairedMac) }
+  func pairedMac(_ macID: UUID) -> PairedMac? { pairedMacs.first { $0.macID == macID } }
   /// Key fingerprint of a paired Mac; batches are bound to it.
-  func keyID(for macID: UUID) -> String? { pairedMacs.first { $0.macID == macID }?.keyID }
+  func keyID(for macID: UUID) -> String? { pairedMac(macID)?.keyID }
   var isConnected: Bool { demo || connection == .connected }
 
   // MARK: Remote trigger

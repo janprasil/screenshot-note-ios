@@ -4,6 +4,13 @@ kritická zóna:
       - any-glob-to-any-file:
           # Mac pairing and transfer.
           - Sources/ScreenshotNoteLink/**
+          # Pairing in the app: the flow, its screens and the Keychain with the Mac keys; connecting to a paired Mac
+          # (TLS trust) and which batch goes to which Mac key.
+          - App/Sources/AppModel+Pairing.swift
+          - App/Sources/AppModel+Connection.swift
+          - App/Sources/AppModel+Queue.swift
+          - App/Sources/OnboardingViews.swift
+          - App/Sources/Storage.swift
           # Entitlements, permissions and project setup.
           - '**/*.entitlements'
           - App/Info.plist
