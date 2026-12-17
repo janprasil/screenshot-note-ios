@@ -1,0 +1,13 @@
+# Critical zones: a pull request that touches them needs Jan's explicit approval before merge.
+kritická zóna:
+  - changed-files:
+      - any-glob-to-any-file:
+          # Mac pairing and transfer.
+          - Sources/ScreenshotNoteLink/**
+          # Entitlements, permissions and project setup.
+          - '**/*.entitlements'
+          - App/Info.plist
+          - project.yml
+          - Package.swift
+          - Package.resolved
+          - .github/**
