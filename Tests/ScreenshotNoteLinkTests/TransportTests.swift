@@ -3,7 +3,7 @@ import Network
 import XCTest
 @testable import ScreenshotNoteLink
 
-/// Skutečné TLS spojení přes loopback, bez Bonjour.
+/// Real TLS connection over loopback, without Bonjour.
 final class TransportTests: XCTestCase {
   func startListener(keys: [String: SymmetricKey], onFrame: @escaping (LinkConnection, Frame) -> Void) throws -> (
     LinkListener, NWEndpoint.Port
@@ -41,7 +41,7 @@ final class TransportTests: XCTestCase {
     let got = expectation(description: "reply")
     let payload = LinkCrypto.randomBytes(300_000)
     client.onReady = {
-      // Jen šifra s efemérní výměnou klíčů.
+      // Only a cipher with an ephemeral key exchange.
       let tls = client.connection.metadata(definition: NWProtocolTLS.definition) as? NWProtocolTLS.Metadata
       XCTAssertEqual(
         tls.map { sec_protocol_metadata_get_negotiated_tls_ciphersuite($0.securityProtocolMetadata) },
@@ -91,7 +91,7 @@ final class TransportTests: XCTestCase {
     var server: LinkConnection?
     let arrived = (0..<4).map { expectation(description: "frame \($0)") }
     listener.onConnection = { c in
-      // Limit menší než jeden rámec: po každém rámci čtení stojí.
+      // A limit smaller than one frame: reading stops after each frame.
       c.receiveBudget = 100_000
       server = c
       c.onFrame = { frame in
@@ -116,10 +116,10 @@ final class TransportTests: XCTestCase {
     client.start()
     defer { client.cancel() }
     wait(for: [arrived[0]], timeout: 10)
-    // Bez potvrzení další rámec nepřijde.
+    // Without a confirmation the next frame does not come.
     Thread.sleep(forTimeInterval: 0.5)
     lock.lock(); XCTAssertEqual(received, [0]); lock.unlock()
-    // Každý rámec se potvrdí, až dorazí.
+    // Each frame is confirmed when it arrives.
     for i in 1..<4 {
       server?.processed()
       wait(for: [arrived[i]], timeout: 10)

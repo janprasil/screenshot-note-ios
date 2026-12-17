@@ -30,7 +30,7 @@ targets:
     entitlements:
       path: App/ScreenshotNote.entitlements
       properties:
-        # Pozvánka k párování jako universal link; AASA servíruje web.
+        # Pairing invite as a universal link; the website serves the AASA file.
         com.apple.developer.associated-domains:
           - applinks:screenshotnote.com
         com.apple.security.application-groups:
@@ -64,7 +64,7 @@ targets:
         BUNDLE_LOADER: $(TEST_HOST)
         GENERATE_INFOPLIST_FILE: YES
         TARGETED_DEVICE_FAMILY: "1"
-  # Live Activity nahrávání (iOS 17+).
+  # Recording Live Activity (iOS 17+).
   ScreenshotNoteWidgets:
     type: app-extension
     platform: iOS

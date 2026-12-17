@@ -4,9 +4,9 @@ import SwiftUI
 
 struct QueueView: View {
   @EnvironmentObject var model: AppModel
-  /// Dávka, pro kterou se vybírá relace na připojeném Macu.
+  /// Batch for which a session is being picked on the connected Mac.
   @State private var picking: Pick?
-  /// Dávka možná už je na jiném Macu; před přesměrováním se ptá.
+  /// The batch may already be on another Mac; asks before rerouting.
   @State private var confirming: Pick?
 
   struct Pick: Hashable, Identifiable {
@@ -33,7 +33,7 @@ struct QueueView: View {
     }
     .navigationDestination(item: $picking) { pick in
       SessionPicker(selected: model.queue.first { $0.id == pick.batchID }?.target) { ref, title in
-        // Mezitím se mohl připojit jiný Mac; relace z jeho knihovny by na původní nedošla.
+        // Another Mac may have connected meanwhile; a session from its library would not reach the original one.
         guard model.connectedMac?.macID == pick.macID else { return }
         model.retarget(pick.batchID, macID: pick.macID, target: ref, title: title)
       }
@@ -71,7 +71,7 @@ struct QueueRow: View {
       Text(describe(b)).font(.footnote).foregroundStyle(
         b.result?.showsNotices == true || b.status == .failed ? Color.snWarning : Color.snMuted)
       if let mac = model.connectedMac, b.canReroute(to: mac.macID) {
-        // Jiná relace nebo jiný Mac: vybírá se na Macu, který je teď připojený.
+        // Another session or another Mac: picked on the Mac connected now.
         Button(b.macID != mac.macID ? "queue.send \(mac.macName)" : "queue.chooseAnotherSession") {
           reroute(QueueView.Pick(batchID: b.id, macID: mac.macID))
         }
@@ -121,12 +121,13 @@ extension QueuedBatch {
     status == .failed || (status == .waiting && macID != connectedMacID)
   }
 
-  /// Jiný Mac mohl dávku přijmout bez odpovědi; jen Mac, který odpověděl chybou, ji určitě nemá.
+  /// Another Mac may have accepted the batch without answering; only the Mac that answered with a failure surely does
+  /// not have it.
   func maybeElsewhere(than macID: UUID) -> Bool {
     (attemptedOn ?? []).contains { $0 != macID && !(status == .failed && $0 == self.macID) }
   }
 
-  /// Chyby, které spraví nový pokus se stejným cílem.
+  /// Failures that a new attempt with the same target fixes.
   var retryable: Bool {
     switch result?.failure {
     case .unknownSession, .noAccess: return false

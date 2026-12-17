@@ -34,7 +34,7 @@ final class LiveActivityPlanTests: XCTestCase {
   }
 
   func testReplacesActivityEndedBySystemLimit() {
-    // Po 8 h iOS aktivitu ukončí; nahrávání běží dál a dostane novou.
+    // After 8 h iOS ends the activity; recording goes on and gets a new one.
     let existing = [E(id: "1", key: "a", phase: .ended)]
     XCTAssertEqual(
       LiveActivityPlan.steps(recordingKey: "a", ended: false, enabled: true, existing: existing),

@@ -4,7 +4,7 @@ import SwiftUI
 
 struct RecordingView: View {
   @EnvironmentObject var model: AppModel
-  /// Z připomínky „Dokončit“ se otevře rovnou kontrola.
+  /// The "Finish" reminder opens the review directly.
   var reviewOnAppear = false
   @State private var review = false
   @State private var reviewOpened = false
@@ -48,14 +48,14 @@ struct RecordingView: View {
     .navigationDestination(isPresented: $review) { ReviewView() }
     .onAppear {
       model.recordingScreens += 1
-      // Po návratu z kontroly se znovu neotevře.
+      // Not opened again after returning from the review.
       if reviewOnAppear && !reviewOpened { reviewOpened = true; review = true }
     }
     .onDisappear { model.recordingScreens = max(0, model.recordingScreens - 1) }
   }
 
   func elapsed(at now: Date) -> String {
-    // Ukončené nahrávání má čas zastavený.
+    // A stopped recording has its time stopped.
     let end = model.recording?.endedAt ?? now
     let s = max(0, Int(end.timeIntervalSince(model.recording?.startedAt ?? end)))
     return s >= 3600

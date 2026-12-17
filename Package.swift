@@ -1,7 +1,7 @@
 // swift-tools-version:5.9
 import PackageDescription
 
-// Sdílený protokol mezi iPhonem a Macem. Mac appka ho přidá jako závislost.
+// Protocol shared by the iPhone and the Mac. The Mac app adds it as a dependency.
 let package = Package(
   name: "ScreenshotNoteLink",
   platforms: [.macOS(.v13), .iOS(.v17)],

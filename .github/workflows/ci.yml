@@ -8,8 +8,8 @@ on:
 permissions:
   contents: read
 
-# Výchozí Xcode runneru macos-15 je 16.4 (iOS 18 SDK); appka potřebuje iOS 26 SDK
-# (PHAssetMediaSubtype.videoScreenRecording). 26.2 odpovídá lokálnímu buildu.
+# The default Xcode on the macos-15 runner is 16.4 (iOS 18 SDK); the app needs the iOS 26 SDK
+# (PHAssetMediaSubtype.videoScreenRecording). 26.2 matches the local build.
 env:
   DEVELOPER_DIR: /Applications/Xcode_26.2.app/Contents/Developer
 
@@ -18,15 +18,22 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Plain scripts on Linux: they still gate a PR when no macOS runner is assigned.
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # The package is shared by the iPhone and the Mac, so no UI frameworks.
+      - run: scripts/check-package-imports.sh
+      # Catalogs: English source, en + cs for every key, no stale keys; no Czech text in Swift literals or comments.
+      - run: scripts/check-localization.py
+
   package:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
-      # Balík sdílí iPhone i Mac, proto bez UI frameworků.
-      - run: scripts/check-package-imports.sh
-      # Catalogs: English source, en + cs for every key, no stale keys, no Czech text in Swift literals.
-      - run: scripts/check-localization.py
-      # Style from .swift-format (same as the Mac app); fix with `swift format -i -r Package.swift App Sources Tests Widgets scripts`.
+      # Style from .swift-format (same as the Mac app); fix with `swift format -i -r Package.swift App Sources Tests
+      # Widgets scripts`.
       - run: swift format lint --strict -r --parallel Package.swift App Sources Tests Widgets scripts
       - run: swift test
 
@@ -36,7 +43,7 @@ jobs:
       - uses: actions/checkout@v4
       - run: brew install xcodegen
       - run: xcodegen generate
-      # Simulátor bez podpisu; certifikát v CI není.
+      # Simulator without signing; CI has no certificate.
       - run: xcodebuild -scheme ScreenshotNote -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
       # App unit tests (App/Tests) run hosted in the app on a simulator.
       - run: xcodebuild test -scheme ScreenshotNote -destination 'platform=iOS Simulator,name=iPhone 17' CODE_SIGNING_ALLOWED=NO

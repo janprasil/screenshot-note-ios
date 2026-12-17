@@ -12,7 +12,7 @@ final class AppModel: ObservableObject {
   @Published var onboarded = UserDefaults.standard.bool(forKey: "onboarded") {
     didSet { UserDefaults.standard.set(onboarded, forKey: "onboarded") }
   }
-  /// Ukázka přežije ukončení appky systémem; skončí v Nastavení nebo spárováním Macu.
+  /// The demo survives the system ending the app; it ends in Settings or by pairing a Mac.
   @Published var demo = RecordingStore.demoMode {
     didSet { RecordingStore.demoMode = demo }
   }
@@ -21,7 +21,7 @@ final class AppModel: ObservableObject {
   {
     didSet {
       UserDefaults.standard.set(activeMacID?.uuidString, forKey: "activeMac")
-      // Jiný Mac: staré spojení se zahodí, aby nic neodešlo na předchozí Mac.
+      // Another Mac: the old connection is dropped so nothing goes to the previous Mac.
       if activeMacID != oldValue { dropSession(); Task { await connectIfPossible() } }
     }
   }
@@ -30,51 +30,51 @@ final class AppModel: ObservableObject {
   @Published var displays: [DisplayInfo] = []
   @Published var library = LibrarySnapshot(sessions: [], folders: [])
   @Published var pairingCode: String?
-  /// Čeká na odpověď uživatele, jestli kód na iPhonu sedí s Macem.
+  /// Waits for the user's answer whether the code on the iPhone matches the Mac.
   var codeAnswer: CheckedContinuation<Bool, Never>?
   var codePrompt: UUID?
-  /// Kód už uživatel viděl: další kandidát by ho ukázal znovu, zkoušení končí.
+  /// The user has seen the code: another candidate would show it again, so trying stops.
   var codeShown = false
-  /// Hláška o nesouhlasu verzí z odkazu pozvánky.
+  /// Version mismatch message from the invite link.
   @Published var versionNotice: String?
-  /// Pozvánky, se kterými už proběhl pokus o párování.
+  /// Invites already used for a pairing attempt.
   @Published var usedInvites: Set<UUID> = []
   @Published var recording: RecordingState? = AppModel.storedRecording()
 
-  /// Ukázkové nahrávání ze starší verze nepatří do skutečné appky. V ukázce se čte její vlastní soubor.
+  /// A demo recording from an older version does not belong in the real app. The demo reads its own file.
   static func storedRecording() -> RecordingState? {
     guard let stored = RecordingStore.load() else { return nil }
     if !RecordingStore.demoMode, stored.macID == DemoData.mac.macID { RecordingStore.save(nil); return nil }
     return stored
   }
-  /// Synchronizace Live Activity běží po jedné, jinak by vznikly dvě aktivity.
+  /// Live Activity syncs run one at a time, otherwise two activities would appear.
   var liveActivitySync: Task<Void, Never>?
-  /// Live Activity při nahrávání; přepínač v Nastavení.
+  /// Live Activity while recording; a toggle in Settings.
   @Published var liveActivityEnabled = LiveActivityController.enabled {
     didSet {
       UserDefaults.standard.set(liveActivityEnabled, forKey: LiveActivityController.defaultsKey)
       syncLiveActivity()
     }
   }
-  /// Název relace na zamčené obrazovce; platí od dalšího nahrávání.
+  /// Session name on the Lock Screen; applies from the next recording.
   @Published var lockScreenTitle = LiveActivityController.showsTitle {
     didSet { UserDefaults.standard.set(lockScreenTitle, forKey: LiveActivityController.titleKey) }
   }
   @Published var queue: [QueuedBatch] = FileStore.load("queue.json", as: [QueuedBatch].self) ?? []
   @Published var sendProgress: (sent: Int64, total: Int64)?
-  /// Změna znovu postaví navigaci a vrátí na úvod.
+  /// A change rebuilds the navigation and returns to the start.
   @Published var rootID = UUID()
-  /// Požadavek připomínky na otevření nahrávání; HomeView ho převezme a smaže.
+  /// A reminder's request to open the recording; HomeView takes it and clears it.
   @Published var recordingRoute: RecordingRoute?
-  /// Obrazovka nahrávání nebo kontroly je vidět; připomínka ji pak nepřestaví.
+  /// The recording or review screen is visible; a reminder does not rebuild it then.
   var recordingScreens = 0
   var reviewVisible = false
-  /// Odstup dalšího pokusu o připojení po selhání.
+  /// Delay of the next connection attempt after a failure.
   var retryDelay: TimeInterval = 1
-  /// Zbývající automatické pokusy; doplní se novým párováním, změnou v síti nebo spojením.
+  /// Automatic attempts left; refilled by a new pairing, a network change or a connection.
   var retriesLeft = AppModel.maxRetries
   static let maxRetries = 6
-  /// Appka je v popředí; dokud je, pokusy o připojení nekončí.
+  /// The app is in the foreground; while it is, connection attempts do not stop.
   var isActive = true
 
   func popToRoot() {
@@ -86,7 +86,7 @@ final class AppModel: ObservableObject {
   let phone: PhoneLink
   var browser: LinkBrowser?
   var session: PhoneSession?
-  /// Zvyšuje se s každým novým nebo zahozeným spojením; starší výsledky po await se zahodí.
+  /// Grows with every new or dropped connection; older results after await are dropped.
   var generation = 0
   var connecting = false
   var flushing = false
@@ -94,7 +94,7 @@ final class AppModel: ObservableObject {
   private var lastShot = CaptureThrottle()
 
   init() {
-    // Exporty z přerušeného odesílání se nenechávají ležet.
+    // Exports from an interrupted send are not left lying around.
     if let leftovers = try? FileManager.default.contentsOfDirectory(
       at: FileManager.default.temporaryDirectory, includingPropertiesForKeys: nil)
     {
@@ -110,19 +110,19 @@ final class AppModel: ObservableObject {
     }
     phone = PhoneLink(deviceID: deviceID, deviceName: UIDevice.current.name)
     if activeMacID == nil { activeMacID = pairedMacs.first?.macID }
-    // Odesílání přerušené ukončením appky se zkusí znovu.
+    // A send interrupted by the app ending is tried again.
     for i in queue.indices where queue[i].status == .sending { queue[i].status = .waiting }
-    // Starší fronta bez otisku: dávky patří klíči Macu, který je spárovaný teď.
+    // Older queue without a fingerprint: batches belong to the key of the Mac paired now.
     let unbound = queue.indices.filter { queue[$0].macKeyID == nil }
     for i in unbound { queue[i].macKeyID = keyID(for: queue[i].macID) }
-    // Vazba platí hned; po pozdější výměně Macu by se jinak navázala na nový klíč.
+    // The binding applies right away; otherwise a later Mac swap would bind it to the new key.
     if !unbound.isEmpty { saveQueue() }
     if demo {
       displays = DemoData.displays
       library = DemoData.library
     }
     ReminderCenter.shared.onAction = { [weak self] action in self?.openRecording(review: action == .finish) }
-    // Ukončit v Live Activity zapisuje stav mimo model.
+    // Stop in the Live Activity writes the state outside the model.
     NotificationCenter.default.addObserver(forName: .recordingStoreChanged, object: nil, queue: .main) {
       [weak self] _ in
       MainActor.assumeIsolated { self?.reloadRecording() }
@@ -134,9 +134,9 @@ final class AppModel: ObservableObject {
   func keyID(for macID: UUID) -> String? { pairedMacs.first { $0.macID == macID }?.keyID }
   var isConnected: Bool { demo || connection == .connected }
 
-  // MARK: Vzdálená spoušť
+  // MARK: Remote trigger
 
-  /// Vrátí nil, když je snímek moc brzy po předchozím. Bez odpovědi Macu vyhodí chybu.
+  /// Returns nil when the shot comes too soon after the previous one. Throws without an answer from the Mac.
   func capture(displayID: UInt32, seriesID: UUID, target: SessionRef, index: Int = 0, region: CaptureRegion? = nil)
     async throws -> CaptureResult?
   {
@@ -145,37 +145,37 @@ final class AppModel: ObservableObject {
     guard let session else { throw PhoneLinkError.timeout }
     let result = try await session.capture(
       CaptureRequest(seriesID: seriesID, displayID: displayID, target: target, region: region))
-    // Displej zmizel nebo cíl neplatí: seznamy na iPhonu jsou zastaralé.
+    // The display disappeared or the target is invalid: the lists on the iPhone are stale.
     if result.failure == .displayGone || result.failure == .targetUnavailable { await refreshLibrary() }
     return result
   }
 
-  /// Vrátí false, když Mac Dokončit nepřevzal.
+  /// Returns false when the Mac did not accept Finish.
   func finishSeries(_ seriesID: UUID) async -> Bool {
     if demo { return true }
     guard let session else { return false }
     do { try await session.finishSeries(seriesID) } catch { return false }
-    // Nová relace a příznak otevřené relace přijdou s novou knihovnou; série se resetuje hned.
+    // The new session and the open-session flag come with the new library; the series resets right away.
     Task { await refreshLibrary() }
     return true
   }
 
-  // MARK: Ukázka
+  // MARK: Demo
 
   func enterDemo() {
     demo = true
     onboarded = true
     displays = DemoData.displays
     library = DemoData.library
-    // Nahrávání ukázky z jejího souboru; skutečné zůstane ve svém.
+    // Demo recording from its own file; the real one stays in its file.
     recording = Self.storedRecording()
     syncLiveActivity()
-    // Otevřené párování nebo Nastavení by zůstaly nahoře; ukázka začne na domovské obrazovce.
+    // Open pairing or Settings would stay on top; the demo starts on the home screen.
     rootID = UUID()
   }
 
-  /// Konec ukázky: zahodí její nahrávání a vrátí skutečný stav.
-  /// Po párování zůstane navigace, jinak by zmizelo potvrzení párování.
+  /// End of the demo: drops its recording and restores the real state.
+  /// After pairing the navigation stays, otherwise the pairing confirmation would disappear.
   func exitDemo(resetNavigation: Bool = true) {
     guard demo else { return }
     RecordingStore.save(nil)
@@ -196,7 +196,7 @@ enum RecordingRoute: Hashable, Identifiable {
   var id: Self { self }
 }
 
-/// Obrazovka, kterou ukázka otevře po spuštění s -SNScreen.
+/// Screen the demo opens when launched with -SNScreen.
 enum DemoScreen: String, Hashable, Identifiable {
   case remote, record, settings
   var id: Self { self }
@@ -208,7 +208,7 @@ enum DemoScreen: String, Hashable, Identifiable {
   }
 }
 
-/// Ukázka bez Macu, hlavně pro App Review.
+/// Demo without a Mac, mainly for App Review.
 enum DemoData {
   static let mac = PairedMac(
     macID: UUID(uuidString: "00000000-0000-0000-0000-00000000000A")!,

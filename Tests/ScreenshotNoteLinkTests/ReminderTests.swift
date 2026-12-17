@@ -9,20 +9,20 @@ final class ReminderTests: XCTestCase {
   }
 
   func testRewoundStartCountsFromRealStart() {
-    // Minutka posunula začátek o hodinu zpět: připomínka za hodinu.
+    // The timer moved the start an hour back: reminder in an hour.
     let now = start.addingTimeInterval(3600)
     XCTAssertEqual(RecordingReminder.nextFire(startedAt: start, now: now), start.addingTimeInterval(7200))
   }
 
   func testContinueSchedulesNextMultiple() {
-    // „Pokračovat“ chvíli po první připomínce → za další 2 h.
+    // "Continue" shortly after the first reminder → in another 2 h.
     let now = start.addingTimeInterval(7200 + 30)
     XCTAssertEqual(RecordingReminder.nextFire(startedAt: start, now: now), start.addingTimeInterval(14400))
     XCTAssertEqual(RecordingReminder.hours(startedAt: start, at: start.addingTimeInterval(14400)), 4)
   }
 
   func testNeverFiresRightAway() {
-    // Těsně před termínem se plánuje až další.
+    // Right before the due time the next one is scheduled.
     let now = start.addingTimeInterval(7200 - 10)
     XCTAssertEqual(RecordingReminder.nextFire(startedAt: start, now: now), start.addingTimeInterval(14400))
   }

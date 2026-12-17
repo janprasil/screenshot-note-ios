@@ -2,10 +2,10 @@ import Foundation
 import Network
 import ScreenshotNoteLink
 
-// Náhrada iPhonu pro vývoj na Macu: spáruje se s ukázkovým Macem a pošle dávku.
-// Použití: snlink-demo-phone <port> [invite-url]
+// iPhone stand-in for development on the Mac: pairs with the demo Mac and sends a batch.
+// Usage: snlink-demo-phone <port> [invite-url]
 
-// Řádkový výstup i do souboru.
+// Line output, also to a file.
 setvbuf(stdout, nil, _IOLBF, 0)
 
 let args = CommandLine.arguments
@@ -34,7 +34,7 @@ func run() async throws {
   guard let mac = store.mac else { print("pair first"); exit(2) }
   let session = try await phone.connect(to: mac, endpoint: endpoint)
   if ProcessInfo.processInfo.environment["SNLINK_WAIT"] == "1" {
-    // Pro test odebrání: čeká, až Mac spojení zavře.
+    // For the removal test: waits until the Mac closes the connection.
     print("connected, waiting for removal")
     do {
       for _ in 0..<20 { _ = try await session.displays(); try await Task.sleep(nanoseconds: 500_000_000) }
@@ -51,7 +51,7 @@ func run() async throws {
   print("sessions: \(library.sessions.map(\.title)), folders: \(library.folders.map(\.name))")
   guard let target = library.sessions.first(where: \.isOpenOnMac) ?? library.sessions.first else { return }
 
-  // Dva rychlé snímky za sebou: druhý musí Mac odmítnout.
+  // Two quick shots in a row: the Mac must reject the second.
   let series = UUID()
   if let display = displays.first {
     let a = try await session.capture(
@@ -63,7 +63,7 @@ func run() async throws {
     )
   }
 
-  // Dávka do nové relace, pak stejná dávka znovu: druhá musí být samé duplicity.
+  // A batch into a new session, then the same batch again: the second must be all duplicates.
   let files = [Data((0..<600_000).map { UInt8($0 % 253) }), Data("second".utf8)]
   let items = files.enumerated().map { i, d in
     ItemHeader(
@@ -88,7 +88,7 @@ func run() async throws {
     batch: BatchHeader(batchID: UUID(), target: .existing(id: UUID().uuidString), items: items), read: read)
   print("batch 3 to an unknown session: failure \(r3.failure?.rawValue ?? "-")")
 
-  // Stejná dávka podruhé dostane uložený výsledek, nic nového se nezapíše.
+  // The same batch a second time gets the stored result, nothing new is written.
   let again = BatchHeader(batchID: UUID(), target: .existing(id: target.id), items: [items[1]])
   let r4 = try await session.send(batch: again, read: read)
   let r5 = try await session.send(batch: again, read: read)
@@ -96,7 +96,7 @@ func run() async throws {
     "repeated batch: first \(r4.delivered)/\(r4.skippedDuplicates), again \(r5.delivered)/\(r5.skippedDuplicates), same result \(r4 == r5)"
   )
 
-  // Hlavička s cestou v příponě Mac odmítne a spojení zavře.
+  // The Mac rejects a header with a path in the extension and closes the connection.
   var bad = items[1]
   bad.fileExtension = "../../x"
   do {

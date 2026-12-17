@@ -1,18 +1,18 @@
 import ScreenshotNoteLink
 import SwiftUI
 
-/// Výběr výřezu: na náhledu displeje se prstem zakroužkuje oblast, Mac vyfotí obdélník kolem ní.
-/// Náhled je orientační; Mac fotí živou obrazovku až po potvrzení.
+/// Region picker: circle an area with a finger on the display preview, the Mac captures the rectangle around it.
+/// The preview is a guide; the Mac captures the live screen only after confirming.
 struct RegionPicker: View {
   @EnvironmentObject var model: AppModel
   @Environment(\.dismiss) private var dismiss
   let display: DisplayInfo
   var onShoot: (CaptureRegion) -> Void
-  /// Body tahu v poměrech 0–1.
+  /// Stroke points as 0–1 fractions.
   @State private var stroke: [CGPoint] = []
   @State private var region: CaptureRegion?
 
-  /// Nejnovější náhled; seznam displejů se při otevření obnoví.
+  /// Newest preview; the display list refreshes when the picker opens.
   var current: DisplayInfo { model.displays.first { $0.id == display.id } ?? display }
 
   var body: some View {
@@ -56,7 +56,7 @@ struct RegionPicker: View {
       let size = geo.size
       ZStack {
         preview.frame(width: size.width, height: size.height)
-        // Mimo výřez ztmavené.
+        // Dimmed outside the region.
         if let region {
           let rect = CGRect(
             x: region.x * size.width, y: region.y * size.height, width: region.width * size.width,
@@ -79,13 +79,13 @@ struct RegionPicker: View {
       .gesture(
         DragGesture(minimumDistance: 0)
           .onChanged { value in
-            // Nový tah začíná znovu.
+            // A new stroke starts over.
             if value.translation == .zero || region != nil { stroke = []; region = nil }
             stroke.append(CGPoint(x: value.location.x / size.width, y: value.location.y / size.height))
           }
           .onEnded { _ in
             region = CaptureRegion.enclosing(stroke)
-            // Neplatný tah se nespojí s dalším.
+            // An invalid stroke does not join the next one.
             if region == nil { stroke = [] }
           }
       )

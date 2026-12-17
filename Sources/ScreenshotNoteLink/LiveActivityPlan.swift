@@ -1,11 +1,11 @@
 import Foundation
 
-/// Co udělat s Live Activity, aby odpovídala nahrávání. Bez ActivityKitu, kvůli testům.
+/// What to do with the Live Activity so it matches the recording. Without ActivityKit, for tests.
 public enum LiveActivityPlan {
   public enum Phase: Equatable, Sendable {
-    /// Běží nebo je zastaralá, jde aktualizovat.
+    /// Running or stale, can be updated.
     case live
-    /// Ukončená (tlačítkem nebo limitem iOS), ještě může být vidět.
+    /// Ended (by the button or by the iOS limit), may still be visible.
     case ended
   }
 
@@ -17,31 +17,31 @@ public enum LiveActivityPlan {
   }
 
   public enum Step: Equatable, Sendable {
-    /// Ukončit a hned schovat.
+    /// End and hide right away.
     case remove(id: String)
-    /// Ukončit s výzvou ke kontrole; zůstane chvíli na zamčené obrazovce.
+    /// End with a prompt to review; stays on the Lock Screen for a while.
     case showEnded(id: String)
-    /// Aktualizovat obsah běžící aktivity.
+    /// Update the content of the running activity.
     case update(id: String)
-    /// Spustit novou (jen z popředí).
+    /// Start a new one (foreground only).
     case request
   }
 
-  /// `recordingKey` nil = nic se nenahrává. Vypnutý přepínač schová všechno.
+  /// `recordingKey` nil = nothing is recording. A disabled toggle hides everything.
   public static func steps(recordingKey: String?, ended: Bool, enabled: Bool, existing: [Existing]) -> [Step] {
     guard let key = recordingKey, enabled else { return existing.map { .remove(id: $0.id) } }
     var steps: [Step] = existing.filter { $0.key != key }.map { .remove(id: $0.id) }
     let mine = existing.filter { $0.key == key }
     let live = mine.filter { $0.phase == .live }
     if ended {
-      // Ukončené nahrávání: běžící aktivita přejde do ukončeného stavu, už ukončená zůstane.
+      // Stopped recording: a running activity moves to the ended state, an ended one stays.
       return steps + live.map { .showEnded(id: $0.id) }
     }
     if let current = live.first {
-      // Pokračování po Ukončit nebo jen nový obsah; duplicitní aktivity pryč.
+      // Continue after Stop or just new content; duplicate activities go away.
       return steps + [.update(id: current.id)] + live.dropFirst().map { .remove(id: $0.id) }
     }
-    // Aktivita ukončená limitem iOS (8 h) nebo tlačítkem se nahradí novou.
+    // An activity ended by the iOS limit (8 h) or by the button is replaced with a new one.
     steps += mine.map { .remove(id: $0.id) }
     return steps + [.request]
   }

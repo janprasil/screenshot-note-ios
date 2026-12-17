@@ -10,9 +10,9 @@ struct ScreenshotNoteWidgets: WidgetBundle {
   }
 }
 
-/// „Nahrávám do relace X“ na zamčené obrazovce a v Dynamic Islandu.
+/// "Recording into session X" on the Lock Screen and in the Dynamic Island.
 struct RecordingLiveActivity: Widget {
-  /// Klepnutí otevře nahrávání v appce.
+  /// A tap opens the recording in the app.
   static let url = URL(string: "screenshotnote-link://recording")!
   static let accent = Color(red: 0.85, green: 0.80, blue: 1)
   static let record = Color(red: 0.90, green: 0.28, blue: 0.30)
@@ -82,13 +82,13 @@ struct LockScreenView: View {
   }
 }
 
-/// Uplynulý čas; po ukončení stojí.
+/// Elapsed time; stops after the recording stops.
 struct Elapsed: View {
   let state: RecordingActivityAttributes.ContentState
 
   var body: some View {
     if let ended = state.endedAt {
-      // Stejný formát jako běžící časovač: m:ss, od hodiny h:mm:ss.
+      // Same format as the running timer: m:ss, from an hour h:mm:ss.
       let s = max(0, Int(ended.timeIntervalSince(state.startedAt)))
       Text(
         s >= 3600
@@ -109,7 +109,7 @@ struct StatusDot: View {
   }
 }
 
-/// Ukončí nahrávání; výběr a odeslání proběhne až v appce.
+/// Stops the recording; picking and sending happen in the app.
 struct StopButton: View {
   let ended: Bool
 

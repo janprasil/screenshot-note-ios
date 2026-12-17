@@ -1,7 +1,7 @@
 import Foundation
 import ImageIO
 
-/// Náhled od Macu: jen PNG nebo JPEG do 256 KiB, dekódovaný zmenšeně (nejvýš 640 px).
+/// Preview from the Mac: only PNG or JPEG up to 256 KiB, decoded downscaled (at most 640 px).
 public enum LinkThumbnail {
   public static let maxBytes = 256 * 1024
   public static let maxPixels = 640
@@ -12,7 +12,7 @@ public enum LinkThumbnail {
     guard data.count <= maxBytes,
       let source = CGImageSourceCreateWithData(data as CFData, [kCGImageSourceShouldCache: false] as CFDictionary),
       let type = CGImageSourceGetType(source) as String?, ["public.png", "public.jpeg"].contains(type),
-      // Rozměry z hlavičky; obří obrázek by se při zmenšení dekódoval celý.
+      // Dimensions from the header; a huge image would be decoded whole when downscaling.
       let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
       let width = props[kCGImagePropertyPixelWidth] as? Int, let height = props[kCGImagePropertyPixelHeight] as? Int,
       width > 0, height > 0, width <= maxSourceSide, height <= maxSourceSide, width * height <= maxSourcePixels

@@ -24,19 +24,19 @@ struct RemoteSeries {
   /// Thumbnails of the last shots, newest last.
   private(set) var thumbs: [Thumb] = []
   var finished = false
-  /// Cíl na Macu zmizel; relaci jde změnit i uprostřed série.
+  /// The target on the Mac disappeared; the session can be changed even in the middle of a series.
   var targetLost = false
   var target: SessionRef?
   var title = ""
-  /// Relace převzatá z Macu; po jejím zavření se cíl vrátí na novou relaci.
+  /// Session taken over from the Mac; after it closes the target goes back to a new session.
   private(set) var followedOpenID: String?
 
   static let maxThumbs = 4
 
-  /// Rozfocená série patří jedné relaci; před změnou ji jde dokončit, nebo zahodit.
+  /// A series in progress belongs to one session; before a change it can be finished or discarded.
   var asksBeforeChange: Bool { shots > 0 && !targetLost }
 
-  /// Relace otevřená na Macu; dokud je otevřená, fotí se do ní a cíl nejde změnit.
+  /// Session open on the Mac; while it is open, shots go into it and the target cannot change.
   func isLocked(to open: SessionInfo?) -> Bool {
     open.map { $0.id.lowercased() == target?.id.lowercased() } ?? false
   }
@@ -56,12 +56,12 @@ struct RemoteSeries {
     targetLost = false
   }
 
-  /// Bez otevřené relace na Macu je výchozí nová relace.
+  /// Without a session open on the Mac the default is a new session.
   mutating func useNewSessionIfUnset() {
     if target == nil { useNewSession() }
   }
 
-  /// Otevřená relace na Macu je cíl, dokud je otevřená; rozfocená série si svůj cíl nechá.
+  /// The session open on the Mac is the target while it is open; a series in progress keeps its target.
   /// Returns true when the series was reset.
   mutating func follow(open: SessionInfo?) -> Bool {
     guard shots == 0 || targetLost else { return false }
@@ -79,7 +79,7 @@ struct RemoteSeries {
       followedOpenID = open.id.lowercased()
     } else if let followed = followedOpenID {
       followedOpenID = nil
-      // Relace se na Macu zavřela: výchozí je zase nová relace.
+      // The session closed on the Mac: the default is a new session again.
       if target?.id.lowercased() == followed { useNewSession() }
     }
     return didReset
@@ -87,32 +87,32 @@ struct RemoteSeries {
 
   /// Applies the Mac's answer to a shot taken in series `seriesID`.
   mutating func apply(_ result: CaptureResult, seriesID: UUID, wantedRegion: Bool) -> ShotOutcome {
-    // Mezitím jiná relace: odpověď patří staré sérii.
+    // Another session meanwhile: the answer belongs to the old series.
     guard seriesID == id else { return .ignored }
     if let failure = result.failure {
       if failure == .targetUnavailable { targetLost = true }
       return .failed(failure)
     }
-    // Pořadí drží Mac; iPhone ho jen ukazuje.
+    // The Mac keeps the order; the iPhone only shows it.
     shots = max(shots + 1, result.indexInSeries)
     if let data = result.thumbnail, let image = LinkThumbnail.image(data).map({ UIImage(cgImage: $0) }) {
       thumbs = Array((thumbs + [Thumb(data: data, image: image)]).suffix(Self.maxThumbs))
     }
     finished = false
-    // Starší Mac výřez nezná a vyfotí celý displej.
+    // An older Mac does not know regions and captures the whole display.
     return .added(regionIgnored: wantedRegion && result.region == nil)
   }
 
   /// Finish was accepted for series `seriesID`. Returns false when another series started meanwhile.
   mutating func finish(_ seriesID: UUID) -> Bool {
-    // Mezitím vybraná jiná relace už má vlastní sérii.
+    // Another session picked meanwhile already has its own series.
     guard seriesID == id else { return false }
     reset()
     finished = true
     return true
   }
 
-  /// Série rozpracovaná před ukončením appky pokračuje.
+  /// A series in progress before the app ended continues.
   mutating func restore(_ saved: RemoteSeriesState) {
     id = saved.seriesID
     target = saved.target

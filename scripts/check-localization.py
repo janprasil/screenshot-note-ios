@@ -4,6 +4,7 @@
 - Every catalog has English as source; every translatable key has `en` and `cs`.
 - Keys used in code are semantic (`area.name`, lower camel case) and exist in the catalog; no catalog key is stale.
 - No Czech text in Swift string literals in App (except App/Tests), Sources and Widgets; it belongs in the catalogs.
+- Comments are in English: no Czech diacritics in Swift comments (all Swift sources) or `#` comments (scripts, YAML).
 """
 
 import glob
@@ -24,7 +25,8 @@ CZECH = re.compile("[áčďéěíňóřšťúůýžÁČĎÉĚÍŇÓŘŠŤÚŮÝ�
 
 
 def literals(src):
-    """Single-line string literals outside comments: (line, text with `\\(…)`, interpolation count, line text before it)."""
+    """Single-line string literals outside comments: (line, text with `\\(…)`, interpolation count, line text
+    before it, (start, end))."""
     out, i, n = [], 0, len(src)
 
     def read(i):
@@ -55,11 +57,20 @@ def literals(src):
             i = src.index('"""', i + 3) + 3
         elif src[i] == '"':
             end, text, interps = read(i)
-            out.append((src.count("\n", 0, i) + 1, text, interps, src[src.rfind("\n", 0, i) + 1 : i]))
+            out.append((src.count("\n", 0, i) + 1, text, interps, src[src.rfind("\n", 0, i) + 1 : i], (i, end)))
             i = end
         else:
             i += 1
     return out
+
+
+def strip_literals(src):
+    """Swift source with every string literal replaced by `""`."""
+    out, i = [], 0
+    for *_, (start, end) in literals(src):
+        out.append(src[i:start] + '""')
+        i = end
+    return "".join(out) + src[i:]
 
 
 def has_language(entry, lang):
@@ -100,7 +111,7 @@ def main():
             rel = file.relative_to(ROOT).as_posix()
             if not any(rel.startswith(d + "/") for d in dirs):
                 continue
-            for line, text, interps, before in lits:
+            for line, text, interps, before, _ in lits:
                 name = text.split(" ")[0]
                 if not SEMANTIC.fullmatch(name) or name.split(".")[0] not in areas or NOT_TEXT.search(before):
                     continue
@@ -116,6 +127,19 @@ def main():
         for line, text, *_ in lits:
             if CZECH.search(text):
                 errors.append(f"{file.relative_to(ROOT)}:{line}: Czech text belongs in a String Catalog: {text!r}")
+
+    # Comments: what is left of a Swift file without its string literals, and `#` comments elsewhere.
+    for file in sorted(p for d in ("App", "Sources", "Tests", "Widgets", "scripts") for p in (ROOT / d).rglob("*.swift")):
+        src = file.read_text()
+        for n, line in enumerate(strip_literals(src).split("\n"), 1):
+            if CZECH.search(line):
+                errors.append(f"{file.relative_to(ROOT)}:{n}: comments are in English: {line.strip()!r}")
+    others = [ROOT / "project.yml", *ROOT.glob(".github/**/*.yml"), *ROOT.glob("scripts/*.sh"), *ROOT.glob("scripts/*.py")]
+    for file in others:
+        for n, line in enumerate(file.read_text().split("\n"), 1):
+            comment = re.search(r"(?:^|\s)#(?!!)(.*)", line)
+            if comment and CZECH.search(comment.group(1)) and file.name != Path(__file__).name:
+                errors.append(f"{file.relative_to(ROOT)}:{n}: comments are in English: {line.strip()!r}")
 
     for e in errors:
         print(e, file=sys.stderr)

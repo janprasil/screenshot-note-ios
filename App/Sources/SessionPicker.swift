@@ -2,12 +2,12 @@ import Photos
 import ScreenshotNoteLink
 import SwiftUI
 
-/// Výběr relace: nová (název a složku nastaví Mac), nebo existující. Relace otevřená na Macu je nahoře.
+/// Session picker: new (the Mac sets name and folder) or existing. The session open on the Mac is on top.
 struct SessionPicker: View {
   @EnvironmentObject var model: AppModel
   @Environment(\.dismiss) private var dismiss
   var dismissOnPick = true
-  /// Právě vybraný cíl; zvýrazní se.
+  /// The currently selected target; highlighted.
   var selected: SessionRef?
   var onPick: (SessionRef, String) -> Void
   @State private var query = ""
@@ -65,7 +65,7 @@ struct SessionPicker: View {
     if dismissOnPick { dismiss() }
   }
 
-  /// nil = nová relace.
+  /// nil = new session.
   func isSelected(_ id: LibraryID?) -> Bool {
     switch selected {
     case .new?: return id == nil
@@ -80,7 +80,7 @@ struct SessionPicker: View {
 
   func folderOf(_ s: SessionInfo) -> FolderInfo? { (s.subfolderID ?? s.folderID).flatMap { folders[$0] } }
 
-  /// Relace ze všech knihoven v jednom seznamu, jen tam, kam se smí přidávat. Otevřená na Macu první.
+  /// Sessions from all libraries in one list, only where adding is allowed. The one open on the Mac first.
   func filteredSessions() -> [SessionInfo] {
     model.library.sessions
       .filter { folderOf($0)?.writable ?? true }
@@ -100,7 +100,7 @@ struct SessionPicker: View {
       ? String(localized: "sessionPicker.noFolder", defaultValue: "No folder") : names.joined(separator: " › ")
   }
 
-  // MARK: Vzhled
+  // MARK: Appearance
 
   func label(for f: FolderInfo?) -> String {
     let base: String
@@ -118,14 +118,14 @@ struct SessionPicker: View {
       .labelStyle(.titleAndIcon)
       .font(.caption2.weight(.semibold))
       .padding(.horizontal, 6).padding(.vertical, 2)
-      // Všechny knihovny stejně šedě; fialová patří vybrané relaci.
+      // All libraries in the same gray; purple belongs to the selected session.
       .background(Color.snSecondary, in: Capsule())
       .foregroundStyle(Color.snMuted)
   }
 }
 
 extension SessionRef {
-  /// Nová relace bez názvu a složky; obojí nastaví uživatel na Macu.
+  /// New session without name and folder; the user sets both on the Mac.
   static func newSession() -> SessionRef { .new(id: UUID().uuidString, title: "", folderID: nil, subfolderID: nil) }
 }
 

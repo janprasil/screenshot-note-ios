@@ -1,6 +1,6 @@
 import Foundation
 
-/// Stav knihovny na Macu, jak ho potřebuje rozhodnutí o doručení.
+/// Library state on the Mac, as the delivery decision needs it.
 public struct DeliveryLibrary: Sendable {
   public struct Session: Sendable {
     public var id: LibraryID
@@ -24,13 +24,13 @@ public struct DeliveryLibrary: Sendable {
   }
 
   public var sessions: [LibraryID: Session]
-  /// Živé složky a podsložky; smazané nebo v koši tu nejsou.
+  /// Live folders and subfolders; deleted or trashed ones are not here.
   public var liveFolders: Set<LibraryID>
-  /// Podsložka → složka, jen živé.
+  /// Subfolder → folder, live only.
   public var liveSubfolders: [LibraryID: LibraryID]
-  /// Relace v koši → náhradní relace, kterou pro ni Mac už založil.
+  /// Session in the trash → replacement session the Mac already created for it.
   public var replacements: [LibraryID: LibraryID]
-  /// Složky, kam uživatel nesmí přidávat (třeba bez práva v týmu).
+  /// Folders the user may not add to (for example without the right in a team).
   public var readOnlyFolders: Set<LibraryID>
 
   public init(
@@ -52,7 +52,7 @@ public enum DeliveryDecision: Equatable, Sendable {
   case reject(DeliveryFailure)
 }
 
-/// Kam uložit odloženou dávku. Relace a složky se hledají jen podle ID, nikdy podle názvu.
+/// Where to store a deferred batch. Sessions and folders are looked up by ID only, never by name.
 public enum DeliveryResolver {
   public static func resolve(
     _ target: SessionRef, in library: DeliveryLibrary, newID: () -> LibraryID = { UUID().uuidString }
@@ -63,7 +63,7 @@ public enum DeliveryResolver {
       return decide(for: session, library: library, newID: newID)
 
     case .new(let id, let title, let folderID, let subfolderID):
-      // Opakované doručení stejné nové relace jen přidá položky.
+      // Repeated delivery to the same new session only adds items.
       if let session = library.sessions[id] { return decide(for: session, library: library, newID: newID) }
       let place = placement(folderID: folderID, subfolderID: subfolderID, library: library)
       guard place.folder.map({ !library.readOnlyFolders.contains($0) }) ?? true else { return .reject(.noAccess) }
@@ -77,13 +77,13 @@ public enum DeliveryResolver {
   {
     guard session.writable else { return .reject(.noAccess) }
     guard session.trashed else { return .append(sessionID: session.id, notices: []) }
-    // Další dávky do stejné relace v koši jdou do už založené náhrady.
+    // Further batches into the same trashed session go to the replacement already created.
     if let replacementID = library.replacements[session.id], let replacement = library.sessions[replacementID],
       !replacement.trashed, replacement.writable
     {
       return .append(sessionID: replacementID, notices: [.sessionWasTrashed])
     }
-    // Relace v koši zůstane, kde je; položky dostane nová relace se stejným názvem.
+    // The trashed session stays where it is; a new session with the same title gets the items.
     let place = placement(folderID: session.folderID, subfolderID: session.subfolderID, library: library)
     guard place.folder.map({ !library.readOnlyFolders.contains($0) }) ?? true else { return .reject(.noAccess) }
     return .create(
@@ -102,7 +102,7 @@ public enum DeliveryResolver {
   }
 }
 
-/// Odfiltruje položky, které už relace má, podle ID z Fotek a otisku obsahu.
+/// Filters out items the session already has, by Photos ID and content fingerprint.
 public struct ItemDeduplicator: Sendable {
   public struct Key: Hashable, Sendable {
     public var itemID: String
@@ -113,13 +113,13 @@ public struct ItemDeduplicator: Sendable {
 
   public init(existing: [Key] = []) { seen = Set(existing) }
 
-  /// Vrátí true, když je položka nová, a zapamatuje si ji.
+  /// Returns true when the item is new, and remembers it.
   public mutating func admit(_ item: ItemHeader) -> Bool {
     seen.insert(Key(itemID: item.id, sha256: item.sha256)).inserted
   }
 }
 
-/// Hlídá minimální odstup mezi vzdálenými snímky.
+/// Keeps the minimum interval between remote shots.
 public struct CaptureThrottle: Sendable {
   private var last: Date?
   public let interval: TimeInterval

@@ -4,7 +4,7 @@ import Network
 import XCTest
 @testable import ScreenshotNoteLink
 
-/// Falešný Mac: projde ověřením iPhonu a pak pošle, co test chce.
+/// Fake Mac: passes the iPhone's verification and then sends whatever the test wants.
 final class MacFrameLimitTests: XCTestCase {
   func fakeMac(
     deviceID: UUID, deviceKey: Data, macID: UUID, afterReady: @escaping (LinkConnection) -> Void,
@@ -32,7 +32,7 @@ final class MacFrameLimitTests: XCTestCase {
     return (listener, try XCTUnwrap(listener.port))
   }
 
-  /// iPhone chunk nikdy nepřijímá; nevyžádaná data od Macu spojení ukončí.
+  /// The iPhone never accepts a chunk; unsolicited data from the Mac ends the connection.
   func testUnsolicitedChunksFromMacCloseTheSession() async throws {
     let deviceID = UUID(), macID = UUID(), deviceKey = LinkCrypto.randomBytes(32)
     let closed = expectation(description: "phone closed the connection")
@@ -71,7 +71,7 @@ final class MacFrameLimitTests: XCTestCase {
     XCTAssertLessThanOrEqual(max(decoded.width, decoded.height), LinkThumbnail.maxPixels)
     XCTAssertNil(LinkThumbnail.image(Data(count: LinkThumbnail.maxBytes + 1)))
     XCTAssertNil(LinkThumbnail.image(Data("GIF89a".utf8) + Data(count: 64)))
-    // TIFF projde ImageIO, ale náhled ho nepřijme.
+    // TIFF passes ImageIO, but the preview does not accept it.
     let tiff = NSMutableData()
     let ctx = try XCTUnwrap(
       CGContext(
@@ -81,7 +81,7 @@ final class MacFrameLimitTests: XCTestCase {
     CGImageDestinationAddImage(dest, try XCTUnwrap(ctx.makeImage()), nil)
     XCTAssertTrue(CGImageDestinationFinalize(dest))
     XCTAssertNil(LinkThumbnail.image(tiff as Data))
-    // Malý soubor s obřími rozměry se nedekóduje.
+    // A small file with huge dimensions is not decoded.
     let gray = try XCTUnwrap(
       CGContext(
         data: nil, width: 5000, height: 5000, bitsPerComponent: 8, bytesPerRow: 0,
@@ -99,10 +99,10 @@ final class MacFrameLimitTests: XCTestCase {
     let released = Box()
     inbox.released = { size in released.add(size) }
     let start = Date()
-    // Malé tělo, velká hlavička: počítá se velikost na drátě.
+    // Small body, big header: the wire size counts.
     for i in 0..<12 { inbox.push(Frame(.listDisplays), size: 1 << 20, now: start.addingTimeInterval(Double(i))) }
     XCTAssertEqual(released.total, 4 << 20)
-    // Stará nevyzvednutá odpověď odejde po minutě.
+    // An old unclaimed answer goes away after a minute.
     inbox.push(Frame(.listDisplays), size: 10, now: start.addingTimeInterval(200))
     XCTAssertEqual(released.total, 12 << 20)
     XCTAssertLessThanOrEqual(Inbox.maxPendingBytes + FrameCodec.maxHeader + FrameCodec.maxBody, Inbox.receiveBudget)

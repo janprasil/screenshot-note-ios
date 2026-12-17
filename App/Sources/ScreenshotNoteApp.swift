@@ -13,7 +13,7 @@ struct ScreenshotNoteApp: App {
     WindowGroup {
       NavigationStack {
         if ProcessInfo.processInfo.arguments.contains("-SNPreviewStart") {
-          // Jen pro screenshoty obrazovky se minutkou.
+          // Only for screenshots of the timer screen.
           StartPointView(target: .existing(id: UUID().uuidString), title: DemoData.library.sessions[0].title)
         } else if model.onboarded {
           HomeView()
@@ -24,13 +24,13 @@ struct ScreenshotNoteApp: App {
       .id(model.rootID)
       .tint(.snAccent)
       .environmentObject(model)
-      // QR kód naskenovaný systémovým Fotoaparátem otevře appku jako universal link; párování se pak potvrzuje.
+      // A QR code scanned with the system Camera opens the app as a universal link; pairing is then confirmed.
       .onOpenURL { url in
-        // Klepnutí na Live Activity otevře nahrávání, po Ukončit rovnou kontrolu.
+        // A tap on the Live Activity opens the recording, after Stop the review directly.
         if url.scheme == PairingInvite.scheme, url.host == "recording" {
           model.openRecording(review: model.recording?.endedAt != nil)
         } else if url.scheme == PairingInvite.scheme {
-          // Vlastní schéma může zachytit i jiná appka: pozvánka z něj se nepřijímá.
+          // Another app can claim the custom scheme too: invites from it are not accepted.
           model.versionNotice = String(
             localized: "app.scanPairingCodeDirectly",
             defaultValue: "Scan the pairing code directly in Screenshot Note (Pair with Mac).")
@@ -48,13 +48,13 @@ struct ScreenshotNoteApp: App {
       }
       .sheet(item: $invite) { PairingView(invite: $0, source: .link).environmentObject(model) }
       .task {
-        // Spuštění s -SNDemo otevře ukázku, hodí se pro screenshoty do App Store.
+        // Launching with -SNDemo opens the demo, useful for App Store screenshots.
         if ProcessInfo.processInfo.arguments.contains("-SNDemo") { model.enterDemo() }
         if model.onboarded && !model.demo { model.startBrowsing() }
         model.syncLiveActivity()
       }
       .onChange(of: scenePhase) { _, phase in
-        // Ovládací centrum nebo systémový dialog appku jen krátce přeruší; obnova až po pozadí.
+        // Control Center or a system dialog only briefly interrupts the app; refresh only after the background.
         switch phase {
         case .background: wasInBackground = true; model.becameInactive()
         case .active where wasInBackground:

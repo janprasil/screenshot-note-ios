@@ -1,19 +1,20 @@
 import Foundation
 
-/// Verze protokolu. Zvedá se při nekompatibilní změně zpráv.
-/// Stabilní napříč verzemi zůstává `hello`, `error` a parametr `v` v QR kódu i v Bonjour TXT.
+/// Protocol version. Raised on an incompatible change of messages.
+/// Stable across versions: `hello`, `error` and the `v` parameter in the QR code and in Bonjour TXT.
 public let linkProtocolVersion = 1
 
-/// Kterou appku aktualizovat, když se verze protokolu neshodují.
+/// Which app to update when the protocol versions do not match.
 public enum LinkOutdated: Equatable, Sendable {
-  /// Appka na Macu je starší.
+  /// The Mac app is older.
   case macApp
-  /// Appka na iPhonu je starší.
+  /// The iPhone app is older.
   case phoneApp
-  /// Verzi druhé strany neznáme.
+  /// The other side's version is unknown.
   case unknown
 
-  /// Nil, když verze sedí. Verzi hlásí Mac od protokolu 1; bez ní je u novějšího iPhonu Mac starší.
+  /// Nil when the versions match. The Mac reports its version since protocol 1; without it, for a newer iPhone the Mac
+  /// is older.
   public static func between(phone: Int, mac: Int?) -> LinkOutdated? {
     guard let mac else { return phone > 1 ? .macApp : .unknown }
     if mac == phone { return nil }
@@ -21,13 +22,13 @@ public enum LinkOutdated: Equatable, Sendable {
   }
 }
 
-/// Nejmenší odstup mezi vzdálenými snímky. Hlídá ho Mac i iPhone.
+/// Minimum interval between remote shots. Both the Mac and the iPhone enforce it.
 public let minimumCaptureInterval: TimeInterval = 0.25
 
-/// ID relace, složky nebo podsložky tak, jak ho vede Mac (UUID, „default“, u místní podsložky relativní cesta).
+/// ID of a session, folder or subfolder as the Mac keeps it (UUID, "default", a relative path for a local subfolder).
 public typealias LibraryID = String
 
-/// Cíl snímků: existující relace, nebo nová relace s ID vygenerovaným na iPhonu.
+/// Target of shots: an existing session, or a new session with an ID generated on the iPhone.
 public enum SessionRef: Codable, Equatable, Sendable {
   case existing(id: LibraryID)
   case new(id: LibraryID, title: String, folderID: LibraryID?, subfolderID: LibraryID?)
@@ -38,7 +39,8 @@ public enum SessionRef: Codable, Equatable, Sendable {
     }
   }
 
-  /// Nová relace má ID z iPhonu, a to vždy UUID; ostatní ID Mac jen vyhledá, nikdy z nich nestaví cestu.
+  /// A new session has an ID from the iPhone, always a UUID; other IDs the Mac only looks up and never builds a path
+  /// from.
   public var isWellFormed: Bool {
     func ok(_ id: LibraryID?) -> Bool { id.map { !$0.isEmpty && $0.utf8.count <= 512 } ?? true }
     switch self {
@@ -53,7 +55,7 @@ public struct Hello: Codable, Equatable, Sendable {
   public var version: Int
   public var deviceID: UUID
   public var deviceName: String
-  /// HMAC klíčem zařízení přes výzvu od Macu; při párování prázdné.
+  /// HMAC with the device key over the challenge from the Mac; empty during pairing.
   public var proof: Data?
 
   public init(version: Int = linkProtocolVersion, deviceID: UUID, deviceName: String, proof: Data? = nil) {
@@ -69,7 +71,7 @@ public struct PairRequest: Codable, Equatable, Sendable {
   public var phoneID: UUID
   public var phoneName: String
   public var phoneNonce: Data
-  /// Efemérní X25519 klíč; klíč zařízení se odvodí z výměny, nikdy nejde po síti.
+  /// Ephemeral X25519 key; the device key is derived from the exchange and never crosses the network.
   public var phoneKey: Data
 
   public init(inviteID: UUID, phoneID: UUID, phoneName: String, phoneNonce: Data, phoneKey: Data) {
@@ -107,7 +109,7 @@ public struct DisplayInfo: Codable, Equatable, Sendable, Identifiable {
   }
 }
 
-/// Kde složka žije. Mac posílá složky všech knihoven, iPhone je ukazuje v jednom výběru.
+/// Where a folder lives. The Mac sends folders of all libraries, the iPhone shows them in one picker.
 public enum FolderKind: String, Codable, Sendable {
   case local, cloud, team
 }
@@ -115,14 +117,14 @@ public enum FolderKind: String, Codable, Sendable {
 public struct FolderInfo: Codable, Equatable, Sendable, Identifiable {
   public var id: LibraryID
   public var name: String
-  /// Nil pro složku, ID složky pro podsložku.
+  /// Nil for a folder, the folder ID for a subfolder.
   public var parentFolderID: LibraryID?
   public var kind: FolderKind
-  /// Název týmu u týmové složky.
+  /// Team name for a team folder.
   public var ownerName: String?
-  /// Účet na Macu, když jich je víc.
+  /// Account on the Mac when there are several.
   public var accountName: String?
-  /// Smí se sem přidávat relace.
+  /// Sessions may be added here.
   public var writable: Bool
 
   public init(
@@ -175,7 +177,7 @@ public struct CaptureRequest: Codable, Equatable, Sendable {
   public var seriesID: UUID
   public var displayID: UInt32
   public var target: SessionRef
-  /// Jen výřez displeje; nil = celý displej. Starší Mac pole ignoruje.
+  /// Only a region of the display; nil = the whole display. An older Mac ignores the field.
   public var region: CaptureRegion?
 
   public init(
@@ -198,7 +200,7 @@ public struct CaptureResult: Codable, Equatable, Sendable {
   public var failure: CaptureFailure?
   public var indexInSeries: Int
   public var thumbnail: Data?
-  /// Výřez, který Mac opravdu vyfotil. Nil: celý displej (i starší Mac, který výřez nezná).
+  /// The region the Mac actually captured. Nil: the whole display (also an older Mac that does not know regions).
   public var region: CaptureRegion?
 
   public init(
@@ -240,7 +242,7 @@ public struct BatchHeader: Codable, Equatable, Sendable {
   public var batchID: UUID
   public var target: SessionRef
   public var items: [ItemHeader]
-  /// Položky, které iPhone nemohl poslat, třeba smazané z Fotek.
+  /// Items the iPhone could not send, for example deleted from Photos.
   public var missingItemIDs: [String]
 
   public init(batchID: UUID, target: SessionRef, items: [ItemHeader], missingItemIDs: [String] = []) {
@@ -255,10 +257,10 @@ extension BatchHeader {
   public static let maxItems = 1000
   public static let maxItemBytes: Int64 = 4 << 30
   public static let allowedExtensions: Set<String> = ["png", "jpg", "jpeg", "heic", "mov", "mp4"]
-  /// Rozumný rozsah data pořízení; mimo něj by přetekl převod na milisekundy.
+  /// Sensible range of the capture date; outside it the conversion to milliseconds would overflow.
   public static let allowedDates = Date(timeIntervalSince1970: 0)...Date(timeIntervalSince1970: 4_102_444_800)
 
-  /// Kontrola hlavičky od protistrany, než se podle ní cokoli zapíše.
+  /// Check of the header from the other side before anything is written based on it.
   public var isValid: Bool {
     guard target.isWellFormed, items.count <= Self.maxItems, missingItemIDs.count <= Self.maxItems else { return false }
     guard Set(items.map(\.id)).count == items.count else { return false }
@@ -282,7 +284,7 @@ public struct ChunkHeader: Codable, Equatable, Sendable {
   }
 }
 
-/// Kolik bajtů které položky už Mac má. Podle toho iPhone naváže.
+/// How many bytes of which items the Mac already has. The iPhone continues from there.
 public struct ResumeState: Codable, Equatable, Sendable {
   public var batchID: UUID
   public var received: [String: Int64]
@@ -326,7 +328,7 @@ public enum LinkErrorCode: String, Codable, Sendable {
   case versionMismatch, notPaired, badProof, inviteExpired, inviteUsed, pairingDeclined, malformed
 }
 
-/// Jedna zpráva protokolu. Data položek jdou mimo JSON v těle rámce.
+/// One protocol message. Item data goes outside the JSON, in the frame body.
 public enum LinkMessage: Codable, Equatable, Sendable {
   case hello(Hello)
   case challenge(nonce: Data)
@@ -334,9 +336,9 @@ public enum LinkMessage: Codable, Equatable, Sendable {
   case pairRequest(PairRequest)
   case pairChallenge(macNonce: Data, macKey: Data)
   case pairAccepted(PairAccepted)
-  /// iPhone potvrdil ověřovací kód; Mac teprve teď nechá nový klíč platit.
+  /// The iPhone confirmed the verification code; only now does the Mac let the new key apply.
   case pairConfirmed
-  /// Mac uložil nový klíč; iPhone si ho teprve teď uloží taky.
+  /// The Mac saved the new key; only now does the iPhone save it too.
   case pairFinished
   case listDisplays
   case displays([DisplayInfo])
@@ -350,6 +352,6 @@ public enum LinkMessage: Codable, Equatable, Sendable {
   case chunk(ChunkHeader)
   case batchEnd(batchID: UUID)
   case batchResult(BatchResult)
-  /// `macVersion` posílá Mac u `versionMismatch`; starší strana ho ignoruje.
+  /// The Mac sends `macVersion` with `versionMismatch`; an older side ignores it.
   case error(LinkErrorCode, macVersion: Int? = nil)
 }

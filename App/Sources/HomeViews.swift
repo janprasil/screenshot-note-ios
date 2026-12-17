@@ -3,9 +3,9 @@ import SwiftUI
 
 struct HomeView: View {
   @EnvironmentObject var model: AppModel
-  /// Cesta z připomínky žije jen v této navigaci; nová navigace začne bez ní.
+  /// The route from a reminder lives only in this navigation; a new navigation starts without it.
   @State private var route: RecordingRoute?
-  /// Obrazovka pro screenshoty do App Store (-SNDemo -SNScreen …).
+  /// Screen for App Store screenshots (-SNDemo -SNScreen …).
   @State private var shot: DemoScreen?
   @State private var shotTaken = false
 
@@ -65,7 +65,7 @@ struct HomeView: View {
     .onChange(of: model.recordingRoute) { _, _ in takeRoute() }
   }
 
-  /// Jen poprvé, po návratu zpět už ne.
+  /// Only the first time, not after going back.
   func takeShot() {
     guard model.demo, !shotTaken, route == nil else { return }
     shotTaken = true
@@ -163,7 +163,7 @@ struct MacStatusCard: View {
   }
 }
 
-/// Obě akce vypadají stejně; žádná není hlavní. Nedostupná je ztlumená.
+/// Both actions look the same; neither is primary. An unavailable one is dimmed.
 struct ActionCard: View {
   @Environment(\.isEnabled) private var isEnabled
   var symbol: String
@@ -214,10 +214,10 @@ struct RemoteView: View {
   @State private var series = RemoteSeries()
   @State private var cooling = false
   @State private var message: String?
-  /// Dokončit se odesílá; spoušť i Dokončit čekají.
+  /// Finish is being sent; the shutter and Finish wait.
   @State private var finishing = false
   @State private var picking = false
-  /// Displej, na kterém se vybírá výřez.
+  /// Display on which a region is being picked.
   @State private var regionDisplay: DisplayInfo?
   var canShoot: Bool { !cooling && !finishing && displayID != nil && series.target != nil }
   @State private var askSeries = false
@@ -256,7 +256,7 @@ struct RemoteView: View {
       Button("remote.finishShowMac") { finish() }
       Button("remote.discardSeries", role: .destructive) {
         resetSeries()
-        // Otevřená relace na Macu je cíl i po zahození; výběr by ho hned přepsal zpět.
+        // The session open on the Mac stays the target after discarding; picking would overwrite it right back.
         followOpenSession()
         if !lockedToOpen { picking = true }
       }
@@ -269,7 +269,7 @@ struct RemoteView: View {
     .task { await refreshLoop(every: 4) { await model.refreshLibraryOnly() } }
     .onChange(of: model.library) { _, _ in followOpenSession() }
     .onChange(of: model.displays) { _, displays in
-      // Prázdný seznam při výpadku spojení výběr nemaže.
+      // An empty list during a connection drop does not clear the selection.
       guard !displays.isEmpty else { return }
       if displayID == nil || !displays.contains(where: { $0.id == displayID }) { displayID = displays.first?.id }
     }
@@ -283,8 +283,8 @@ struct RemoteView: View {
     }
   }
 
-  /// Displej připojený později se objeví a otevřená relace na Macu se mění často; obnovuje se, dokud je obrazovka
-  /// otevřená. Mac kvůli náhledům fotí každý displej; během snímku se neobnovuje.
+  /// A display connected later appears and the session open on the Mac changes often; refreshes while the screen
+  /// is open. The Mac captures every display for the previews; no refresh during a shot.
   func refreshLoop(every seconds: UInt64, _ refresh: () async -> Void) async {
     while !Task.isCancelled {
       if !cooling && !finishing { await refresh() }
@@ -301,10 +301,10 @@ struct RemoteView: View {
     regionDisplay = display
   }
 
-  /// `on`: displej, na kterém se výřez kreslil; výběr displeje se mezitím mohl změnit.
+  /// `on`: the display the region was drawn on; the display selection may have changed meanwhile.
   func shoot(region: CaptureRegion? = nil, on regionDisplayID: UInt32? = nil) {
     guard canShoot, let displayID = regionDisplayID ?? displayID, let target = series.target else { return }
-    // Série a cíl platí od stisku; výběr během odpočtu je nezmění.
+    // Series and target apply from the press; changing the selection during the countdown does not change them.
     let seriesID = series.id
     cooling = true
     series.finished = false
@@ -334,7 +334,7 @@ struct RemoteView: View {
     case .ignored: break
     case .failed(let failure):
       message = failure.message
-      // Odpojený displej: výběr přejde na displej, který Mac pořád má.
+      // Disconnected display: the selection moves to a display the Mac still has.
       if failure == .displayGone, !model.displays.contains(where: { $0.id == displayID }) {
         self.displayID = model.displays.first?.id
       }
@@ -350,7 +350,7 @@ struct RemoteView: View {
   }
 
   func finish() {
-    // ID se zachytí teď; Task by jinak přečetl už nové ID série.
+    // The ID is captured now; the Task would otherwise read the new series ID.
     let done = series.id
     message = nil
     finishing = true
@@ -359,10 +359,10 @@ struct RemoteView: View {
       if await model.finishSeries(done) {
         guard series.finish(done) else { return }
         clearSavedSeries()
-        // Mac sérii otevře v okně; další snímky půjdou do ní.
+        // The Mac opens the series in a window; next shots go into it.
         await model.refreshLibraryOnly()
       } else {
-        // Série zůstává; Dokončit jde zkusit znovu.
+        // The series stays; Finish can be tried again.
         message = String(
           localized: "remote.macDidNotReceive",
           defaultValue: "The Mac didn't receive Finish. Check the connection and try again.")
@@ -375,7 +375,7 @@ struct RemoteView: View {
     clearSavedSeries()
   }
 
-  /// Ukázka nesmaže skutečnou rozpracovanou sérii.
+  /// The demo does not delete the real series in progress.
   func clearSavedSeries() {
     if !model.demo { FileStore.save(Optional<RemoteSeriesState>.none, as: RemoteSeriesState.file) }
   }
@@ -492,7 +492,7 @@ struct SeriesFooter: View {
       .buttonStyle(
         PrimaryButton(fill: series.shots > 0 ? .snHero : .snSecondary, text: series.shots > 0 ? .white : .snMuted)
       )
-      // Snímek v letu patří do téhle série; Dokončit počká na něj.
+      // A shot in flight belongs to this series; Finish waits for it.
       .disabled(series.shots == 0 || busy)
   }
 }
@@ -515,10 +515,10 @@ struct TimerMenu: View {
   }
 }
 
-/// Náhled displeje z Macu; bez něj ikona.
+/// Display preview from the Mac; an icon without one.
 struct DisplayPreview: View {
   let data: Data?
-  /// Dekódované náhledy; seznam displejů se vykresluje často.
+  /// Decoded previews; the display list redraws often.
   private static let cache = NSCache<NSData, UIImage>()
   private var image: UIImage? {
     guard let data else { return nil }
@@ -539,7 +539,7 @@ struct DisplayPreview: View {
   }
 }
 
-/// Malý náhled pořízeného snímku pod spouští.
+/// Small preview of the shot taken, under the shutter.
 struct ShotThumbnail: View {
   let image: UIImage
   var body: some View {

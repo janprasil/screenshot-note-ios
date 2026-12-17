@@ -1,13 +1,13 @@
 import Foundation
 
-/// Kuchyňská minutka zpět: poloha prstu na kruhu → 0–60 minut.
+/// Kitchen timer backwards: finger position on the circle → 0–60 minutes.
 public enum RewindDialMath {
   public static let maxMinutes = 60
-  /// Krok VoiceOveru a tlačítek.
+  /// Step for VoiceOver and buttons.
   public static let step = 5
 
-  /// `dx`, `dy` od středu (osa y dolů). Proti směru hodinek od dvanácté = čas zpátky.
-  /// Přes nulu nepřeskočí z 0 na 59 ani obráceně.
+  /// `dx`, `dy` from the center (y axis down). Counterclockwise from twelve = time back.
+  /// Does not jump across zero from 0 to 59 or back.
   public static func minutes(dx: Double, dy: Double, current: Int) -> Int {
     var angle = atan2(-dx, -dy) * 180 / .pi
     if angle < 0 { angle += 360 }
@@ -17,7 +17,7 @@ public enum RewindDialMath {
     return minutes
   }
 
-  /// Úprava přes VoiceOver: po pěti minutách, v mezích 0–60.
+  /// Adjusting with VoiceOver: by five minutes, within 0–60.
   public static func adjusted(_ minutes: Int, increment: Bool) -> Int {
     increment ? min(maxMinutes, minutes + step) : max(0, minutes - step)
   }

@@ -1,7 +1,7 @@
 import CryptoKit
 import Foundation
 
-/// Pozvánka v QR kódu na Macu. Platí krátce a jen pro jedno spárování.
+/// Invite in the QR code on the Mac. Valid briefly and for one pairing only.
 public struct PairingInvite: Equatable, Sendable, Identifiable {
   public var id: UUID { inviteID }
 
@@ -27,12 +27,13 @@ public struct PairingInvite: Equatable, Sendable, Identifiable {
 
   public func isExpired(at now: Date = Date()) -> Bool { now >= expiresAt }
 
-  /// TLS identita, pod kterou se iPhone při párování připojí.
+  /// TLS identity the iPhone connects with during pairing.
   public var pskIdentity: String { "pair.\(inviteID.uuidString.lowercased())" }
 
   public var psk: SymmetricKey { LinkCrypto.derive(secret, info: "sn-link-pair-psk") }
 
-  /// Universal link: tajemství je ve fragmentu, na server nejde; iOS ho předá jen appce ověřené přes AASA.
+  /// Universal link: the secret is in the fragment and never reaches the server; iOS hands it only to the app verified
+  /// by AASA.
   public static let linkHost = "screenshotnote.com"
   public static let linkPath = "/pair"
 
@@ -54,7 +55,7 @@ public struct PairingInvite: Equatable, Sendable, Identifiable {
     return c.url!
   }
 
-  /// Odkaz s vlastním schématem: jen pro QR ze starší appky na Macu, čte ho vestavěný skener.
+  /// Link with a custom scheme: only for QR codes from an older Mac app, read by the built-in scanner.
   public var legacyURL: URL {
     var c = URLComponents(url: url, resolvingAgainstBaseURL: false)!
     c.scheme = Self.scheme
@@ -65,12 +66,12 @@ public struct PairingInvite: Equatable, Sendable, Identifiable {
     return c.url!
   }
 
-  /// Pozvánka jako universal link (https) se tajemstvím ve fragmentu.
+  /// Invite as a universal link (https) with the secret in the fragment.
   public static func isUniversalLink(_ url: URL) -> Bool {
     url.scheme == "https" && url.host?.lowercased() == linkHost && url.path == linkPath
   }
 
-  /// Parametry pozvánky z universal linku i ze staršího vlastního schématu.
+  /// Invite parameters from the universal link and from the older custom scheme.
   static func parameters(of url: URL) -> [String: String]? {
     guard let c = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return nil }
     var items: [URLQueryItem]?
@@ -87,7 +88,7 @@ public struct PairingInvite: Equatable, Sendable, Identifiable {
     return q
   }
 
-  /// Verze protokolu z odkazu pozvánky, i když jí tahle appka nerozumí.
+  /// Protocol version from the invite link, even when this app does not understand it.
   public static func protocolVersion(of url: URL) -> Int? {
     parameters(of: url)?["v"].flatMap(Int.init)
   }
@@ -116,7 +117,8 @@ public enum LinkCrypto {
       inputKeyMaterial: SymmetricKey(data: secret), salt: salt, info: Data(info.utf8), outputByteCount: 32)
   }
 
-  /// Šestimístný ověřovací kód. Zahrnuje nonce i efemérní klíče obou stran, takže odhalí cizí zařízení i podvržené klíče.
+  /// Six-digit verification code. Includes the nonces and ephemeral keys of both sides, so it reveals a foreign device
+  /// and fake keys.
   public static func verificationCode(secret: Data, phoneNonce: Data, macNonce: Data, phoneKey: Data, macKey: Data)
     -> String
   {
@@ -126,7 +128,7 @@ public enum LinkCrypto {
     return digits.prefix(3) + " " + digits.suffix(3)
   }
 
-  /// Klíč zařízení z X25519 výměny při párování, svázaný s tajemstvím z QR kódu.
+  /// Device key from the X25519 exchange during pairing, bound to the secret from the QR code.
   public static func deviceKey(
     privateKey: Curve25519.KeyAgreement.PrivateKey, peerKey: Data, secret: Data, phoneKey: Data, macKey: Data
   ) throws -> Data {
@@ -138,7 +140,7 @@ public enum LinkCrypto {
     return key.withUnsafeBytes { Data($0) }
   }
 
-  /// Důkaz, že zařízení zná svůj klíč, nad výzvou od Macu.
+  /// Proof that the device knows its key, over a challenge from the Mac.
   public static func proof(deviceKey: Data, nonce: Data, deviceID: UUID) -> Data {
     var message = nonce
     message.append(Data(deviceID.uuidString.lowercased().utf8))
@@ -151,7 +153,7 @@ public enum LinkCrypto {
     return HMAC<SHA256>.isValidAuthenticationCode(proof, authenticating: message, using: SymmetricKey(data: deviceKey))
   }
 
-  /// TLS klíč pro spárované zařízení.
+  /// TLS key for a paired device.
   public static func devicePSK(_ deviceKey: Data) -> SymmetricKey { derive(deviceKey, info: "sn-link-device-psk") }
 
   public static func deviceIdentity(_ deviceID: UUID) -> String { "dev.\(deviceID.uuidString.lowercased())" }

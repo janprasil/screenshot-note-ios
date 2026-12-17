@@ -1,10 +1,10 @@
 import Foundation
 import ScreenshotNoteLink
 
-// Texty pro kódy protokolu. Switch bez `default`: nový case v protokolu je chyba překladu.
+// Texts for protocol codes. Switch without `default`: a new case in the protocol is a missing translation.
 
 extension DeliveryNotice {
-  /// Doplněk k „Doručeno N“; počet přeskočených položek nese výsledek dávky.
+  /// Addition to "Delivered N"; the batch result carries the number of skipped items.
   func message(skipped: Int) -> String {
     switch self {
     case .sessionWasTrashed:
@@ -28,9 +28,9 @@ extension DeliveryNotice {
 }
 
 extension BatchResult {
-  /// Upozornění bez opakování; přeskočené položky podle počtu, ne jen podle notice.
-  /// Současný Mac posílá notices v souladu s počty; odstranění opakování a sladění s `skippedDuplicates`
-  /// chrání před staršími nebo jinými verzemi Macu, u kterých notices a počty nesedí.
+  /// Notices without repeats; skipped items by count, not only by notice.
+  /// The current Mac sends notices consistent with the counts; removing repeats and matching `skippedDuplicates`
+  /// protects against older or other Mac versions where notices and counts disagree.
   var noticeMessages: [String] {
     var shown: [DeliveryNotice] = []
     for notice in notices where !shown.contains(notice) && (notice != .duplicatesSkipped || skippedDuplicates > 0) {
@@ -40,7 +40,7 @@ extension BatchResult {
     return shown.map { $0.message(skipped: skippedDuplicates) }
   }
 
-  /// Řádek fronty má barvu upozornění, jen když text upozornění opravdu ukáže.
+  /// The queue row uses the warning color only when it really shows the notice text.
   var showsNotices: Bool { !noticeMessages.isEmpty }
 }
 
@@ -101,7 +101,7 @@ extension CaptureFailure {
 }
 
 extension LinkErrorCode {
-  /// Chyba párování z Macu.
+  /// Pairing error from the Mac.
   var message: String {
     switch self {
     case .inviteExpired:

@@ -10,9 +10,9 @@ final class RewindTests: XCTestCase {
   }
 
   func testDoesNotJumpAcrossZero() {
-    // Z nuly doprava (po směru hodinek) zůstane nula, ne 59.
+    // From zero to the right (clockwise) stays zero, not 59.
     XCTAssertEqual(RewindDialMath.minutes(dx: 10, dy: -100, current: 0), 0)
-    // Z konce dál přes dvanáctku zůstane 60.
+    // From the end further past twelve stays 60.
     XCTAssertEqual(RewindDialMath.minutes(dx: -10, dy: -100, current: 58), 60)
     XCTAssertEqual(RewindDialMath.minutes(dx: 0, dy: -100, current: 55), 60)
   }

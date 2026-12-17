@@ -2,7 +2,7 @@ import Photos
 import ScreenshotNoteLink
 import SwiftUI
 
-/// Začátek nahrávání: teď, nebo až hodinu zpět, když ho někdo zapomněl zapnout.
+/// Start of the recording: now, or up to an hour back when someone forgot to turn it on.
 struct StartPointView: View {
   @EnvironmentObject var model: AppModel
   let target: SessionRef

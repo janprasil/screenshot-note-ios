@@ -1,23 +1,24 @@
 import Foundation
 
-/// Časové smlouvy mezi iPhonem a Macem. iPhone hodnoty používá přímo, Mac z nich odvozuje své rozpočty
-/// (např. `captureTimeout - 3`), takže změna jedné strany posune i druhou.
+/// Timing contracts between the iPhone and the Mac. The iPhone uses the values directly, the Mac derives its budgets
+/// from them (e.g. `captureTimeout - 3`), so changing one side moves the other too.
 public enum LinkTiming {
-  /// Jak dlouho iPhone při párování hledá Mac z pozvánky (Bonjour) a zkouší nově nalezené služby.
+  /// How long the iPhone looks for the invite's Mac (Bonjour) during pairing and tries newly found services.
   public static let pairDiscoveryTimeout: TimeInterval = 15
-  /// Jak dlouho iPhone čeká na běžnou odpověď (seznam displejů, knihovna, potvrzení párování).
+  /// How long the iPhone waits for a regular answer (display list, library, pairing confirmation).
   public static let requestTimeout: TimeInterval = 15
-  /// Jak dlouho iPhone čeká na výsledek snímku.
+  /// How long the iPhone waits for a shot result.
   public static let captureTimeout: TimeInterval = 20
-  /// Jak dlouho iPhone čeká na výsledek dávky po `batchEnd`.
+  /// How long the iPhone waits for a batch result after `batchEnd`.
   public static let batchEndTimeout: TimeInterval = 120
-  /// Jak dlouho Mac čeká, až uživatel potvrdí kód na iPhonu.
+  /// How long the Mac waits for the user to confirm the code on the iPhone.
   public static let pairConfirmTimeout: TimeInterval = 120
-  /// iPhone čeká na zavření spojení Macem o minutu déle; pak výzvu s kódem ukončí sám.
+  /// The iPhone waits for the Mac to close the connection a minute longer; then it ends the code prompt itself.
   public static let pairConfirmGuard: TimeInterval = pairConfirmTimeout + 60
-  /// Mac drží sérii vzdálených snímků bez nového snímku tak dlouho, pak ji uloží sám.
+  /// The Mac keeps a remote series without a new shot this long, then saves it by itself.
   public static let remoteSeriesLifetime: TimeInterval = 30 * 60
-  /// iPhone zapomene rozpracovanou sérii o 5 min dřív než Mac, aby nenavazoval na sérii, kterou Mac už uložil
-  /// (oba počítají od posledního snímku, každý svými hodinami). iPhone stáří kontroluje při obnově uložené série.
+  /// The iPhone forgets a series in progress 5 min before the Mac so it does not continue a series the Mac already
+  /// saved
+  /// (both count from the last shot, each with its own clock). The iPhone checks the age when restoring a saved series.
   public static let phoneSeriesLifetime: TimeInterval = remoteSeriesLifetime - 5 * 60
 }

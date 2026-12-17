@@ -1,26 +1,28 @@
 import Foundation
 import Network
 
-/// Co znamená chyba spojení se službou, která se hlásí `macID` spárovaného Macu.
+/// What a connection error means for a service that announces the `macID` of the paired Mac.
 public enum LinkFailureDisposition: Equatable, Sendable {
-  /// Odpověď Macu, který prošel TLS s klíčem iPhonu (odmítnutí, jiná verze protokolu), nebo místní rozhodnutí
-  /// iPhonu či uživatele (prošlá pozvánka, odmítnutý kód, nenahrazené párování): platí hned. Z neověřených dat
-  /// (Bonjour, spojení bez TLS) tahle dispozice nevzniká.
+  /// An answer from a Mac that passed TLS with the iPhone's key (rejection, another protocol version), or a local
+  /// decision
+  /// of the iPhone or the user (expired invite, declined code, pairing not replaced): applies right away. Unverified
+  /// data
+  /// (Bonjour, connections without TLS) never produce this disposition.
   case terminal
-  /// Služba spojení nedokončila nebo odpověděla nesmyslem; může jít o cizí službu, zkusí se další.
+  /// The service did not finish the connection or answered nonsense; it may be another service, the next one is tried.
   case tryNextCandidate
-  /// TLS odmítnuto: cizí služba se stejným ID, nebo Mac, který iPhone nezná. Zkusí se další.
+  /// TLS rejected: another service with the same ID, or a Mac that does not know this iPhone. The next one is tried.
   case unverifiedTLS
-  /// Zrušeno; nic dalšího se nezkouší.
+  /// Cancelled; nothing else is tried.
   case cancelled
 
-  /// Zkusit další nalezenou službu se stejným `macID`.
+  /// Try the next service found with the same `macID`.
   public var triesNext: Bool { self == .tryNextCandidate || self == .unverifiedTLS }
 }
 
 extension Error {
-  /// Jediné pravidlo „konečná / zkusit další službu“. Konečná je jen odpověď, kterou mohla poslat služba
-  /// s klíčem iPhonu, takže podvržená služba se stejným `macID` hledání skutečného Macu nezastaví.
+  /// The single "final / try the next service" rule. Final is only an answer that a service with the iPhone's key
+  /// could have sent, so a fake service with the same `macID` does not stop the search for the real Mac.
   public var linkDisposition: LinkFailureDisposition {
     if self is CancellationError { return .cancelled }
     if let nw = self as? NWError {

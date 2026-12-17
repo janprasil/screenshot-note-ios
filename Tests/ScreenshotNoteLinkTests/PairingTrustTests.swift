@@ -3,7 +3,7 @@ import Network
 import XCTest
 @testable import ScreenshotNoteLink
 
-/// Důvěra při párování: pozvánka, nahrazení Macu, fronta, výběr služby a meze handshaků.
+/// Pairing trust: invite, replacing a Mac, queue, service choice and handshake limits.
 final class PairingTrustTests: XCTestCase {
   let macID = UUID()
 
@@ -19,7 +19,7 @@ final class PairingTrustTests: XCTestCase {
     XCTAssertEqual(url.path, PairingInvite.linkPath)
     XCTAssertNil(url.query, "secret must not travel to the server")
     XCTAssertEqual(PairingInvite(url: url), invite)
-    // QR ze starší appky na Macu přečte vestavěný skener.
+    // The built-in scanner reads a QR code from an older Mac app.
     XCTAssertEqual(PairingInvite(url: invite.legacyURL), invite)
     XCTAssertFalse(PairingInvite.isUniversalLink(invite.legacyURL))
     XCTAssertNil(PairingInvite(url: URL(string: "https://evil.example/pair#" + (url.fragment ?? ""))!))
@@ -49,7 +49,7 @@ final class PairingTrustTests: XCTestCase {
     let r = PairingTrust.apply(second, to: [first], active: first.macID, allowReplace: false)
     XCTAssertEqual(r.paired, [first, second])
     XCTAssertEqual(r.active, first.macID)
-    // První Mac se aktivním stane.
+    // The first Mac becomes active.
     XCTAssertEqual(PairingTrust.apply(first, to: [], active: nil, allowReplace: false).active, first.macID)
   }
 
@@ -72,8 +72,9 @@ final class PairingTrustTests: XCTestCase {
     XCTAssertEqual(PairingTrust.candidates(for: macID, in: [a, other, b]).map(\.name), [" Fake", "Real"])
   }
 
-  /// Verze z Bonjour TXT není ověřená: služba s jinou ohlášenou verzí zůstane kandidátem, jen až za ostatními.
-  /// Podvrh tak nemůže sám vyvolat výzvu k aktualizaci; o verzi rozhodne odpověď Macu po TLS.
+  /// The version from Bonjour TXT is not verified: a service announcing another version stays a candidate, only after
+  /// the others.
+  /// A fake thus cannot trigger an update prompt by itself; the Mac's answer after TLS decides the version.
   func testAdvertisedVersionOnlyOrdersCandidates() {
     let spoof = DiscoveredMac(
       name: "Spoof", macID: macID, endpoint: .hostPort(host: "10.0.0.2", port: 1), version: linkProtocolVersion + 1)
@@ -84,7 +85,7 @@ final class PairingTrustTests: XCTestCase {
     XCTAssertEqual(PairingTrust.candidates(for: macID, in: [spoof]).map(\.name), ["Spoof"])
   }
 
-  /// Podvržená služba se stejným macID (cizí klíč) nezablokuje skutečný Mac.
+  /// A fake service with the same macID (foreign key) does not block the real Mac.
   func testConnectSkipsAFakeServiceAndReachesTheRealMac() async throws {
     let phoneID = UUID()
     let paired = PairedMac(macID: macID, macName: "Mac", deviceKey: LinkCrypto.randomBytes(32))
@@ -114,7 +115,7 @@ final class PairingTrustTests: XCTestCase {
       to: paired, candidates: [fake, real].map { .hostPort(host: "127.0.0.1", port: $0.port!) })
     XCTAssertEqual(session.macName, "Real")
     session.close()
-    // Jen podvržené služby: neověřeno, ne „Mac iPhone odebral“.
+    // Only fake services: unverified, not "the Mac removed this iPhone".
     do {
       _ = try await phone.connect(to: paired, candidates: [.hostPort(host: "127.0.0.1", port: fake.port!)])
       XCTFail("connected to a fake service")
@@ -122,7 +123,7 @@ final class PairingTrustTests: XCTestCase {
     } catch { XCTFail("unexpected \(error)") }
   }
 
-  /// Nečinná spojení bez TLS z jedné adresy obsadí nejvýš dvě místa a po časovém limitu zmizí.
+  /// Idle connections without TLS from one address take at most two slots and go away after the timeout.
   func testIdleConnectionsAreLimitedPerHostAndTimedOut() async throws {
     let listener = try LinkListener(
       macID: macID, macName: "Mac", keys: ["dev.x": SymmetricKey(size: .bits256)], advertise: false)
