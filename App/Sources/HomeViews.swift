@@ -12,29 +12,8 @@ struct HomeView: View {
   var body: some View {
     ScrollView {
       VStack(alignment: .leading, spacing: 20) {
-        if model.activeMac == nil, !model.demo {
-          NavigationLink {
-            FindMacView()
-          } label: {
-            MacStatusCard()
-          }.buttonStyle(.plain)
-        } else {
-          MacStatusCard()
-        }
-        if let recording = model.recording {
-          NavigationLink {
-            RecordingView()
-          } label: {
-            Label(
-              recording.endedAt != nil
-                ? "Nahrávání do \(recording.targetTitle) je ukončené, zkontroluj ho"
-                : "Nahrávání do \(recording.targetTitle) běží",
-              systemImage: recording.endedAt != nil ? "stop.circle" : "record.circle"
-            )
-            .font(.headline).foregroundStyle(.white)
-            .frame(maxWidth: .infinity, minHeight: 54).background(Color.snHero, in: RoundedRectangle(cornerRadius: 14))
-          }
-        }
+        MacStatusLink()
+        RecordingBanner()
         NavigationLink {
           RemoteView()
         } label: {
@@ -97,6 +76,45 @@ struct HomeView: View {
     guard let next = model.recordingRoute else { return }
     model.recordingRoute = nil
     route = next
+  }
+}
+
+/// Without a Mac the card leads to pairing.
+struct MacStatusLink: View {
+  @EnvironmentObject var model: AppModel
+
+  var body: some View {
+    if model.activeMac == nil, !model.demo {
+      NavigationLink {
+        FindMacView()
+      } label: {
+        MacStatusCard()
+      }.buttonStyle(.plain)
+    } else {
+      MacStatusCard()
+    }
+  }
+}
+
+/// A running or ended recording; leads to its screen.
+struct RecordingBanner: View {
+  @EnvironmentObject var model: AppModel
+
+  var body: some View {
+    if let recording = model.recording {
+      NavigationLink {
+        RecordingView()
+      } label: {
+        Label(
+          recording.endedAt != nil
+            ? "Nahrávání do \(recording.targetTitle) je ukončené, zkontroluj ho"
+            : "Nahrávání do \(recording.targetTitle) běží",
+          systemImage: recording.endedAt != nil ? "stop.circle" : "record.circle"
+        )
+        .font(.headline).foregroundStyle(.white)
+        .frame(maxWidth: .infinity, minHeight: 54).background(Color.snHero, in: RoundedRectangle(cornerRadius: 14))
+      }
+    }
   }
 }
 
@@ -189,114 +207,33 @@ struct RemoteView: View {
   @EnvironmentObject var model: AppModel
   @State private var displayID: UInt32?
   @State private var delay = 0
-  @State private var seriesID = UUID()
-  @State private var shots = 0
-  /// Náhledy posledních snímků série, nejnovější poslední.
-  @State private var thumbs: [UIImage] = []
-  /// Stejné náhledy jako data, ukládají se se sérií.
-  @State private var thumbData: [Data] = []
+  @State private var series = RemoteSeries()
   @State private var cooling = false
   @State private var message: String?
-  @State private var finished = false
   /// Dokončit se odesílá; spoušť i Dokončit čekají.
   @State private var finishing = false
-  /// Cíl na Macu zmizel; relaci jde změnit i uprostřed série.
-  @State private var targetLost = false
-  @State private var target: SessionRef?
-  @State private var targetTitle = ""
-
   @State private var picking = false
   /// Displej, na kterém se vybírá výřez.
   @State private var regionDisplay: DisplayInfo?
-  var canShoot: Bool { !cooling && !finishing && displayID != nil && target != nil }
+  var canShoot: Bool { !cooling && !finishing && displayID != nil && series.target != nil }
   @State private var askSeries = false
-  /// Relace převzatá z Macu; po jejím zavření se cíl vrátí na novou relaci.
-  @State private var followedOpenID: String?
-  /// Relace otevřená na Macu; dokud je otevřená, fotí se do ní a cíl nejde změnit.
   var openOnMac: SessionInfo? { model.library.sessions.first(where: \.isOpenOnMac) }
-  var lockedToOpen: Bool { openOnMac.map { $0.id.lowercased() == target?.id.lowercased() } ?? false }
+  var lockedToOpen: Bool { series.isLocked(to: openOnMac) }
 
   var body: some View {
     VStack(alignment: .leading, spacing: 16) {
-      Card {
-        HStack {
-          Image(systemName: "folder").foregroundStyle(Color.snAccent)
-          VStack(alignment: .leading) {
-            Text(lockedToOpen ? "Do relace otevřené na Macu" : "Do relace").font(.caption).foregroundStyle(
-              Color.snMuted)
-            (targetTitle.isEmpty ? Text("Vyber relaci") : Text(verbatim: targetTitle)).font(.headline)
-          }
-          Spacer()
-          if !lockedToOpen {
-            // Rozfocená série patří jedné relaci; před změnou ji jde dokončit, nebo zahodit.
-            Button("Změnit") { if shots > 0 && !targetLost { askSeries = true } else { picking = true } }
-              .disabled(cooling || finishing)
-          }
-        }
+      RemoteTargetCard(title: series.title, locked: lockedToOpen, disabled: cooling || finishing) {
+        if series.asksBeforeChange { askSeries = true } else { picking = true }
       }
-      LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
-        ForEach(model.displays) { d in
-          Button {
-            displayID = d.id
-          } label: {
-            VStack(alignment: .leading, spacing: 4) {
-              DisplayPreview(data: d.thumbnail)
-              Text(d.name).font(.subheadline.weight(.semibold)).lineLimit(1)
-              Text("\(d.width) × \(d.height)").font(.caption).foregroundStyle(Color.snMuted)
-            }
-            .padding(12).frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.snSurface, in: RoundedRectangle(cornerRadius: 14))
-            .overlay(
-              RoundedRectangle(cornerRadius: 14).stroke(
-                displayID == d.id ? Color.snPrimary : Color.snBorder, lineWidth: 2))
-          }
-          .buttonStyle(.plain)
-          .accessibilityAddTraits(displayID == d.id ? .isSelected : [])
-        }
-      }
+      DisplayGrid(displays: model.displays, selection: $displayID)
       Spacer()
-      // Klepnutí fotí celý displej, dlouhý stisk otevře výběr výřezu.
-      Image(systemName: "viewfinder").font(.system(size: 44)).foregroundStyle(.white)
-        .frame(width: 132, height: 132).background(Color.snPrimary, in: Circle())
-        .overlay(Circle().stroke(Color.snHeroCTA, lineWidth: 6))
-        .contentShape(Circle())
-        .onTapGesture { shoot() }
-        .onLongPressGesture(minimumDuration: 0.45) { pickRegion() }
-        .allowsHitTesting(canShoot)
-        .opacity(cooling || !canShoot ? 0.55 : 1)
-        .frame(maxWidth: .infinity)
-        .accessibilityElement()
-        .accessibilityAddTraits(.isButton)
-        .accessibilityLabel("Vyfotit vybraný displej")
-        .accessibilityAction { shoot() }
-        .accessibilityAction(named: "Vyfotit výřez") { pickRegion() }
-      Text("Podrž pro výřez").font(.caption).foregroundStyle(Color.snMuted).frame(maxWidth: .infinity)
+      Shutter(enabled: canShoot, dimmed: cooling || !canShoot, shoot: { shoot() }, pickRegion: pickRegion)
       if let message {
         Text(message).font(.footnote).foregroundStyle(Color.snMuted).multilineTextAlignment(.center).frame(
           maxWidth: .infinity)
       }
       Spacer()
-      if shots > 0 {
-        HStack(spacing: 10) {
-          HStack(spacing: -14) {
-            ForEach(Array(thumbs.enumerated()), id: \.offset) { _, image in
-              ShotThumbnail(image: image)
-            }
-          }
-          Text("\(shots) snímků, na Macu zatím skryté")
-            .font(.subheadline).foregroundStyle(Color.snMuted)
-            .padding(.leading, thumbs.isEmpty ? 0 : 14)
-        }
-        .accessibilityElement(children: .combine)
-      }
-      if finished {
-        Text("Série čeká na Macu na kontrolu a uložení.").font(.subheadline).foregroundStyle(Color.snSuccess).frame(
-          maxWidth: .infinity)
-      }
-      Button("Dokončit a ukázat na Macu") { finish() }
-        .buttonStyle(PrimaryButton(fill: shots > 0 ? .snHero : .snSecondary, text: shots > 0 ? .white : .snMuted))
-        // Snímek v letu patří do téhle série; Dokončit počká na něj.
-        .disabled(shots == 0 || cooling || finishing)
+      SeriesFooter(series: series, busy: cooling || finishing, finish: finish)
     }
     .padding(.bottom, 12)
     .screen()
@@ -305,9 +242,10 @@ struct RemoteView: View {
       RegionPicker(display: display) { region in shoot(region: region, on: display.id) }
     }
     .navigationDestination(isPresented: $picking) {
-      SessionPicker(selected: target) { ref, title in
-        target = ref; targetTitle = title; resetSeries()
-        finished = false; targetLost = false; message = nil
+      SessionPicker(selected: series.target) { ref, title in
+        series.select(ref, title: title)
+        clearSavedSeries()
+        message = nil
       }
     }
     .confirmationDialog("Rozfocená série", isPresented: $askSeries, titleVisibility: .visible) {
@@ -320,36 +258,11 @@ struct RemoteView: View {
       }
       Button("Zrušit", role: .cancel) {}
     } message: {
-      Text("Série má \(shots) snímků v relaci \(targetTitle). Dokonči ji, nebo ji zahoď a vyber jinou relaci.")
+      Text("Série má \(series.shots) snímků v relaci \(series.title). Dokonči ji, nebo ji zahoď a vyber jinou relaci.")
     }
-    .toolbar {
-      Menu {
-        Picker("Časovač", selection: $delay) {
-          Text("Ihned").tag(0)
-          Text("Za 3 sekundy").tag(3)
-          Text("Za 5 sekund").tag(5)
-        }
-      } label: {
-        Label(delay == 0 ? "Časovač" : "\(delay) s", systemImage: "timer")
-          .labelStyle(.titleAndIcon)
-      }
-      .accessibilityLabel(delay == 0 ? Text("Časovač vypnutý") : Text("Časovač \(delay) sekund"))
-    }
-    // Displej připojený později se objeví; seznam se obnovuje, dokud je obrazovka otevřená.
-    .task {
-      while !Task.isCancelled {
-        // Mac kvůli náhledům fotí každý displej; během snímku se neobnovuje.
-        if !cooling && !finishing { await model.refreshDisplays() }
-        try? await Task.sleep(nanoseconds: 30_000_000_000)
-      }
-    }
-    // Otevřená relace na Macu se mění často; knihovna se obnovuje po pár sekundách.
-    .task {
-      while !Task.isCancelled {
-        if !cooling && !finishing { await model.refreshLibraryOnly() }
-        try? await Task.sleep(nanoseconds: 4_000_000_000)
-      }
-    }
+    .toolbar { TimerMenu(delay: $delay) }
+    .task { await refreshLoop(every: 30) { await model.refreshDisplays() } }
+    .task { await refreshLoop(every: 4) { await model.refreshLibraryOnly() } }
     .onChange(of: model.library) { _, _ in followOpenSession() }
     .onChange(of: model.displays) { _, displays in
       // Prázdný seznam při výpadku spojení výběr nemaže.
@@ -358,32 +271,25 @@ struct RemoteView: View {
     }
     .onAppear {
       displayID = displayID ?? model.displays.first?.id
-      // Série rozpracovaná před ukončením appky pokračuje.
-      if shots == 0, !model.demo, let saved = RemoteSeriesState.load(macID: model.activeMacID) {
-        seriesID = saved.seriesID; target = saved.target; targetTitle = saved.title; shots = saved.shots
-        thumbData = saved.thumbs;
-        thumbs = saved.thumbs.compactMap { LinkThumbnail.image($0).map(UIImage.init(cgImage:)) }
+      if series.shots == 0, !model.demo, let saved = RemoteSeriesState.load(macID: model.activeMacID) {
+        series.restore(saved)
       }
       followOpenSession()
-      // Bez otevřené relace na Macu je výchozí nová relace.
-      if target == nil { target = .newSession(); targetTitle = String(localized: "Nová relace") }
+      series.useNewSessionIfUnset()
     }
   }
 
-  /// Otevřená relace na Macu je cíl, dokud je otevřená; rozfocená série si svůj cíl nechá.
-  func followOpenSession() {
-    guard shots == 0 || targetLost else { return }
-    if let open = openOnMac {
-      if target?.id.lowercased() != open.id.lowercased() || targetTitle != open.title {
-        target = .existing(id: open.id); targetTitle = open.title
-        if targetLost { targetLost = false; resetSeries() }
-      }
-      followedOpenID = open.id.lowercased()
-    } else if let followed = followedOpenID {
-      followedOpenID = nil
-      // Relace se na Macu zavřela: výchozí je zase nová relace.
-      if target?.id.lowercased() == followed { target = .newSession(); targetTitle = String(localized: "Nová relace") }
+  /// Displej připojený později se objeví a otevřená relace na Macu se mění často; obnovuje se, dokud je obrazovka
+  /// otevřená. Mac kvůli náhledům fotí každý displej; během snímku se neobnovuje.
+  func refreshLoop(every seconds: UInt64, _ refresh: () async -> Void) async {
+    while !Task.isCancelled {
+      if !cooling && !finishing { await refresh() }
+      try? await Task.sleep(nanoseconds: seconds * 1_000_000_000)
     }
+  }
+
+  func followOpenSession() {
+    if series.follow(open: openOnMac) { clearSavedSeries() }
   }
 
   func pickRegion() {
@@ -393,11 +299,11 @@ struct RemoteView: View {
 
   /// `on`: displej, na kterém se výřez kreslil; výběr displeje se mezitím mohl změnit.
   func shoot(region: CaptureRegion? = nil, on regionDisplayID: UInt32? = nil) {
-    guard canShoot, let displayID = regionDisplayID ?? displayID, let target else { return }
+    guard canShoot, let displayID = regionDisplayID ?? displayID, let target = series.target else { return }
     // Série a cíl platí od stisku; výběr během odpočtu je nezmění.
-    let series = seriesID
+    let seriesID = series.id
     cooling = true
-    finished = false
+    series.finished = false
     Task {
       if delay > 0 {
         message = String(localized: "Fotím za \(delay) s…")
@@ -408,31 +314,8 @@ struct RemoteView: View {
       }()
       do {
         let result = try await model.capture(
-          displayID: displayID, seriesID: series, target: target, index: shots, region: region)
-        // Mezitím jiná relace: odpověď patří staré sérii.
-        if let result, series == seriesID {
-          if let failure = result.failure {
-            message = failure.message
-            // Odpojený displej: výběr přejde na displej, který Mac pořád má.
-            if failure == .displayGone, !model.displays.contains(where: { $0.id == displayID }) {
-              self.displayID = model.displays.first?.id
-            }
-            if failure == .targetUnavailable { targetLost = true }
-          } else {
-            // Pořadí drží Mac; iPhone ho jen ukazuje.
-            shots = max(shots + 1, result.indexInSeries)
-            // Dekóduje se jednou, ne při každém vykreslení.
-            if let data = result.thumbnail, let image = LinkThumbnail.image(data).map({ UIImage(cgImage: $0) }) {
-              thumbs = Array((thumbs + [image]).suffix(4)); thumbData = Array((thumbData + [data]).suffix(4))
-            }
-            // Starší Mac výřez nezná a vyfotí celý displej.
-            message =
-              region != nil && result.region == nil && !model.demo
-              ? String(localized: "Mac vyfotil celou obrazovku. Výřez umí novější Screenshot Note na Macu.") : nil
-            finished = false
-            saveSeries()
-          }
-        }
+          displayID: displayID, seriesID: seriesID, target: target, index: series.shots, region: region)
+        if let result { show(series.apply(result, seriesID: seriesID, wantedRegion: region != nil), on: displayID) }
       } catch {
         message = String(localized: "Mac neodpověděl. Zkontroluj, že je zapnutý a ve stejné síti.")
       }
@@ -441,17 +324,33 @@ struct RemoteView: View {
     }
   }
 
+  private func show(_ outcome: RemoteSeries.ShotOutcome, on displayID: UInt32) {
+    switch outcome {
+    case .ignored: break
+    case .failed(let failure):
+      message = failure.message
+      // Odpojený displej: výběr přejde na displej, který Mac pořád má.
+      if failure == .displayGone, !model.displays.contains(where: { $0.id == displayID }) {
+        self.displayID = model.displays.first?.id
+      }
+    case .added(let regionIgnored):
+      message =
+        regionIgnored && !model.demo
+        ? String(localized: "Mac vyfotil celou obrazovku. Výřez umí novější Screenshot Note na Macu.") : nil
+      saveSeries()
+    }
+  }
+
   func finish() {
     // ID se zachytí teď; Task by jinak přečetl už nové ID série.
-    let done = seriesID
+    let done = series.id
     message = nil
     finishing = true
     Task {
       defer { finishing = false }
       if await model.finishSeries(done) {
-        // Mezitím vybraná jiná relace už má vlastní sérii.
-        guard seriesID == done else { return }
-        resetSeries(); finished = true
+        guard series.finish(done) else { return }
+        clearSavedSeries()
         // Mac sérii otevře v okně; další snímky půjdou do ní.
         await model.refreshLibraryOnly()
       } else {
@@ -462,17 +361,147 @@ struct RemoteView: View {
   }
 
   func resetSeries() {
-    seriesID = UUID(); shots = 0; thumbs = []; thumbData = []
-    // Ukázka nesmaže skutečnou rozpracovanou sérii.
+    series.reset()
+    clearSavedSeries()
+  }
+
+  /// Ukázka nesmaže skutečnou rozpracovanou sérii.
+  func clearSavedSeries() {
     if !model.demo { FileStore.save(Optional<RemoteSeriesState>.none, as: RemoteSeriesState.file) }
   }
 
   func saveSeries() {
-    guard !model.demo, let target, let macID = model.activeMacID else { return }
-    FileStore.save(
-      RemoteSeriesState(
-        seriesID: seriesID, macID: macID, target: target, title: targetTitle, shots: shots, thumbs: thumbData,
-        updatedAt: Date()), as: RemoteSeriesState.file, protection: .completeFileProtection)
+    guard !model.demo, let macID = model.activeMacID, let state = series.state(macID: macID) else { return }
+    FileStore.save(state, as: RemoteSeriesState.file, protection: .completeFileProtection)
+  }
+}
+
+/// Target of the series: the session open on the Mac, or the picked one.
+struct RemoteTargetCard: View {
+  let title: String
+  let locked: Bool
+  let disabled: Bool
+  let change: () -> Void
+
+  var body: some View {
+    Card {
+      HStack {
+        Image(systemName: "folder").foregroundStyle(Color.snAccent)
+        VStack(alignment: .leading) {
+          Text(locked ? "Do relace otevřené na Macu" : "Do relace").font(.caption).foregroundStyle(Color.snMuted)
+          (title.isEmpty ? Text("Vyber relaci") : Text(verbatim: title)).font(.headline)
+        }
+        Spacer()
+        if !locked {
+          Button("Změnit", action: change).disabled(disabled)
+        }
+      }
+    }
+  }
+}
+
+struct DisplayGrid: View {
+  let displays: [DisplayInfo]
+  @Binding var selection: UInt32?
+
+  var body: some View {
+    LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
+      ForEach(displays) { d in
+        Button {
+          selection = d.id
+        } label: {
+          VStack(alignment: .leading, spacing: 4) {
+            DisplayPreview(data: d.thumbnail)
+            Text(d.name).font(.subheadline.weight(.semibold)).lineLimit(1)
+            Text("\(d.width) × \(d.height)").font(.caption).foregroundStyle(Color.snMuted)
+          }
+          .padding(12).frame(maxWidth: .infinity, alignment: .leading)
+          .background(Color.snSurface, in: RoundedRectangle(cornerRadius: 14))
+          .overlay(
+            RoundedRectangle(cornerRadius: 14).stroke(
+              selection == d.id ? Color.snPrimary : Color.snBorder, lineWidth: 2))
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selection == d.id ? .isSelected : [])
+      }
+    }
+  }
+}
+
+/// A tap shoots the whole display, a long press opens the region picker.
+struct Shutter: View {
+  let enabled: Bool
+  let dimmed: Bool
+  let shoot: () -> Void
+  let pickRegion: () -> Void
+
+  var body: some View {
+    Image(systemName: "viewfinder").font(.system(size: 44)).foregroundStyle(.white)
+      .frame(width: 132, height: 132).background(Color.snPrimary, in: Circle())
+      .overlay(Circle().stroke(Color.snHeroCTA, lineWidth: 6))
+      .contentShape(Circle())
+      .onTapGesture { shoot() }
+      .onLongPressGesture(minimumDuration: 0.45) { pickRegion() }
+      .allowsHitTesting(enabled)
+      .opacity(dimmed ? 0.55 : 1)
+      .frame(maxWidth: .infinity)
+      .accessibilityElement()
+      .accessibilityAddTraits(.isButton)
+      .accessibilityLabel("Vyfotit vybraný displej")
+      .accessibilityAction { shoot() }
+      .accessibilityAction(named: "Vyfotit výřez") { pickRegion() }
+    Text("Podrž pro výřez").font(.caption).foregroundStyle(Color.snMuted).frame(maxWidth: .infinity)
+  }
+}
+
+/// Thumbnails and shot count of the series, the state after Finish, and the Finish button.
+struct SeriesFooter: View {
+  let series: RemoteSeries
+  let busy: Bool
+  let finish: () -> Void
+
+  var body: some View {
+    if series.shots > 0 {
+      HStack(spacing: 10) {
+        HStack(spacing: -14) {
+          ForEach(Array(series.thumbs.enumerated()), id: \.offset) { _, thumb in
+            ShotThumbnail(image: thumb.image)
+          }
+        }
+        Text("\(series.shots) snímků, na Macu zatím skryté")
+          .font(.subheadline).foregroundStyle(Color.snMuted)
+          .padding(.leading, series.thumbs.isEmpty ? 0 : 14)
+      }
+      .accessibilityElement(children: .combine)
+    }
+    if series.finished {
+      Text("Série čeká na Macu na kontrolu a uložení.").font(.subheadline).foregroundStyle(Color.snSuccess).frame(
+        maxWidth: .infinity)
+    }
+    Button("Dokončit a ukázat na Macu", action: finish)
+      .buttonStyle(
+        PrimaryButton(fill: series.shots > 0 ? .snHero : .snSecondary, text: series.shots > 0 ? .white : .snMuted)
+      )
+      // Snímek v letu patří do téhle série; Dokončit počká na něj.
+      .disabled(series.shots == 0 || busy)
+  }
+}
+
+struct TimerMenu: View {
+  @Binding var delay: Int
+
+  var body: some View {
+    Menu {
+      Picker("Časovač", selection: $delay) {
+        Text("Ihned").tag(0)
+        Text("Za 3 sekundy").tag(3)
+        Text("Za 5 sekund").tag(5)
+      }
+    } label: {
+      Label(delay == 0 ? "Časovač" : "\(delay) s", systemImage: "timer")
+        .labelStyle(.titleAndIcon)
+    }
+    .accessibilityLabel(delay == 0 ? Text("Časovač vypnutý") : Text("Časovač \(delay) sekund"))
   }
 }
 
