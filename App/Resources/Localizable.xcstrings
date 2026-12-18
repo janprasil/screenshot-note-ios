@@ -3210,18 +3210,18 @@
         }
       }
     },
-    "remote.seriesWaitingMacReview" : {
+    "remote.seriesWaitingMac" : {
       "localizations" : {
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Série čeká na Macu na kontrolu a uložení."
+            "value" : "Série čeká na Macu."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The series is waiting on the Mac for review and saving."
+            "value" : "The series is waiting on the Mac."
           }
         }
       }

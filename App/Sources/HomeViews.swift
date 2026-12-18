@@ -515,7 +515,7 @@ struct SeriesFooter: View {
       .accessibilityElement(children: .combine)
     }
     if series.finished {
-      Text("remote.seriesWaitingMacReview").font(.subheadline).foregroundStyle(Color.snSuccess).frame(
+      Text("remote.seriesWaitingMac").font(.subheadline).foregroundStyle(Color.snSuccess).frame(
         maxWidth: .infinity)
     }
     Button("remote.finishShowMac", action: finish)
