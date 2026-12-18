@@ -63,7 +63,7 @@ final class ReminderCenter: NSObject, UNUserNotificationCenterDelegate {
     let content = UNMutableNotificationContent()
     content.title = String(localized: "reminders.recordingH", defaultValue: "Recording for \(hours) h")
     content.body =
-      LiveActivityController.showsTitle
+      LiveActivityController.showsTitle && !recording.targetTitle.isEmpty
       ? String(
         localized: "reminders.sessionFinishKeepGoing",
         defaultValue: "Session \(recording.targetTitle). Finish it or keep going.")

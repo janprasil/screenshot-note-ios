@@ -61,6 +61,8 @@ final class AppModel: ObservableObject {
     didSet { UserDefaults.standard.set(lockScreenTitle, forKey: LiveActivityController.titleKey) }
   }
   @Published var queue: [QueuedBatch] = FileStore.load("queue.json", as: [QueuedBatch].self) ?? []
+  @Published var savedRecordings: [SavedRecording] =
+    FileStore.load("saved-recordings.json", as: [SavedRecording].self) ?? []
   @Published var sendProgress: (sent: Int64, total: Int64)?
   /// A change rebuilds the navigation and returns to the start.
   @Published var rootID = UUID()

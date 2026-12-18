@@ -2,16 +2,23 @@ import Photos
 import ScreenshotNoteLink
 import SwiftUI
 
+/// Shots of the recording (or of one saved for later): which to send and to which session.
 struct ReviewView: View {
   @EnvironmentObject var model: AppModel
   @Environment(\.dismiss) private var dismiss
+  /// Shots saved for later; nil reviews the running recording.
+  var saved: SavedRecording?
   @State private var assets: [PHAsset] = []
   @State private var excluded: Set<String> = []
   @State private var loaded = false
+  /// Where the shots go; set once loaded, the session open on the Mac first.
+  @State private var target: SessionRef?
+  @State private var targetTitle = ""
   /// The open session is being checked before sending.
   @State private var checking = false
   /// Another session is open on the Mac; sending waits for the user's choice.
   @State private var openOnMac: SessionInfo?
+  @State private var picking = false
 
   var body: some View {
     VStack(alignment: .leading, spacing: 14) {
@@ -22,13 +29,17 @@ struct ReviewView: View {
         )
         .foregroundStyle(Color.snMuted)
         Spacer()
-        Button("common.continueRecording") {
-          model.resumeRecording(); dismiss()
-        }.buttonStyle(PrimaryButton())
-        Button("review.stopWithoutSending") {
-          model.cancelRecording(); popToRoot()
-        }.frame(maxWidth: .infinity, minHeight: 44)
+        if saved == nil {
+          Button("common.continueRecording") {
+            model.resumeRecording(); dismiss()
+          }.buttonStyle(PrimaryButton())
+          Button("review.stopWithoutSending") {
+            model.cancelRecording(); popToRoot()
+          }.frame(maxWidth: .infinity, minHeight: 44)
+        }
       } else {
+        // At the top, like for shots of the Mac.
+        RemoteTargetCard(title: targetTitle, locked: false, disabled: target == nil) { picking = true }
         ScrollView {
           LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 8) {
             ForEach(assets, id: \.localIdentifier) { a in
@@ -42,14 +53,28 @@ struct ReviewView: View {
           checking = true
           Task {
             defer { checking = false }
-            if let open = await model.openSessionElsewhere() { openOnMac = open } else { send() }
+            let open = await model.openSessionOnMac()
+            if let target, let other = ReviewTarget.conflict(open: open, target: target) {
+              openOnMac = other
+            } else {
+              send()
+            }
           }
         }
         .buttonStyle(PrimaryButton())
-        .disabled(n == 0 || checking)
-        Button("common.continueRecording") {
-          model.resumeRecording(); dismiss()
-        }.frame(maxWidth: .infinity, minHeight: 44)
+        .disabled(n == 0 || checking || target == nil)
+        if saved == nil {
+          HStack {
+            Button("review.saveForLater") {
+              model.saveRecordingForLater(selected); popToRoot()
+            }
+            .disabled(n == 0)
+            .frame(maxWidth: .infinity, minHeight: 44)
+            Button("common.continueRecording") {
+              model.resumeRecording(); dismiss()
+            }.frame(maxWidth: .infinity, minHeight: 44)
+          }
+        }
       }
     }
     .padding(.bottom, 12)
@@ -68,28 +93,55 @@ struct ReviewView: View {
       presenting: openOnMac
     ) { open in
       Button("review.openOnMac.add") {
-        model.retargetRecording(to: open)
+        target = .existing(id: open.id)
+        targetTitle = open.title
         send()
       }
       Button("common.cancel", role: .cancel) {}
     } message: { open in
       Text("review.openOnMac.message \(open.title)")
     }
+    .navigationDestination(isPresented: $picking) {
+      SessionPicker(selected: target) { ref, title in
+        target = ref
+        targetTitle = title
+      }
+    }
     .onAppear { model.reviewVisible = true }
     .onDisappear { model.reviewVisible = false }
     .task {
       if CaptureLibrary.access == .undetermined { _ = await CaptureLibrary.requestAccess() }
-      assets = model.capturesSinceStart()
+      if let saved {
+        // Shots deleted from Photos meanwhile are left out.
+        let found = CaptureLibrary.assets(withIDs: saved.assetIDs)
+        assets = saved.assetIDs.compactMap { found[$0] }
+      } else {
+        model.stopRecording()
+        assets = model.capturesSinceStart()
+      }
       loaded = true
+      // Back from the session picker the picked session stays.
+      guard target == nil else { return }
+      let open = await model.openSessionOnMac()
+      let previous = saved == nil ? model.recording : nil
+      (target, targetTitle) = ReviewTarget.initial(
+        open: open, previous: previous?.target, previousTitle: previous?.targetTitle ?? "")
     }
   }
+
+  var selected: [PHAsset] { assets.filter { !excluded.contains($0.localIdentifier) } }
 
   func toggle(_ id: String) {
     if excluded.contains(id) { excluded.remove(id) } else { excluded.insert(id) }
   }
 
   func send() {
-    model.finishRecording(sending: assets.filter { !excluded.contains($0.localIdentifier) })
+    guard let target else { return }
+    if let saved {
+      model.sendSaved(saved, assets: selected, target: target, title: targetTitle)
+    } else {
+      model.finishRecording(sending: selected, target: target, title: targetTitle)
+    }
     popToRoot()
   }
 

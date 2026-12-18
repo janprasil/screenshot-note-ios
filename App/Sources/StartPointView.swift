@@ -5,8 +5,6 @@ import SwiftUI
 /// Start of the recording: now, or up to an hour back when someone forgot to turn it on.
 struct StartPointView: View {
   @EnvironmentObject var model: AppModel
-  let target: SessionRef
-  let title: String
   @State private var minutesBack = 0
   @State private var found: (shots: Int, recordings: Int) = (0, 0)
   @State private var go = false
@@ -44,7 +42,7 @@ struct StartPointView: View {
         }
         Spacer()
         Button(minutesBack == 0 ? "record.start.startRecording" : "common.continueRecording") {
-          model.startRecording(target: target, title: title, startedAt: start(at: Date()))
+          model.startRecording(startedAt: start(at: Date()))
           go = true
         }
         .buttonStyle(PrimaryButton())

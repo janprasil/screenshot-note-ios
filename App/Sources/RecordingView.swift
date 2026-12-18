@@ -20,9 +20,12 @@ struct RecordingView: View {
             Color.snRecord)
         }
         Text(elapsed(at: context.date)).font(.system(size: 64, weight: .bold).monospacedDigit())
-        VStack(alignment: .leading, spacing: 2) {
-          Text("common.session").font(.footnote).opacity(0.75)
-          Text(model.recording?.targetTitle ?? "").font(.title2.bold())
+        // Only a recording from an older app has its session already picked.
+        if let title = model.recording?.targetTitle, !title.isEmpty {
+          VStack(alignment: .leading, spacing: 2) {
+            Text("common.session").font(.footnote).opacity(0.75)
+            Text(title).font(.title2.bold())
+          }
         }
         Text(
           model.recording?.endedAt != nil

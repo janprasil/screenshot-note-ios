@@ -8,7 +8,9 @@ import UserNotifications
 struct RecordingState: Codable, Equatable {
   var startedAt: Date
   var macID: UUID
-  var target: SessionRef
+  /// Picked in the review; only recordings started by an older app have it.
+  var target: SessionRef?
+  /// Empty without a target.
   var targetTitle: String
   /// Stopped with the button in the Live Activity; review takes shots only up to this time.
   var endedAt: Date?

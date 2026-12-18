@@ -52,6 +52,21 @@ struct QueuedBatch: Codable, Identifiable, Equatable {
   var macKeyID: String?
 }
 
+/// Shots of a recording kept for later; the session is picked when they are sent. Holds only Photos IDs.
+struct SavedRecording: Codable, Identifiable, Equatable, Hashable {
+  var id: UUID
+  var macID: UUID
+  var assetIDs: [String]
+  var createdAt: Date
+
+  /// Without the shots deleted from Photos; nil when none are left.
+  func remaining(in existing: Set<String>) -> SavedRecording? {
+    var kept = self
+    kept.assetIDs = assetIDs.filter(existing.contains)
+    return kept.assetIDs.isEmpty ? nil : kept
+  }
+}
+
 /// Small JSON files in Application Support.
 /// Remote series in progress; survives the app ending.
 struct RemoteSeriesState: Codable {

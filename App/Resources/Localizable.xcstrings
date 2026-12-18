@@ -630,6 +630,38 @@
         }
       }
     },
+    "home.recordingRunning" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nahrávání běží"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recording"
+          }
+        }
+      }
+    },
+    "home.recordingStoppedNoSession" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nahrávání je ukončené, zkontroluj ho"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recording has stopped, review it"
+          }
+        }
+      }
+    },
     "home.recordingStoppedReview %@" : {
       "localizations" : {
         "cs" : {
@@ -642,6 +674,78 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Recording into %@ has stopped, review it"
+          }
+        }
+      }
+    },
+    "home.savedRecording %lld %@" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Na později: %#@items@ z %2$@"
+          },
+          "substitutions" : {
+            "items" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg snímek"
+                    }
+                  },
+                  "few" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg snímky"
+                    }
+                  },
+                  "many" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg snímku"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg snímků"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "For later: %#@items@ from %2$@"
+          },
+          "substitutions" : {
+            "items" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg shot"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg shots"
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -3106,18 +3210,18 @@
         }
       }
     },
-    "remote.seriesWaitingMacReview" : {
+    "remote.seriesWaitingMac" : {
       "localizations" : {
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Série čeká na Macu na kontrolu a uložení."
+            "value" : "Série čeká na Macu."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The series is waiting on the Mac for review and saving."
+            "value" : "The series is waiting on the Mac."
           }
         }
       }
@@ -3138,7 +3242,7 @@
         }
       }
     },
-    "remote.shotsStillHiddenMac %lld" : {
+    "remote.shotCount %lld" : {
       "localizations" : {
         "cs" : {
           "variations" : {
@@ -3146,25 +3250,25 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld snímek, na Macu zatím skrytý"
+                  "value" : "%lld snímek"
                 }
               },
               "few" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld snímky, na Macu zatím skryté"
+                  "value" : "%lld snímky"
                 }
               },
               "many" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld snímků, na Macu zatím skrytých"
+                  "value" : "%lld snímků"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld snímků, na Macu zatím skrytých"
+                  "value" : "%lld snímků"
                 }
               }
             }
@@ -3176,13 +3280,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld shot, still hidden on the Mac"
+                  "value" : "%lld shot"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld shots, still hidden on the Mac"
+                  "value" : "%lld shots"
                 }
               }
             }
@@ -3414,6 +3518,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "A session is open on the Mac"
+          }
+        }
+      }
+    },
+    "review.saveForLater" : {
+      "localizations" : {
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uložit na později"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save for later"
           }
         }
       }

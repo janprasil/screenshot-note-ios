@@ -31,6 +31,7 @@ struct HomeView: View {
             text: "home.startRecordingTakeScreenshots")
         }
         .disabled(model.recording != nil || (model.activeMac == nil && !model.demo))
+        SavedRecordingsList()
         QueueSummary()
       }
       .padding(.top, 8)
@@ -59,7 +60,7 @@ struct HomeView: View {
       }
     }
     .onAppear {
-      takeRoute(); takeShot()
+      takeRoute(); takeShot(); model.pruneSavedRecordings()
     }
     .onChange(of: model.demo) { _, _ in takeShot() }
     .onChange(of: model.recordingRoute) { _, _ in takeRoute() }
@@ -106,13 +107,42 @@ struct RecordingBanner: View {
         RecordingView()
       } label: {
         Label(
-          recording.endedAt != nil
-            ? "home.recordingStoppedReview \(recording.targetTitle)"
-            : "home.recording \(recording.targetTitle)",
+          title(recording),
           systemImage: recording.endedAt != nil ? "stop.circle" : "record.circle"
         )
         .font(.headline).foregroundStyle(.white)
         .frame(maxWidth: .infinity, minHeight: 54).background(Color.snHero, in: RoundedRectangle(cornerRadius: 14))
+      }
+    }
+  }
+
+  /// Only a recording from an older app has a session.
+  func title(_ recording: RecordingState) -> LocalizedStringKey {
+    switch (recording.endedAt != nil, recording.targetTitle.isEmpty) {
+    case (true, true): return "home.recordingStoppedNoSession"
+    case (true, false): return "home.recordingStoppedReview \(recording.targetTitle)"
+    case (false, true): return "home.recordingRunning"
+    case (false, false): return "home.recording \(recording.targetTitle)"
+    }
+  }
+}
+
+/// Recordings saved for later; each leads to its review, where the session is picked.
+struct SavedRecordingsList: View {
+  @EnvironmentObject var model: AppModel
+
+  var body: some View {
+    ForEach(model.savedRecordings) { saved in
+      NavigationLink {
+        ReviewView(saved: saved)
+      } label: {
+        Label(
+          "home.savedRecording \(saved.assetIDs.count) \(saved.createdAt.formatted(date: .abbreviated, time: .shortened))",
+          systemImage: "tray.full"
+        )
+        .font(.subheadline).foregroundStyle(Color.snText)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(14).background(Color.snSecondary, in: RoundedRectangle(cornerRadius: 12))
       }
     }
   }
@@ -478,14 +508,14 @@ struct SeriesFooter: View {
             ShotThumbnail(image: thumb.image)
           }
         }
-        Text("remote.shotsStillHiddenMac \(series.shots)")
+        Text("remote.shotCount \(series.shots)")
           .font(.subheadline).foregroundStyle(Color.snMuted)
           .padding(.leading, series.thumbs.isEmpty ? 0 : 14)
       }
       .accessibilityElement(children: .combine)
     }
     if series.finished {
-      Text("remote.seriesWaitingMacReview").font(.subheadline).foregroundStyle(Color.snSuccess).frame(
+      Text("remote.seriesWaitingMac").font(.subheadline).foregroundStyle(Color.snSuccess).frame(
         maxWidth: .infinity)
     }
     Button("remote.finishShowMac", action: finish)
