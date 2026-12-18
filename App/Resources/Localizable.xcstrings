@@ -3242,7 +3242,7 @@
         }
       }
     },
-    "remote.shotsStillHiddenMac %lld" : {
+    "remote.shotCount %lld" : {
       "localizations" : {
         "cs" : {
           "variations" : {
@@ -3250,25 +3250,25 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld snímek, na Macu zatím skrytý"
+                  "value" : "%lld snímek"
                 }
               },
               "few" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld snímky, na Macu zatím skryté"
+                  "value" : "%lld snímky"
                 }
               },
               "many" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld snímků, na Macu zatím skrytých"
+                  "value" : "%lld snímků"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld snímků, na Macu zatím skrytých"
+                  "value" : "%lld snímků"
                 }
               }
             }
@@ -3280,13 +3280,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld shot, still hidden on the Mac"
+                  "value" : "%lld shot"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld shots, still hidden on the Mac"
+                  "value" : "%lld shots"
                 }
               }
             }

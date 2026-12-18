@@ -508,7 +508,7 @@ struct SeriesFooter: View {
             ShotThumbnail(image: thumb.image)
           }
         }
-        Text("remote.shotsStillHiddenMac \(series.shots)")
+        Text("remote.shotCount \(series.shots)")
           .font(.subheadline).foregroundStyle(Color.snMuted)
           .padding(.leading, series.thumbs.isEmpty ? 0 : 14)
       }
