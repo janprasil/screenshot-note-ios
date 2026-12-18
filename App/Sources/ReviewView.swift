@@ -18,6 +18,7 @@ struct ReviewView: View {
   @State private var checking = false
   /// Another session is open on the Mac; sending waits for the user's choice.
   @State private var openOnMac: SessionInfo?
+  @State private var picking = false
 
   var body: some View {
     VStack(alignment: .leading, spacing: 14) {
@@ -37,6 +38,8 @@ struct ReviewView: View {
           }.frame(maxWidth: .infinity, minHeight: 44)
         }
       } else {
+        // At the top, like for shots of the Mac.
+        RemoteTargetCard(title: targetTitle, locked: false, disabled: target == nil) { picking = true }
         ScrollView {
           LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 8) {
             ForEach(assets, id: \.localIdentifier) { a in
@@ -45,7 +48,6 @@ struct ReviewView: View {
             }
           }
         }
-        sessionRow
         let n = assets.count - excluded.count
         Button(n > 0 ? "review.sendMac \(n) \(assets.count)" : "review.nothingSelected") {
           checking = true
@@ -99,6 +101,12 @@ struct ReviewView: View {
     } message: { open in
       Text("review.openOnMac.message \(open.title)")
     }
+    .navigationDestination(isPresented: $picking) {
+      SessionPicker(selected: target) { ref, title in
+        target = ref
+        targetTitle = title
+      }
+    }
     .onAppear { model.reviewVisible = true }
     .onDisappear { model.reviewVisible = false }
     .task {
@@ -118,28 +126,6 @@ struct ReviewView: View {
       (target, targetTitle) = ReviewTarget.initial(
         open: open, previous: previous?.target, previousTitle: previous?.targetTitle ?? "")
     }
-  }
-
-  /// The target session; leads to the picker.
-  var sessionRow: some View {
-    NavigationLink {
-      SessionPicker(selected: target) { ref, title in
-        target = ref
-        targetTitle = title
-      }
-    } label: {
-      HStack {
-        VStack(alignment: .leading, spacing: 2) {
-          Text("common.session").font(.footnote).foregroundStyle(Color.snMuted)
-          Text(targetTitle).font(.headline).foregroundStyle(Color.snText)
-        }
-        Spacer()
-        Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Color.snMuted)
-      }
-      .padding(14).background(Color.snSecondary, in: RoundedRectangle(cornerRadius: 12))
-    }
-    .buttonStyle(.plain)
-    .disabled(target == nil)
   }
 
   var selected: [PHAsset] { assets.filter { !excluded.contains($0.localIdentifier) } }
