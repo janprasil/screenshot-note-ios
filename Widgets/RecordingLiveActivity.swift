@@ -10,7 +10,7 @@ struct ScreenshotNoteWidgets: WidgetBundle {
   }
 }
 
-/// "Recording into session X" on the Lock Screen and in the Dynamic Island.
+/// The running recording on the Lock Screen and in the Dynamic Island.
 struct RecordingLiveActivity: Widget {
   /// A tap opens the recording in the app.
   static let url = URL(string: "screenshotnote-link://recording")!
@@ -32,8 +32,7 @@ struct RecordingLiveActivity: Widget {
           Elapsed(state: context.state).font(.title3.monospacedDigit().weight(.semibold))
         }
         DynamicIslandExpandedRegion(.center) {
-          Text(String(localized: "liveActivity.sessionMac", defaultValue: "Session on the Mac")).font(.headline)
-            .lineLimit(1)
+          Text("liveActivity.sessionMac").font(.headline).lineLimit(1)
         }
         DynamicIslandExpandedRegion(.bottom) {
           StopButton(ended: context.state.endedAt != nil)
@@ -63,8 +62,7 @@ struct LockScreenView: View {
         Spacer()
         Elapsed(state: context.state).font(.title3.monospacedDigit().weight(.bold))
       }
-      Text(String(localized: "liveActivity.sessionMac", defaultValue: "Session on the Mac")).font(.headline).lineLimit(
-        1)
+      Text("liveActivity.sessionMac").font(.headline).lineLimit(1)
       if ended {
         Text("liveActivity.openAppChooseWhat").font(.footnote).opacity(0.8)
       } else {
