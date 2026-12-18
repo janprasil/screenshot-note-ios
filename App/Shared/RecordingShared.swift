@@ -103,7 +103,6 @@ struct RecordingActivityAttributes: ActivityAttributes {
 
   /// Recording key; the activity of another recording is ended.
   var key: String
-  var targetTitle: String
 }
 
 /// Stops the recording from the Live Activity. Sends nothing; picking the items happens in the app.

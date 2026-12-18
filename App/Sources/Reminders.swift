@@ -62,12 +62,8 @@ final class ReminderCenter: NSObject, UNUserNotificationCenterDelegate {
     let hours = RecordingReminder.hours(startedAt: recording.startedAt, at: fire)
     let content = UNMutableNotificationContent()
     content.title = String(localized: "reminders.recordingH", defaultValue: "Recording for \(hours) h")
-    content.body =
-      LiveActivityController.showsTitle && !recording.targetTitle.isEmpty
-      ? String(
-        localized: "reminders.sessionFinishKeepGoing",
-        defaultValue: "Session \(recording.targetTitle). Finish it or keep going.")
-      : String(localized: "reminders.finishKeepGoing", defaultValue: "Finish it or keep going.")
+    // The session is picked at the end, so the reminder names none.
+    content.body = String(localized: "reminders.finishKeepGoing", defaultValue: "Finish it or keep going.")
     content.sound = .default
     content.categoryIdentifier = Self.categoryID
     let trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(1, fire.timeIntervalSinceNow), repeats: false)

@@ -56,10 +56,6 @@ final class AppModel: ObservableObject {
       syncLiveActivity()
     }
   }
-  /// Session name on the Lock Screen; applies from the next recording.
-  @Published var lockScreenTitle = LiveActivityController.showsTitle {
-    didSet { UserDefaults.standard.set(lockScreenTitle, forKey: LiveActivityController.titleKey) }
-  }
   @Published var queue: [QueuedBatch] = FileStore.load("queue.json", as: [QueuedBatch].self) ?? []
   @Published var savedRecordings: [SavedRecording] =
     FileStore.load("saved-recordings.json", as: [SavedRecording].self) ?? []
