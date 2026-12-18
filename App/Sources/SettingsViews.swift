@@ -94,7 +94,6 @@ struct SettingsView: View {
       MacsSection()
       Section {
         Toggle("settings.liveActivityWhileRecording", isOn: $model.liveActivityEnabled)
-        Toggle("settings.sessionNameLockScreen", isOn: $model.lockScreenTitle)
       } header: {
         Text("settings.behavior")
       } footer: {

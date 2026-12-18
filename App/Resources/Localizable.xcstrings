@@ -2854,22 +2854,6 @@
         }
       }
     },
-    "reminders.sessionFinishKeepGoing" : {
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Do relace %@. Dokonči ho, nebo pokračuj dál."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Session %@. Finish it or keep going."
-          }
-        }
-      }
-    },
     "remote.captureMac" : {
       "localizations" : {
         "cs" : {
@@ -4238,22 +4222,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Send the link to your Mac, for example with AirDrop. The Mac app is free."
-          }
-        }
-      }
-    },
-    "settings.sessionNameLockScreen" : {
-      "localizations" : {
-        "cs" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Název relace na zamčené obrazovce"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Session name on the Lock Screen"
           }
         }
       }

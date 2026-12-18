@@ -32,11 +32,8 @@ struct RecordingLiveActivity: Widget {
           Elapsed(state: context.state).font(.title3.monospacedDigit().weight(.semibold))
         }
         DynamicIslandExpandedRegion(.center) {
-          Text(
-            context.attributes.targetTitle.isEmpty
-              ? String(localized: "liveActivity.sessionMac", defaultValue: "Session on the Mac")
-              : context.attributes.targetTitle
-          ).font(.headline).lineLimit(1)
+          Text(String(localized: "liveActivity.sessionMac", defaultValue: "Session on the Mac")).font(.headline)
+            .lineLimit(1)
         }
         DynamicIslandExpandedRegion(.bottom) {
           StopButton(ended: context.state.endedAt != nil)
@@ -66,11 +63,8 @@ struct LockScreenView: View {
         Spacer()
         Elapsed(state: context.state).font(.title3.monospacedDigit().weight(.bold))
       }
-      Text(
-        context.attributes.targetTitle.isEmpty
-          ? String(localized: "liveActivity.sessionMac", defaultValue: "Session on the Mac")
-          : context.attributes.targetTitle
-      ).font(.headline).lineLimit(1)
+      Text(String(localized: "liveActivity.sessionMac", defaultValue: "Session on the Mac")).font(.headline).lineLimit(
+        1)
       if ended {
         Text("liveActivity.openAppChooseWhat").font(.footnote).opacity(0.8)
       } else {
