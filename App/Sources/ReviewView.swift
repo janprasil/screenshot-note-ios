@@ -116,6 +116,7 @@ struct ReviewView: View {
         let found = CaptureLibrary.assets(withIDs: saved.assetIDs)
         assets = saved.assetIDs.compactMap { found[$0] }
       } else {
+        model.stopRecording()
         assets = model.capturesSinceStart()
       }
       loaded = true

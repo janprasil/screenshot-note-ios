@@ -28,6 +28,16 @@ extension AppModel {
     syncLiveActivity()
   }
 
+  /// The review stops the recording, like Stop in the Live Activity; Continue recording resumes it.
+  func stopRecording() {
+    guard var state = recording, state.endedAt == nil else { return }
+    state.endedAt = Date()
+    recording = state
+    RecordingStore.save(state)
+    if !demo { ReminderCenter.shared.cancel(for: state) }
+    syncLiveActivity()
+  }
+
   /// A recording stopped in the Live Activity continues from where it stopped.
   func resumeRecording() {
     guard var state = recording, state.endedAt != nil else { return }
