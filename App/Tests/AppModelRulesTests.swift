@@ -62,25 +62,38 @@ final class QueuedBatchRulesTests: XCTestCase {
   }
 }
 
-final class RecordingOpenSessionTests: XCTestCase {
-  private func recording(_ target: SessionRef) -> RecordingState {
-    RecordingState(startedAt: Date(), macID: UUID(), target: target, targetTitle: "T")
-  }
-  private func library(open: String?) -> LibrarySnapshot {
-    LibrarySnapshot(
-      sessions: [
-        SessionInfo(id: "saved", title: "Saved", updatedAt: Date()),
-        open.map { SessionInfo(id: $0, title: "Open", updatedAt: Date(), isOpenOnMac: true) },
-      ].compactMap { $0 }, folders: [])
+final class ReviewTargetTests: XCTestCase {
+  private let open = SessionInfo(id: "abc", title: "Open", updatedAt: Date(), isOpenOnMac: true)
+
+  func testTheSessionOpenOnTheMacIsPickedFirst() {
+    let (ref, title) = ReviewTarget.initial(open: open, previous: .existing(id: "saved"), previousTitle: "Saved")
+    XCTAssertEqual(ref.id, "abc")
+    XCTAssertEqual(title, "Open")
   }
 
-  func testNewSessionWhileAnotherIsOpenIsBlocked() {
-    XCTAssertEqual(recording(.newSession()).otherOpenSession(in: library(open: "abc"))?.id, "abc")
-    XCTAssertEqual(recording(.existing(id: "saved")).otherOpenSession(in: library(open: "abc"))?.id, "abc")
+  func testWithNothingOpenTheOldTargetOrANewSession() {
+    XCTAssertEqual(ReviewTarget.initial(open: nil, previous: .existing(id: "saved"), previousTitle: "S").0.id, "saved")
+    guard case .new = ReviewTarget.initial(open: nil, previous: nil, previousTitle: "").0 else {
+      return XCTFail("expected a new session")
+    }
   }
 
-  func testRecordingIntoTheOpenSessionOrWithNothingOpenGoesThrough() {
-    XCTAssertNil(recording(.existing(id: "ABC")).otherOpenSession(in: library(open: "abc")))
-    XCTAssertNil(recording(.newSession()).otherOpenSession(in: library(open: nil)))
+  func testAnotherSessionWhileOneIsOpenAsks() {
+    XCTAssertEqual(ReviewTarget.conflict(open: open, target: .newSession())?.id, "abc")
+    XCTAssertEqual(ReviewTarget.conflict(open: open, target: .existing(id: "saved"))?.id, "abc")
+  }
+
+  func testTheOpenSessionOrNothingOpenGoesThrough() {
+    XCTAssertNil(ReviewTarget.conflict(open: open, target: .existing(id: "ABC")))
+    XCTAssertNil(ReviewTarget.conflict(open: nil, target: .newSession()))
+  }
+}
+
+final class SavedRecordingTests: XCTestCase {
+  func testShotsDeletedFromPhotosDropOutAndNoneLeftRemovesIt() {
+    let saved = SavedRecording(id: UUID(), macID: UUID(), assetIDs: ["a", "b", "c"], createdAt: Date())
+    XCTAssertEqual(saved.remaining(in: ["a", "c"])?.assetIDs, ["a", "c"])
+    XCTAssertEqual(saved.remaining(in: ["a", "b", "c", "x"]), saved)
+    XCTAssertNil(saved.remaining(in: ["x"]))
   }
 }

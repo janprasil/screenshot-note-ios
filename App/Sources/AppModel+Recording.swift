@@ -7,10 +7,11 @@ extension AppModel {
   /// How far back the start of a recording can be moved at most.
   static let maxRewind: TimeInterval = 3600
 
-  func startRecording(target: SessionRef, title: String, startedAt: Date = Date()) {
+  /// The session is picked in the review, when the shots are known.
+  func startRecording(startedAt: Date = Date()) {
     guard let mac = activeMac ?? (demo ? DemoData.mac : nil) else { return }
     let start = max(startedAt, Date().addingTimeInterval(-Self.maxRewind))
-    let state = RecordingState(startedAt: start, macID: mac.macID, target: target, targetTitle: title)
+    let state = RecordingState(startedAt: start, macID: mac.macID, target: nil, targetTitle: "")
     recording = state
     // The demo saves to its own file and schedules no reminders; permission is asked only at the first recording.
     RecordingStore.save(recording)
@@ -69,44 +70,81 @@ extension AppModel {
     return CaptureLibrary.captures(from: recording.startedAt, to: recording.endedAt ?? Date())
   }
 
-  /// Before sending: the session open on the Mac when the recording goes elsewhere. The Mac would park such a batch
-  /// in Unsaved sessions, so the user finishes the open one first or adds the recording to it.
-  func openSessionElsewhere() async -> SessionInfo? {
+  /// The session open on the Mac, fresh from it; nil without a connection.
+  func openSessionOnMac() async -> SessionInfo? {
     guard !demo, connection == .connected else { return nil }
     await refreshLibraryOnly()
-    return recording?.otherOpenSession(in: library)
-  }
-
-  /// The recording goes into the session open on the Mac.
-  func retargetRecording(to session: SessionInfo) {
-    guard var state = recording else { return }
-    state.target = .existing(id: session.id)
-    state.targetTitle = session.title
-    recording = state
-    RecordingStore.save(state)
+    return library.sessions.first(where: \.isOpenOnMac)
   }
 
   /// Stops the recording and queues the selected items.
-  func finishRecording(sending assets: [PHAsset]) {
+  func finishRecording(sending assets: [PHAsset], target: SessionRef, title: String) {
     guard let recording else { return }
-    // The demo queues nothing; the batch would be sent after a restart.
+    enqueue(assets.map(\.localIdentifier), macID: recording.macID, target: target, title: title)
+    cancelRecording()
+  }
+
+  /// Stops the recording; the selected items wait on the home screen until a session is picked.
+  func saveRecordingForLater(_ assets: [PHAsset]) {
+    guard let recording else { return }
+    // The demo keeps nothing, like it queues nothing.
     if !assets.isEmpty && !demo {
-      queue.append(
-        QueuedBatch(
-          id: UUID(), macID: recording.macID, target: recording.target, targetTitle: recording.targetTitle,
-          assetIDs: assets.map(\.localIdentifier), createdAt: Date(),
-          macKeyID: keyID(for: recording.macID)))
-      saveQueue()
+      savedRecordings.append(
+        SavedRecording(
+          id: UUID(), macID: recording.macID, assetIDs: assets.map(\.localIdentifier), createdAt: recording.startedAt))
+      saveSavedRecordings()
     }
     cancelRecording()
+  }
+
+  /// A saved recording goes to the connected Mac, whose library the session came from.
+  func sendSaved(_ saved: SavedRecording, assets: [PHAsset], target: SessionRef, title: String) {
+    enqueue(
+      assets.map(\.localIdentifier), macID: connectedMac?.macID ?? saved.macID, target: target, title: title)
+    removeSaved(saved.id)
+  }
+
+  func removeSaved(_ id: UUID) {
+    savedRecordings.removeAll { $0.id == id }
+    saveSavedRecordings()
+  }
+
+  /// Drops shots deleted from Photos, and recordings with none left.
+  func pruneSavedRecordings() {
+    // Without full access a deleted item cannot be told from a hidden one.
+    guard CaptureLibrary.access == .full, !savedRecordings.isEmpty else { return }
+    let pruned = savedRecordings.compactMap { $0.remaining(in: Set(CaptureLibrary.assets(withIDs: $0.assetIDs).keys)) }
+    guard pruned != savedRecordings else { return }
+    savedRecordings = pruned
+    saveSavedRecordings()
+  }
+
+  private func saveSavedRecordings() { FileStore.save(savedRecordings, as: "saved-recordings.json") }
+
+  private func enqueue(_ assetIDs: [String], macID: UUID, target: SessionRef, title: String) {
+    // The demo queues nothing; the batch would be sent after a restart.
+    guard !assetIDs.isEmpty, !demo else { return }
+    queue.append(
+      QueuedBatch(
+        id: UUID(), macID: macID, target: target, targetTitle: title, assetIDs: assetIDs, createdAt: Date(),
+        macKeyID: keyID(for: macID)))
+    saveQueue()
     Task { await flushQueue() }
   }
 }
 
-extension RecordingState {
-  /// The session open on the Mac, when this recording targets another one; nil when nothing is open or it is the target.
-  func otherOpenSession(in library: LibrarySnapshot) -> SessionInfo? {
-    guard let open = library.sessions.first(where: \.isOpenOnMac), !sameSession(open.id, target.id) else { return nil }
+/// The session a review sends to.
+enum ReviewTarget {
+  /// The session open on the Mac first, as for shots of the Mac; then the recording's own target; else a new session.
+  static func initial(open: SessionInfo?, previous: SessionRef?, previousTitle: String) -> (SessionRef, String) {
+    if let open { return (.existing(id: open.id), open.title) }
+    if let previous { return (previous, previousTitle) }
+    return (.newSession(), String(localized: "common.newSession", defaultValue: "New session"))
+  }
+
+  /// The session open on the Mac when the batch goes elsewhere; the Mac would park the batch in Unsaved sessions.
+  static func conflict(open: SessionInfo?, target: SessionRef) -> SessionInfo? {
+    guard let open, !sameSession(open.id, target.id) else { return nil }
     return open
   }
 }

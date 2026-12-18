@@ -14,7 +14,7 @@ struct ScreenshotNoteApp: App {
       NavigationStack {
         if ProcessInfo.processInfo.arguments.contains("-SNPreviewStart") {
           // Only for screenshots of the timer screen.
-          StartPointView(target: .existing(id: UUID().uuidString), title: DemoData.library.sessions[0].title)
+          StartPointView()
         } else if model.onboarded {
           HomeView()
         } else {

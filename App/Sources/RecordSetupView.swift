@@ -1,25 +1,10 @@
-import Photos
-import ScreenshotNoteLink
 import SwiftUI
 
+/// Recording needs Photos; the session is picked at the end, in the review.
 struct RecordSetupView: View {
-  @EnvironmentObject var model: AppModel
-  @State private var askPhotos = false
-  @State private var picked: (ref: SessionRef, title: String)?
-  @State private var chooseStart = false
+  @State private var hasAccess = CaptureLibrary.access == .full
 
   var body: some View {
-    SessionPicker(dismissOnPick: false) { ref, title in
-      picked = (ref, title)
-      if CaptureLibrary.access == .full { chooseStart = true } else { askPhotos = true }
-    }
-    .navigationDestination(isPresented: $chooseStart) {
-      if let picked { StartPointView(target: picked.ref, title: picked.title) }
-    }
-    .sheet(isPresented: $askPhotos) {
-      PhotosAccessView {
-        askPhotos = false; chooseStart = true
-      }
-    }
+    if hasAccess { StartPointView() } else { PhotosAccessView { hasAccess = true } }
   }
 }
